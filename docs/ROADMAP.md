@@ -121,3 +121,7 @@ Requested refinements: Controls color label, textured swatch, editable synchroni
 ## Phase 5F — personal colors and music packs UI
 
 Implement persistent personal palette, guarded Save/Delete, opaque prefilled HEX field, and a native Music Packs screen with the Minecraft pack selected by default. Import file/folder actions and actual filtering/selection of playback sources are deferred at the maintainer's explicit request. See TOAST_SETTINGS.md. Both loader and runtime verification pending.
+
+## Phase 5G — idle panel and UI refinement
+
+Maintainer reports the previous functionality works. Keep the enhanced panel visible between tracks; retain native Constant frequency rather than duplicating it. Rework Music Packs into resource-pack-style native available/selected lists and remove gray backing rectangles from the personal and preset swatches. Import and playback integration remain explicitly deferred. Both loader and runtime verification pending.

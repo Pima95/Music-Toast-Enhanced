@@ -30,7 +30,9 @@ public final class ToastColorScreen extends Screen {
     private SavedColorButton[] savedButtons;
     private int savedPage;
     private int savedY;
-    private static final int SAVED_BUTTON_WIDTH = 18;
+    private static final int SWATCH_SIZE = 17;
+    private static final int SWATCH_GAP = 3;
+    private static final int SAVED_BUTTON_WIDTH = SWATCH_SIZE;
     private boolean syncingHex;
     private String hexDraft;
     private int presetY;
@@ -119,21 +121,24 @@ public final class ToastColorScreen extends Screen {
         } finally { syncingHex = false; }
         hexField.setTooltip(Tooltip.create(Component.translatable("options.musictoastenhanced.color.hex.hint")));
         presetY = previewY + 27;
-        int resetWidth = Math.min(116, Math.max(80, panelWidth / 3));
-        int available = panelWidth - resetWidth - 4;
+        int resetWidth = Math.min(100, Math.max(60, panelWidth - 140));
+        int available = panelWidth - resetWidth - 6;
+        int swatchWidth = Math.min(SWATCH_SIZE, Math.max(1, (available - 6 * SWATCH_GAP) / PRESETS.size()));
+        int presetGap = Math.max(0, Math.min(8, (available - swatchWidth * PRESETS.size()) / 6));
+        int presetSpan = swatchWidth * PRESETS.size() + presetGap * 6;
+        int presetStart = left + Math.max(0, (available - presetSpan) / 2);
         for (int i = 0; i < PRESETS.size(); i++) {
-            int x = left + available * i / PRESETS.size();
-            int next = left + available * (i + 1) / PRESETS.size();
-            addRenderableWidget(new PresetButton(x, presetY, next - x - 2, 20, PRESETS.get(i), PRESET_NAMES[i]));
+            int x = presetStart + i * (swatchWidth + presetGap);
+            addRenderableWidget(new PresetButton(x, presetY, swatchWidth, 20, PRESETS.get(i), PRESET_NAMES[i]));
         }
         addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.reset"), b -> {
             rgb = AccentPalette.DEFAULT; updateHsv(false); sync();
-        }).bounds(left + available + 4, presetY, resetWidth, 20).build());
+        }).bounds(left + available + 6, presetY, resetWidth, 20).build());
         savedY = presetY + 22;
         int actionWidth = Math.min(68, Math.max(45, panelWidth / 5));
         int navWidth = 16;
         int paletteWidth = panelWidth - 2 * actionWidth - 2 * navWidth - 12;
-        int slots = Math.max(1, paletteWidth / (SAVED_BUTTON_WIDTH + 2));
+        int slots = Math.max(1, (paletteWidth + SWATCH_GAP) / (SAVED_BUTTON_WIDTH + SWATCH_GAP));
         int cursor = left;
         previousPage = addRenderableWidget(Button.builder(Component.literal("<"), b -> {
             savedPage--; refreshSavedColors();
@@ -142,7 +147,7 @@ public final class ToastColorScreen extends Screen {
         savedButtons = new SavedColorButton[slots];
         for (int i = 0; i < slots; i++) {
             savedButtons[i] = addRenderableWidget(new SavedColorButton(cursor, savedY));
-            cursor += SAVED_BUTTON_WIDTH + 2;
+            cursor += SAVED_BUTTON_WIDTH + SWATCH_GAP;
         }
         nextPage = addRenderableWidget(Button.builder(Component.literal(">"), b -> {
             savedPage++; refreshSavedColors();
@@ -258,6 +263,19 @@ public final class ToastColorScreen extends Screen {
         g.fill(x+13,y+10,x+14,y+12,mid);
     }
 
+    // The pixel-art tile itself is the button. A tiny underline indicates
+    // selection/focus without a separate gray backing or rectangular border.
+    private static void drawPaletteColor(GuiGraphics g, int x, int y, int w, int h,
+            int color, boolean selected, boolean highlighted) {
+        int side = Math.min(SWATCH_SIZE, w);
+        int sx = x + (w - side) / 2, sy = y + (h - SWATCH_SIZE) / 2;
+        if (side == SWATCH_SIZE) drawSwatch(g, sx, sy, color);
+        else g.fill(sx, sy + (SWATCH_SIZE - side) / 2, sx + side,
+                sy + (SWATCH_SIZE - side) / 2 + side, 0xFF000000 | color);
+        if (selected || highlighted) g.fill(sx, y + h - 1, sx + side, y + h,
+                selected ? 0xFFFFFFFF : 0xFFB0B0B0);
+    }
+
     private final class PresetButton extends AbstractButton {
         private final int color;
         PresetButton(int x, int y, int w, int h, int color, String name) {
@@ -269,11 +287,7 @@ public final class ToastColorScreen extends Screen {
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
         @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            int edge = color == rgb ? 0xFFFFFFFF : isHovered || isFocused() ? 0xFFB0B0B0 : 0xFF737373;
-            g.fill(x,y,x+w,y+h,0xFF343434);
-            g.renderOutline(x,y,w,h,edge);
-            if (w >= 19) drawSwatch(g,x+(w-17)/2,y+(h-17)/2,color);
-            else g.fill(x+2,y+2,x+w-2,y+h-2,0xFF000000|color);
+            drawPaletteColor(g, x, y, w, h, color, color == rgb, isHovered || isFocused());
         }
     }
 
@@ -294,11 +308,8 @@ public final class ToastColorScreen extends Screen {
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
         @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY();
-            int edge = color != null && color == rgb ? 0xFFFFFFFF
-                    : color != null && (isHovered || isFocused()) ? 0xFFB0B0B0 : 0xFF626262;
-            g.fill(x, y, x + getWidth(), y + getHeight(), 0xFF252525);
-            g.renderOutline(x, y, getWidth(), getHeight(), edge);
-            if (color != null) drawSwatch(g, x, y + 1, color);
+            if (color != null) drawPaletteColor(g, x, y, getWidth(), getHeight(), color,
+                    color == rgb, isHovered || isFocused());
         }
     }
 

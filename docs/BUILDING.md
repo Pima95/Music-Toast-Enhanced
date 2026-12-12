@@ -109,3 +109,7 @@ Try entering #C03FA9 and bare C03FA9 into the native HEX field, lower-case, Ctrl
 ## Phase 5F smoke test
 
 Open Controls color and confirm the current applied color is visible in the HEX field. Enter a new color, Save, select another color, then select the saved swatch and Delete. Save must reject built-ins and duplicates; Delete must be disabled for presets/default and unsaved or invalid values. Add enough colors to paginate; verify restart persistence and that saving/removing favorites does not apply the current accent until Done. Cancel should retain explicit palette actions but discard an uncommitted applied color. Open Music Packs, confirm Minecraft ON by default, toggle and save, reopen and restart; Cancel should discard a pending toggle. Add songs/folder are disabled for now, and actual playback must remain unchanged in this GUI-only increment.
+
+## Phase 5G smoke test
+
+With Default/Frequent frequency, wait for a song to finish; check the pause toast and enabled inventory toast remain visible with the idle label, disabled seeking and available Next. Test all sizes, corners, hover, music volume zero, disabled toast, crowded inventories and new world entry. Constant is the native continuous frequency; verify a natural transition. In Music Packs move Minecraft between Available and Selected by mouse and keyboard, verify Done persists and Cancel/Escape discards, and confirm audio is unchanged. Check swatches, selection/focus, pagination, resize and Save/Delete at several GUI scales. No imports are active.

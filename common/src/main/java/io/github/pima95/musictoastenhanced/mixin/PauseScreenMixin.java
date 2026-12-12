@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(PauseScreen.class)
 public abstract class PauseScreenMixin extends Screen implements MusicToastHost {
     @Unique private MusicToastControls musictoastenhanced$controls;
+    @Unique private boolean musictoastenhanced$renderedToast;
 
     protected PauseScreenMixin(Component title) { super(title); }
 
@@ -32,6 +33,7 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
 
     @Inject(method = "render", at = @At("HEAD"))
     private void musictoastenhanced$beginFrame(GuiGraphics g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        musictoastenhanced$renderedToast = false;
         if (musictoastenhanced$controls != null) musictoastenhanced$controls.beginFrame(mouseX, mouseY, delta);
     }
 
@@ -40,6 +42,7 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
     @Redirect(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/components/toasts/NowPlayingToast;renderToast(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;)V"))
     private void musictoastenhanced$renderPauseToast(GuiGraphics graphics, Font font) {
+        musictoastenhanced$renderedToast = true;
         var controls = musictoastenhanced$controls;
         if (controls == null) {
             NowPlayingToast.renderToast(graphics, font);
@@ -51,6 +54,18 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
         } finally {
             controls.setRenderingPauseToast(false);
         }
+    }
+
+    // Vanilla can omit the entire static toast call between songs. Render the
+    // same scoped enhanced panel once, after native widgets, in that case.
+    @Inject(method = "render", at = @At("RETURN"))
+    private void musictoastenhanced$renderIdleToast(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        if (musictoastenhanced$renderedToast || musictoastenhanced$controls == null || minecraft == null
+                || minecraft.player == null || !minecraft.options.showNowPlayingToast().get()
+                || minecraft.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0) return;
+        graphics.pose().pushMatrix().identity();
+        try { musictoastenhanced$renderPauseToast(graphics, font); }
+        finally { graphics.pose().popMatrix(); }
     }
 
     @Override public MusicToastControls musictoastenhanced$controls() {

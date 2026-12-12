@@ -51,5 +51,6 @@
   "options.musictoastenhanced.packs.empty": "Nessun pacchetto musicale personale",
   "options.musictoastenhanced.packs.add_songs": "Aggiungi brani...",
   "options.musictoastenhanced.packs.add_folder": "Aggiungi cartella...",
-  "options.musictoastenhanced.packs.pending": "Importazione e filtri audio non ancora attivi"
+  "options.musictoastenhanced.packs.pending": "Importazione e filtri audio non ancora attivi",
+  "gui.musictoastenhanced.idle": "Nessun brano in riproduzione"
 }

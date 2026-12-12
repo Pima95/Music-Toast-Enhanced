@@ -195,8 +195,8 @@ public final class MusicToastControls {
         }
     }
 
-    private void drawProgress(GuiGraphics g, Minecraft client) {
-        var p = progress.sample(client);
+    private void drawProgress(GuiGraphics g, Minecraft client, boolean idle) {
+        var p = idle ? new MusicProgressTracker.Progress(Double.NaN, Double.NaN, null, null) : progress.sample(client);
         Font font = client.font;
         int x = layout.x() + 8, right = layout.x() + layout.width() - 8;
         int y = layout.y() + layout.vanillaHeight();
@@ -211,7 +211,7 @@ public final class MusicToastControls {
         seekBar.render(g, mouseX, mouseY, delta);
     }
 
-    public void finishToast(GuiGraphics g, Minecraft client) {
+    public void finishToast(GuiGraphics g, Minecraft client, boolean idle) {
         if (frameResult != null && !frameResult.equals(lastResult)) {
             MusicToastEnhanced.LOGGER.info("Music toast UI: {}", frameResult);
             lastResult = frameResult;
@@ -230,15 +230,15 @@ public final class MusicToastControls {
             button.setY(layout.buttonY());
             button.updateState(switch (i) {
                 case 0 -> state.previous();
-                case 1 -> state.pause();
+                case 1 -> !idle && state.pause();
                 default -> state.next();
-            }, i == 1 && state.paused());
+            }, i == 1 && !idle && state.paused());
             button.visible = showButtons;
             if (!showButtons) button.active = false;
         }
         g.pose().pushMatrix().identity();
         try {
-            if (layout.showsProgress()) drawProgress(g, client);
+            if (layout.showsProgress()) drawProgress(g, client, idle);
             else seekBar.cancelDrag();
             if (showButtons) for (var button : buttons) button.render(g, mouseX, mouseY, delta);
         } finally {

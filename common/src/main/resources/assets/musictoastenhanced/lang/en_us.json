@@ -51,5 +51,6 @@
   "options.musictoastenhanced.packs.empty": "No custom music packs",
   "options.musictoastenhanced.packs.add_songs": "Add songs...",
   "options.musictoastenhanced.packs.add_folder": "Add folder...",
-  "options.musictoastenhanced.packs.pending": "Import and playback filters not yet available"
+  "options.musictoastenhanced.packs.pending": "Import and playback filters not yet available",
+  "gui.musictoastenhanced.idle": "No song playing"
 }

@@ -39,19 +39,22 @@ public abstract class NowPlayingToastMixin {
         Minecraft client = Minecraft.getInstance();
         MusicToastControls inventory = InventoryToastOverlay.active(client.screen);
         boolean inInventory = inventory != null;
-        if (currentSong == null) {
-            if (inInventory) { inventory.suspendInventory(); ci.cancel(); }
-            return;
-        }
         PauseScreen screen = client.screen instanceof PauseScreen pause ? pause : null;
         MusicToastControls controls;
         if (inInventory) controls = inventory;
         else {
-            if (screen == null || !screen.rendersNowPlayingToast()) return;
+            if (screen == null || !screen.showsPauseMenu()) return;
             controls = ((MusicToastHost) screen).musictoastenhanced$controls();
             if (controls == null || !controls.renderingPauseToast()) return;
         }
 
+        // Scope the idle state to enhanced panels; never alter transient vanilla notifications.
+        if (!client.options.showNowPlayingToast().get()
+                || client.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0) return;
+        var instance = ((MusicManagerAccessor) client.getMusicManager()).musictoastenhanced$getCurrentMusic();
+        boolean idle = instance == null || !client.getSoundManager().isActive(instance);
+        Component title = idle ? Component.translatable("gui.musictoastenhanced.idle")
+                : musictoastenhanced$title(client, currentSong);
         var preferences = ToastPreferences.get(client.gameDirectory.toPath());
         controls.beginToast();
         graphics.pose().pushMatrix();
@@ -64,10 +67,10 @@ public abstract class NowPlayingToastMixin {
                 int width = size.width();
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, 0, 0, width, height);
                 if (size == ToastPreferences.Size.LARGE) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE, 7, 7, 16, 16, musicNoteColor);
-                    controls.drawTitle(graphics, font, musictoastenhanced$title(client, currentSong), 30, 11, width - 37, TEXT_COLOR);
+                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE, 7, 7, 16, 16, idle ? 0xFF909090 : musicNoteColor);
+                    controls.drawTitle(graphics, font, title, 30, 11, width - 37, TEXT_COLOR);
                 } else if (controls.showsTitle()) {
-                    controls.drawTitle(graphics, font, musictoastenhanced$title(client, currentSong), 8,
+                    controls.drawTitle(graphics, font, title, 8,
                             size == ToastPreferences.Size.MEDIUM ? 10 : 11, width - 16, TEXT_COLOR);
                 }
                 drawn = true;
@@ -75,8 +78,8 @@ public abstract class NowPlayingToastMixin {
         } finally {
             graphics.pose().popMatrix();
         }
-        controls.finishToast(graphics, client);
-        if (drawn || inInventory) ci.cancel();
+        controls.finishToast(graphics, client, idle);
+        if (drawn || inInventory || idle || currentSong == null) ci.cancel();
     }
 
     @Unique
@@ -85,7 +88,7 @@ public abstract class NowPlayingToastMixin {
         if (instance == null || instance.getSound() == null
                 || instance.getSound() == SoundManager.EMPTY_SOUND
                 || instance.getSound() == SoundManager.INTENTIONALLY_EMPTY_SOUND) {
-            return getNowPlayingString(vanillaKey);
+            return vanillaKey == null ? Component.translatable("gui.musictoastenhanced.idle") : getNowPlayingString(vanillaKey);
         }
         // Use the actually resolved resource ID, not the event or an assumed Minecraft namespace.
         var id = instance.getSound().getLocation();
