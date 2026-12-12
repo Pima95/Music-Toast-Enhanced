@@ -14,7 +14,7 @@ public final class MusicCommands {
     /**
      * Ask the vanilla manager to stop and start background music immediately.
      * Preserve the situational music pool and volume restrictions.
-     * Random selection may still select the same resource again.
+     * Prefer less recently selected tracks within the same vanilla event.
      */
     public static void next(Minecraft minecraft) {
         if (minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0.0F) {
@@ -32,7 +32,7 @@ public final class MusicCommands {
         BetterMusicToast.LOGGER.info("Music NEXT requested: previous={}", previous);
         manager.stopPlaying();
         // Do not wait for MusicManager.tick, which may be delayed while the game is paused.
-        manager.startPlaying(context);
+        MusicSelection.duringNext(() -> manager.startPlaying(context));
         BetterMusicToast.LOGGER.info("Music NEXT dispatched: vanilla startPlaying invoked");
     }
 }

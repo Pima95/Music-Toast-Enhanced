@@ -32,7 +32,20 @@ public final class MusicControllerTest {
         catch (UnsupportedOperationException expected) { }
         try { c.observe(null, B); throw new AssertionError("invalid observation accepted"); }
         catch (IllegalArgumentException expected) { }
-        System.out.println("MusicController regression checks passed");
+        var recent = new RecentTrackSelector(3);
+        recent.record("event", "a");
+        recent.record("event", "b");
+        var samples = new java.util.ArrayDeque<>(List.of("b", "c"));
+        check(recent.choose("event", "b", samples::poll, x -> x, 2).equals("c"), "unseen first");
+        check(recent.choose("event", "b", () -> "a", x -> x, 3).equals("a"), "least recent fallback");
+        check(recent.choose("event", "b", () -> "b", x -> x, 32).equals("b"), "one-track pool");
+        check(recent.choose("other", "b", () -> { throw new AssertionError("unnecessary sampling"); }, x -> x, 32).equals("b"), "event isolation");
+        recent.record("event", "a");
+        check(recent.choose("event", "a", () -> "b", x -> x, 1).equals("b"), "recency update");
+        recent.record("event", "c");
+        recent.record("event", "d");
+        check(recent.choose("event", "b", () -> { throw new AssertionError("eviction failed"); }, x -> x, 1).equals("b"), "bounded recency");
+        System.out.println("MusicController and recent-track selection regression checks passed");
     }
 
     private static void check(boolean condition, String message) {

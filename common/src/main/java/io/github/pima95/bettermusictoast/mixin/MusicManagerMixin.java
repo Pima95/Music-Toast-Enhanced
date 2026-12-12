@@ -4,6 +4,7 @@ package io.github.pima95.bettermusictoast.mixin;
 import io.github.pima95.bettermusictoast.BetterMusicToast;
 import io.github.pima95.bettermusictoast.music.MusicController;
 import io.github.pima95.bettermusictoast.music.MusicTrack;
+import io.github.pima95.bettermusictoast.music.MusicSelection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -40,10 +41,13 @@ public abstract class MusicManagerMixin {
         }
         MusicController.Transition transition = controller.observe(observed == null ? null : instance, observed);
         switch (transition) {
-            case STARTED, CHANGED -> BetterMusicToast.LOGGER.info(
-                    "Music {}: event={}, sound={}, resource={}, history={}",
-                    transition, observed.eventId(), observed.soundId(), observed.resourcePath(),
-                    controller.history().size());
+            case STARTED, CHANGED -> {
+                MusicSelection.record(observed);
+                BetterMusicToast.LOGGER.info(
+                        "Music {}: event={}, sound={}, resource={}, history={}",
+                        transition, observed.eventId(), observed.soundId(), observed.resourcePath(),
+                        controller.history().size());
+            }
             case ENDED -> BetterMusicToast.LOGGER.info("Music ENDED: {}", previous.soundId());
             case NONE -> { }
         }

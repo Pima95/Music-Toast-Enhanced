@@ -10,7 +10,7 @@ A lightweight client-side Minecraft mod that adds previous, play/pause and next 
 
 Initial target: Minecraft 1.21.6, Fabric and NeoForge, Java 21. Both loaders are first-class targets. Later Minecraft releases will be ported in order; older releases are deferred.
 
-**Status:** `0.3.0-dev` — Phase 2 in progress. Passive tracking passed both loader CI builds and the maintainer's initial in-game test. The revised next-track command is awaiting repeat smoke testing; previous, pause/resume, the final UI and progress bar are pending.
+**Status:** `0.3.0-dev` — Phase 2 in progress. Passive tracking passed both loader CI builds and the maintainer's initial in-game test. The revised next-track command works in the maintainer's initial test; context-local repeat reduction is awaiting validation; previous, pause/resume, the final UI and progress bar are pending.
 
 See [the approved roadmap](docs/ROADMAP.md), [design](docs/DESIGN.md) and [build instructions](docs/BUILDING.md).
 
