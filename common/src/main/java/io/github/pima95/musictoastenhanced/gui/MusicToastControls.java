@@ -69,21 +69,20 @@ public final class MusicToastControls {
     /** Called at the real vanilla sprite draw, not from guessed screen coordinates.
      * Only accept unit-scale translations, keeping hitboxes aligned with the actual GUI.
      */
-    public int expand(GuiGraphics g, PauseScreen screen, int x, int y, int w, int h) {
-        if (layout != null || translated) return h;
+    public int place(GuiGraphics g, PauseScreen screen, ToastPreferences.Values preferences) {
+        if (layout != null || translated) return 0;
         var pose = g.pose();
         if (Math.abs(pose.m00() - 1) > 0.0001f || Math.abs(pose.m11() - 1) > 0.0001f
                 || Math.abs(pose.m01()) > 0.0001f || Math.abs(pose.m10()) > 0.0001f) {
             frameResult = "non-unit GUI transform";
-            return h;
+            return 0;
         }
         int tx = Math.round(pose.m20()), ty = Math.round(pose.m21());
         float snapX = tx - pose.m20(), snapY = ty - pose.m21();
-        MusicToastLayout fit = MusicToastLayout.fit(x + tx, y + ty, w, h, g.guiWidth(), g.guiHeight());
+        MusicToastLayout fit = MusicToastLayout.atCorner(preferences, g.guiWidth(), g.guiHeight());
         if (fit == null) {
-            frameResult = "insufficient space: toast=(" + (x + tx) + "," + (y + ty) + "," + w + "," + h
-                    + "), GUI=" + g.guiWidth() + "x" + g.guiHeight();
-            return h;
+            frameResult = "insufficient space for " + preferences.size() + ": GUI=" + g.guiWidth() + "x" + g.guiHeight();
+            return 0;
         }
         // The native pause title spans the full GUI as a widget but paints only
         // centered text. Do not treat its invisible margins as occupied space.
@@ -106,16 +105,20 @@ public final class MusicToastControls {
         fit = fit.avoid(occupied, g.guiWidth(), g.guiHeight());
         if (fit == null) {
             frameResult = "no collision-free location for extended toast: GUI=" + g.guiWidth() + "x" + g.guiHeight();
-            return h;
+            return 0;
         }
         layout = fit;
         frameResult = "controls attached: toast=(" + fit.x() + "," + fit.y() + "," + fit.width() + "," + fit.height() + ")";
-        int moveX = fit.x() - (x + tx), moveY = fit.y() - (y + ty);
+        int moveX = fit.x() - tx, moveY = fit.y() - ty;
         if (moveX != 0 || moveY != 0 || snapX != 0 || snapY != 0) {
             pose.translate(snapX + moveX, snapY + moveY);
             translated = true;
         }
         return fit.height();
+    }
+
+    public boolean showsTitle() {
+        return layout != null && (layout.size() != ToastPreferences.Size.SMALL || !layout.showsButtons(mouseX, mouseY));
     }
 
     /** Draw the actual vanilla localized title through a bounded, moving viewport. */
@@ -128,9 +131,11 @@ public final class MusicToastControls {
         }
         int textWidth = font.width(title);
         int scroll = ScrollingTitle.offset(textWidth + 1, width, now - titleSince);
+        int centered = layout != null && layout.size() != ToastPreferences.Size.LARGE && textWidth + 1 <= width
+                ? (width - textWidth) / 2 : 0;
         g.enableScissor(x, y - 1, x + width, y + 10);
         try {
-            g.drawString(font, title, x - scroll, y, color | 0xFF000000);
+            g.drawString(font, title, x + centered - scroll, y, color | 0xFF000000);
         } finally {
             g.disableScissor();
         }
@@ -160,6 +165,7 @@ public final class MusicToastControls {
         if (layout == null) return;
         // Vanilla is finished; restore the caller's matrix in the mixin before drawing
         // native widgets in absolute GUI coordinates.
+        boolean showButtons = layout.showsButtons(mouseX, mouseY);
         var state = MusicCommands.controls(client);
         for (int i = 0; i < buttons.length; i++) {
             var button = buttons[i];
@@ -170,12 +176,14 @@ public final class MusicToastControls {
                 case 1 -> state.pause();
                 default -> state.next();
             }, i == 1 && state.paused());
-            button.visible = true;
+            button.visible = showButtons;
+            if (!showButtons) button.active = false;
         }
         g.pose().pushMatrix().identity();
         try {
-            drawProgress(g, client);
-            for (var button : buttons) button.render(g, mouseX, mouseY, delta);
+            if (layout.showsProgress()) drawProgress(g, client);
+            else seekBar.cancelDrag();
+            if (showButtons) for (var button : buttons) button.render(g, mouseX, mouseY, delta);
         } finally {
             g.pose().popMatrix();
         }

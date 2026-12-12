@@ -3,7 +3,7 @@ package io.github.pima95.musictoastenhanced.mixin;
 
 import io.github.pima95.musictoastenhanced.gui.MusicToastControls;
 import io.github.pima95.musictoastenhanced.gui.MusicToastHost;
-import io.github.pima95.musictoastenhanced.gui.MusicToastLayout;
+import io.github.pima95.musictoastenhanced.gui.ToastPreferences;
 import io.github.pima95.musictoastenhanced.music.TrackTitle;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.locale.Language;
@@ -41,16 +41,22 @@ public abstract class NowPlayingToastMixin {
         MusicToastControls controls = ((MusicToastHost) screen).musictoastenhanced$controls();
         if (controls == null || !controls.renderingPauseToast()) return;
 
-        int width = MusicToastLayout.FIXED_WIDTH, header = MusicToastLayout.HEADER_HEIGHT;
+        var preferences = ToastPreferences.get(client.gameDirectory.toPath());
+        int width = preferences.size().width();
         controls.beginToast();
         graphics.pose().pushMatrix();
         boolean drawn = false;
         try {
-            int height = controls.expand(graphics, screen, 0, 0, width, header);
-            if (height > header) {
+            int height = controls.place(graphics, screen, preferences);
+            if (height > 0) {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, 0, 0, width, height);
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE, 7, 7, 16, 16, musicNoteColor);
-                controls.drawTitle(graphics, font, musictoastenhanced$title(client, currentSong), 30, 11, width - 37, TEXT_COLOR);
+                if (preferences.size() == ToastPreferences.Size.LARGE) {
+                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE, 7, 7, 16, 16, musicNoteColor);
+                    controls.drawTitle(graphics, font, musictoastenhanced$title(client, currentSong), 30, 11, width - 37, TEXT_COLOR);
+                } else if (controls.showsTitle()) {
+                    controls.drawTitle(graphics, font, musictoastenhanced$title(client, currentSong), 8,
+                            preferences.size() == ToastPreferences.Size.MEDIUM ? 10 : 11, width - 16, TEXT_COLOR);
+                }
                 drawn = true;
             }
         } finally {

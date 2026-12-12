@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0
+package io.github.pima95.musictoastenhanced.gui;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.util.Properties;
+import java.util.Locale;
+import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
+
+/** Client-only preferences, independent of vanilla visibility. */
+public final class ToastPreferences {
+    public enum Corner {
+        TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT;
+        public boolean right() { return this == TOP_RIGHT || this == BOTTOM_RIGHT; }
+        public boolean bottom() { return this == BOTTOM_LEFT || this == BOTTOM_RIGHT; }
+        public Corner next() { return values()[(ordinal() + 1) % values().length]; }
+    }
+    public enum Size {
+        LARGE(176, 62), MEDIUM(150, 46), SMALL(120, 30);
+        private final int width, height;
+        Size(int width, int height) { this.width = width; this.height = height; }
+        public int width() { return width; }
+        public int height() { return height; }
+        public Size next() { return values()[(ordinal() + 1) % values().length]; }
+    }
+    public record Values(Corner corner, Size size) {}
+    public static final Values DEFAULTS = new Values(Corner.TOP_LEFT, Size.LARGE);
+    private static Path loadedPath;
+    private static Values values = DEFAULTS;
+    private ToastPreferences() {}
+
+    public static Values parse(Properties p) {
+        return new Values(parseEnum(Corner.class, p.getProperty("position"), DEFAULTS.corner()),
+                parseEnum(Size.class, p.getProperty("size"), DEFAULTS.size()));
+    }
+    private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
+        if (value == null) return fallback;
+        try { return Enum.valueOf(type, value.trim().toUpperCase(Locale.ROOT)); }
+        catch (IllegalArgumentException e) { return fallback; }
+    }
+    public static Properties serialize(Values v) {
+        Properties p = new Properties();
+        p.setProperty("position", v.corner().name());
+        p.setProperty("size", v.size().name());
+        return p;
+    }
+    public static Values get(Path gameDirectory) {
+        Path file = gameDirectory.toAbsolutePath().normalize().resolve("config").resolve("musictoastenhanced.properties");
+        if (!file.equals(loadedPath)) {
+            loadedPath = file;
+            values = DEFAULTS;
+            if (Files.exists(file)) {
+                try (var in = Files.newInputStream(file)) {
+                    Properties p = new Properties();
+                    p.load(in);
+                    values = parse(p);
+                } catch (IOException | IllegalArgumentException e) {
+                    MusicToastEnhanced.LOGGER.warn("Could not read Music Toast preferences; using defaults", e);
+                }
+            }
+        }
+        return values;
+    }
+    public static void set(Path gameDirectory, Values selected) {
+        get(gameDirectory);
+        values = selected;
+        Path file = loadedPath;
+        Path temp = null;
+        try {
+            Files.createDirectories(file.getParent());
+            temp = Files.createTempFile(file.getParent(), "musictoastenhanced-", ".tmp");
+            Properties p = new Properties();
+            if (Files.exists(file)) {
+                try (var in = Files.newInputStream(file)) { p.load(in); }
+                catch (IllegalArgumentException ignored) { p.clear(); }
+            }
+            p.putAll(serialize(selected));
+            try (var out = Files.newOutputStream(temp)) {
+                p.store(out, "Music Toast Enhanced client preferences");
+            }
+            try {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            MusicToastEnhanced.LOGGER.warn("Could not save Music Toast preferences", e);
+        } finally {
+            if (temp != null) try { Files.deleteIfExists(temp); } catch (IOException ignored) {}
+        }
+    }
+}

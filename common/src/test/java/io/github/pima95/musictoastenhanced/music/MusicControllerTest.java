@@ -137,8 +137,40 @@ public final class MusicControllerTest {
         check(TrackTitle.readable("minecraft", "music/game/aria_math").equals("Aria Math"), "vanilla fallback");
         check(TrackTitle.readable("example", "music/forest-night_2.ogg").equals("Forest Night 2 (example)"), "mod title fallback");
         check(TrackTitle.overrideKey("example", "music/forest/night").equals("musictoastenhanced.track.example.music.forest.night"), "pack title override key");
+        testToastPreferences();
         testOggDuration();
         System.out.println("MusicController, history, toast layout, marquee and Ogg duration regression checks passed");
+    }
+
+    private static void testToastPreferences() {
+        var defaults = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS;
+        var properties = new java.util.Properties();
+        check(io.github.pima95.musictoastenhanced.gui.ToastPreferences.parse(properties).equals(defaults), "default toast preferences");
+        properties.setProperty("position", "invalid");
+        properties.setProperty("size", "medium");
+        var parsed = io.github.pima95.musictoastenhanced.gui.ToastPreferences.parse(properties);
+        check(parsed.corner() == defaults.corner() && parsed.size().name().equals("MEDIUM"), "invalid corner fallback");
+        for (var corner : io.github.pima95.musictoastenhanced.gui.ToastPreferences.Corner.values()) {
+            for (var size : io.github.pima95.musictoastenhanced.gui.ToastPreferences.Size.values()) {
+                var prefs = new io.github.pima95.musictoastenhanced.gui.ToastPreferences.Values(corner, size);
+                check(io.github.pima95.musictoastenhanced.gui.ToastPreferences.parse(
+                        io.github.pima95.musictoastenhanced.gui.ToastPreferences.serialize(prefs)).equals(prefs), "preferences round trip");
+                var panel = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.atCorner(prefs, 500, 300);
+                check(panel != null && panel.width() == size.width() && panel.height() == size.height(), "fixed size");
+                check(panel.x() == (corner.right() ? 500 - size.width() : 0), "horizontal anchor");
+                check(panel.y() == (corner.bottom() ? 298 - size.height() : 0), "vertical anchor");
+                check(panel.buttonX(1) + 8 == panel.x() + panel.width() / 2, "center button");
+                check(panel.buttonY() >= panel.y() && panel.buttonY() + 16 <= panel.y() + panel.height(), "button inside panel");
+                check(panel.showsButtons(panel.x(), panel.y()), "hover controls visible");
+                check(panel.showsButtons(-1, -1) == !size.name().equals("SMALL"), "small hover only");
+                check(panel.showsProgress() == size.name().equals("LARGE"), "only large progress");
+                var obstacle = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(panel.x(), panel.y(), 20, 20);
+                var moved = panel.avoid(java.util.List.of(obstacle), 500, 300);
+                check(moved != null && moved.size() == size && moved.height() == size.height(), "relocation keeps chosen size");
+                check(!new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(moved.x(), moved.y(), moved.width(), moved.height()).overlaps(obstacle), "safe relocation");
+            }
+        }
+        check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.atCorner(defaults, 100, 100) == null, "narrow screen fallback");
     }
 
     private static byte[] oggPage(int flags, long granule, byte[] payload) {

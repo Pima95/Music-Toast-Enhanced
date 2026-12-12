@@ -105,3 +105,7 @@ The follow-up build passed both loaders (49000443842). Maintainer log reports a 
 ## Phase 5B — full identity migration and Java 21 daemon
 
 The maintainer requested a distinct mod ID, package names, entrypoints, assets, translations and mixin identifiers. All active project identifiers now use `musictoastenhanced` and `MusicToastEnhanced`. The vanilla visibility preference is unchanged. The project remains independently developed and Apache-2.0 licensed; do not copy code or assets from unrelated projects. The GitHub repository rename is complete. Pin the Gradle daemon to an installed Java 21 JDK while retaining Gradle 8.14.3. Previous commit 5c89120 passed CI; the renamed build requires fresh verification.
+
+## Phase 5C — position and size (0.6.0-dev)
+
+The maintainer validated the Java 21 build and native submenu. Implement four-corner anchoring and three fixed pause-toast sizes. Store client preferences independently of the vanilla visibility toggle. See [TOAST_SETTINGS.md](TOAST_SETTINGS.md) for accepted behavior, deferred inventory adaptation and RGB picker. Inventory and color are not implemented in this increment. Full build and runtime validation pending.

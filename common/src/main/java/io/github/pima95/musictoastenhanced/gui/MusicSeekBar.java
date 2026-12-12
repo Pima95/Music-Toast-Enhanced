@@ -39,6 +39,8 @@ final class MusicSeekBar extends AbstractWidget {
         if (!active) dragTrack = null;
     }
 
+    void cancelDrag() { dragTrack = null; }
+
     double displayTime(int mouseX, int mouseY) {
         if (dragTrack != null) return dragFraction * dragTrack.duration();
         if (active && isMouseOver(mouseX, mouseY)) {

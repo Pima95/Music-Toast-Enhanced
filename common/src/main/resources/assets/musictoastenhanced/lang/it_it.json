@@ -9,5 +9,14 @@
   "tooltip.musictoastenhanced.next": "Brano successivo",
   "tooltip.musictoastenhanced.seek": "Sposta la riproduzione nel brano",
   "options.musictoastenhanced.open": "Music Toast...",
-  "options.musictoastenhanced.title": "Music Toast"
+  "options.musictoastenhanced.title": "Music Toast",
+  "options.musictoastenhanced.position": "Posizione: %s",
+  "options.musictoastenhanced.position.top_left": "Alto a sinistra",
+  "options.musictoastenhanced.position.top_right": "Alto a destra",
+  "options.musictoastenhanced.position.bottom_left": "Basso a sinistra",
+  "options.musictoastenhanced.position.bottom_right": "Basso a destra",
+  "options.musictoastenhanced.size": "Dimensione: %s",
+  "options.musictoastenhanced.size.large": "Grande",
+  "options.musictoastenhanced.size.medium": "Media",
+  "options.musictoastenhanced.size.small": "Piccola"
 }

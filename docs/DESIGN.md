@@ -35,3 +35,7 @@ Both loaders must compile and launch; compare vanilla UI on/off; skip, history a
 ## Scope update
 
 The maintainer approved interactive mouse seeking and requested future mod settings in the native Music & Sounds options screen. See ROADMAP.md Phase 4B. Existing saved vanilla toast visibility is respected.
+
+## Settings scope update
+
+The maintainer approved four-corner pause-toast positioning, three size modes, adaptive inventory support and an RGB accent picker. Only position and size are implemented in Phase 5C; see [TOAST_SETTINGS.md](TOAST_SETTINGS.md) for behavior and deferred work. No additional proposed options are approved by this decision.

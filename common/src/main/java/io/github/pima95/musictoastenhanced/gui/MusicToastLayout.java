@@ -5,7 +5,10 @@ import java.util.List;
 import java.util.LinkedHashSet;
 
 /** Integer GUI-pixel layout, anchored to the actual vanilla background. */
-public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int shift) {
+public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int shift, ToastPreferences.Size size) {
+    public MusicToastLayout(int x, int y, int width, int vanillaHeight, int shift) {
+        this(x, y, width, vanillaHeight, shift, ToastPreferences.Size.LARGE);
+    }
     public static final int FIXED_WIDTH = 176;
     public static final int HEADER_HEIGHT = 30;
     public static final int PROGRESS_HEIGHT = 12;
@@ -20,6 +23,22 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
         // Vanilla's pause-menu toast is allowed to start at the very top of the GUI.
         if (y + shift < 0) return null;
         return new MusicToastLayout(x, y + shift, width, height, shift);
+    }
+
+    /** Preferred absolute anchor, independent of title or hover state. */
+    public static MusicToastLayout atCorner(ToastPreferences.Values prefs, int screenWidth, int screenHeight) {
+        var size = prefs.size();
+        if (screenWidth < size.width() || screenHeight < size.height() + 2) return null;
+        int x = prefs.corner().right() ? screenWidth - size.width() : 0;
+        int y = prefs.corner().bottom() ? screenHeight - size.height() - 2 : 0;
+        return new MusicToastLayout(x, y, size.width(), HEADER_HEIGHT, 0, size);
+    }
+    public boolean contains(double mouseX, double mouseY) {
+        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height();
+    }
+    public boolean showsProgress() { return size == ToastPreferences.Size.LARGE; }
+    public boolean showsButtons(double mouseX, double mouseY) {
+        return size != ToastPreferences.Size.SMALL || contains(mouseX, mouseY);
     }
 
     /** Exclusive right/bottom coordinates; only visible occupied pixels belong here. */
@@ -72,7 +91,7 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
             long cost = Math.abs((long) cx - x) + Math.abs((long) cy - y);
             if (cost < bestCost) {
                 bestCost = cost;
-                best = new MusicToastLayout(cx, cy, width, vanillaHeight, shift + cy - y);
+                best = new MusicToastLayout(cx, cy, width, vanillaHeight, shift + cy - y, size);
                 if (cost == 0) return best;
             }
         }
@@ -84,10 +103,14 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
     }
 
     public int buttonY() {
-        return y + vanillaHeight + PROGRESS_HEIGHT;
+        return y + switch (size) {
+            case LARGE -> vanillaHeight + PROGRESS_HEIGHT;
+            case MEDIUM -> 26;
+            case SMALL -> (height() - BUTTON_SIZE) / 2;
+        };
     }
 
     public int height() {
-        return vanillaHeight + EXTRA_HEIGHT;
+        return size == ToastPreferences.Size.LARGE ? vanillaHeight + EXTRA_HEIGHT : size.height();
     }
 }

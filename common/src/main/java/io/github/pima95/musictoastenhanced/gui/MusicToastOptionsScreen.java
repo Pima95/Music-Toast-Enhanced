@@ -2,6 +2,11 @@
 package io.github.pima95.musictoastenhanced.gui;
 
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.AbstractWidget;
+import java.util.List;
+import java.util.Locale;
+import java.nio.file.Path;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.Component;
@@ -15,6 +20,30 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
     @Override
     protected void addOptions() {
         list.addBig(options.showNowPlayingToast());
-        // Additional Music Toast Enhanced options will be added to this list.
+        if (minecraft == null) return;
+        Path directory = minecraft.gameDirectory.toPath();
+        var prefs = ToastPreferences.get(directory);
+        Button position = Button.builder(positionLabel(prefs.corner()), button -> {
+            var current = ToastPreferences.get(directory);
+            var next = current.corner().next();
+            ToastPreferences.set(directory, new ToastPreferences.Values(next, current.size()));
+            button.setMessage(positionLabel(next));
+        }).width(150).build();
+        Button size = Button.builder(sizeLabel(prefs.size()), button -> {
+            var current = ToastPreferences.get(directory);
+            var next = current.size().next();
+            ToastPreferences.set(directory, new ToastPreferences.Values(current.corner(), next));
+            button.setMessage(sizeLabel(next));
+        }).width(150).build();
+        list.addSmall(List.<AbstractWidget>of(position, size));
+    }
+
+    private static Component positionLabel(ToastPreferences.Corner corner) {
+        return Component.translatable("options.musictoastenhanced.position",
+                Component.translatable("options.musictoastenhanced.position." + corner.name().toLowerCase(Locale.ROOT)));
+    }
+    private static Component sizeLabel(ToastPreferences.Size size) {
+        return Component.translatable("options.musictoastenhanced.size",
+                Component.translatable("options.musictoastenhanced.size." + size.name().toLowerCase(Locale.ROOT)));
     }
 }
