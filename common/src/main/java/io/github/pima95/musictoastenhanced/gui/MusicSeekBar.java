@@ -17,6 +17,9 @@ final class MusicSeekBar extends AbstractWidget {
     private MusicProgressTracker.Progress dragTrack;
     private int start, end, centerY;
     private double dragFraction;
+    private int accent = AccentPalette.DEFAULT;
+    void setAccent(int accent) { this.accent = accent; }
+    private int shade(int color) { return AccentPalette.shade(accent, color); }
 
     MusicSeekBar(Minecraft client) {
         super(0, 0, 1, 10, Component.translatable("tooltip.musictoastenhanced.seek"));
@@ -86,7 +89,7 @@ final class MusicSeekBar extends AbstractWidget {
         if (progress.canSeek()) {
             double ratio = dragTrack != null ? dragFraction : Math.clamp(progress.elapsed() / progress.duration(), 0, 1);
             int point = SeekMath.pixel(ratio, start, end);
-            if (point > start) g.fill(start, centerY - half, point, centerY + half + 1, 0xFFA9DB96);
+            if (point > start) g.fill(start, centerY - half, point, centerY + half + 1, shade(0xFFA9DB96));
             if (hover) {
                 if (dragTrack == null) {
                     int preview = SeekMath.pixel(SeekMath.fraction(mouseX, start, end), start, end);
@@ -94,15 +97,15 @@ final class MusicSeekBar extends AbstractWidget {
                 }
                 // Original 7x7 silhouette; one-pixel bevel, highlights and shaded face.
                 // Draw horizontal runs so this detail adds very few GUI submissions.
-                g.fill(point - 2, centerY - 3, point + 3, centerY + 4, 0xFF55794F);
-                g.fill(point - 3, centerY - 2, point + 4, centerY + 3, 0xFF55794F);
-                g.fill(point - 2, centerY - 2, point + 3, centerY + 3, 0xFF92C07D);
-                g.fill(point - 2, centerY - 1, point + 2, centerY + 2, 0xFFB4DB9C);
-                g.fill(point - 1, centerY - 2, point + 2, centerY - 1, 0xFFE1F3C9);
-                g.fill(point - 2, centerY - 1, point - 1, centerY + 1, 0xFFD1EDBA);
-                g.fill(point + 2, centerY, point + 3, centerY + 2, 0xFF79A76A);
-                g.fill(point - 1, centerY + 2, point + 2, centerY + 3, 0xFF79A76A);
-                g.fill(point - 1, centerY - 3, point + 2, centerY - 2, 0xFFA9DB96);
+                g.fill(point - 2, centerY - 3, point + 3, centerY + 4, shade(0xFF55794F));
+                g.fill(point - 3, centerY - 2, point + 4, centerY + 3, shade(0xFF55794F));
+                g.fill(point - 2, centerY - 2, point + 3, centerY + 3, shade(0xFF92C07D));
+                g.fill(point - 2, centerY - 1, point + 2, centerY + 2, shade(0xFFB4DB9C));
+                g.fill(point - 1, centerY - 2, point + 2, centerY - 1, shade(0xFFE1F3C9));
+                g.fill(point - 2, centerY - 1, point - 1, centerY + 1, shade(0xFFD1EDBA));
+                g.fill(point + 2, centerY, point + 3, centerY + 2, shade(0xFF79A76A));
+                g.fill(point - 1, centerY + 2, point + 2, centerY + 3, shade(0xFF79A76A));
+                g.fill(point - 1, centerY - 3, point + 2, centerY - 2, shade(0xFFA9DB96));
             }
         }
     }

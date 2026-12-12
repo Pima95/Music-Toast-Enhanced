@@ -25,6 +25,37 @@ public final class MusicToastControls {
     private String frameResult;
     private String lastResult;
     private boolean renderingPauseToast;
+    private AbstractWidget captured;
+    private MusicToastLayout lastInventoryLayout;
+    public ToastPreferences.Size effectiveSize() { return layout.size(); }
+    public boolean hasLayout() { return layout != null; }
+    public boolean captureActive() { return captured != null; }
+
+    public boolean click(double x, double y, int button) {
+        if (layout == null || button != 0 || !layout.contains(x, y)) return false;
+        if (captured != null) cancelCapture();
+        if (seekBar.mouseClicked(x, y, button)) captured = seekBar;
+        else for (var control : buttons) if (control.mouseClicked(x, y, button)) { captured = control; break; }
+        if (captured != null) { captured.setFocused(true); return true; }
+        return false;
+    }
+    public boolean drag(double x, double y, int button, double dx, double dy) {
+        if (captured == null || button != 0) return false;
+        if (captured.visible && captured.active) captured.mouseDragged(x, y, button, dx, dy);
+        return true;
+    }
+    public boolean release(double x, double y, int button) {
+        if (captured == null || button != 0) return false;
+        if (captured.visible && captured.active) captured.mouseReleased(x, y, button);
+        cancelCapture();
+        return true;
+    }
+    public void cancelCapture() {
+        if (captured != null) captured.setFocused(false);
+        captured = null;
+        seekBar.cancelDrag();
+    }
+    public void suspendInventory() { hide(); seekBar.cancelDrag(); lastInventoryLayout = null; }
     private String lastTitle;
     private long titleSince;
     private final MusicProgressTracker progress = new MusicProgressTracker();
@@ -117,6 +148,18 @@ public final class MusicToastControls {
         return fit.height();
     }
 
+    public int placeInventory(GuiGraphics g, ToastPreferences.Values preferences,
+            java.util.List<MusicToastLayout.Bounds> occupied) {
+        // Inventory renderer supplies an identity matrix. Keep one stable hitbox per frame.
+        layout = MusicToastLayout.adaptive(preferences, occupied, g.guiWidth(), g.guiHeight());
+        if (!java.util.Objects.equals(lastInventoryLayout, layout)) seekBar.cancelDrag();
+        lastInventoryLayout = layout;
+        if (layout == null) { frameResult = "inventory: no safe space"; return 0; }
+        g.pose().translate(layout.x(), layout.y());
+        frameResult = "inventory: " + layout.size() + " at " + layout.x() + "," + layout.y();
+        return layout.height();
+    }
+
     public boolean showsTitle() {
         return layout != null && (layout.size() != ToastPreferences.Size.SMALL || !layout.showsButtons(mouseX, mouseY));
     }
@@ -167,8 +210,11 @@ public final class MusicToastControls {
         // native widgets in absolute GUI coordinates.
         boolean showButtons = layout.showsButtons(mouseX, mouseY);
         var state = MusicCommands.controls(client);
+        int accent = ToastPreferences.get(client.gameDirectory.toPath()).accent();
+        seekBar.setAccent(accent);
         for (int i = 0; i < buttons.length; i++) {
             var button = buttons[i];
+            button.setAccent(accent);
             button.setX(layout.buttonX(i));
             button.setY(layout.buttonY());
             button.updateState(switch (i) {

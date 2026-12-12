@@ -26,7 +26,13 @@ public final class ToastPreferences {
         public int height() { return height; }
         public Size next() { return values()[(ordinal() + 1) % values().length]; }
     }
-    public record Values(Corner corner, Size size) {}
+    public record Values(Corner corner, Size size, boolean inventory, int accent) {
+        public Values(Corner corner, Size size) { this(corner, size, false, AccentPalette.DEFAULT); }
+        public Values withCorner(Corner next) { return new Values(next, size, inventory, accent); }
+        public Values withSize(Size next) { return new Values(corner, next, inventory, accent); }
+        public Values withInventory(boolean next) { return new Values(corner, size, next, accent); }
+        public Values withAccent(int next) { return new Values(corner, size, inventory, next & 0xFFFFFF); }
+    }
     public static final Values DEFAULTS = new Values(Corner.TOP_LEFT, Size.LARGE);
     private static Path loadedPath;
     private static Values values = DEFAULTS;
@@ -34,7 +40,9 @@ public final class ToastPreferences {
 
     public static Values parse(Properties p) {
         return new Values(parseEnum(Corner.class, p.getProperty("position"), DEFAULTS.corner()),
-                parseEnum(Size.class, p.getProperty("size"), DEFAULTS.size()));
+                parseEnum(Size.class, p.getProperty("size"), DEFAULTS.size()),
+                Boolean.parseBoolean(p.getProperty("inventory", "false")),
+                AccentPalette.parse(p.getProperty("accent")));
     }
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
         if (value == null) return fallback;
@@ -45,6 +53,8 @@ public final class ToastPreferences {
         Properties p = new Properties();
         p.setProperty("position", v.corner().name());
         p.setProperty("size", v.size().name());
+        p.setProperty("inventory", Boolean.toString(v.inventory()));
+        p.setProperty("accent", AccentPalette.hex(v.accent()));
         return p;
     }
     public static Values get(Path gameDirectory) {

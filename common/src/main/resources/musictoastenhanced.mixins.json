@@ -16,7 +16,11 @@
     "NowPlayingToastMixin",
     "ChannelHandleAccessor",
     "OptionsMixin",
-    "SoundOptionsScreenMixin"
+    "SoundOptionsScreenMixin",
+    "ContainerBoundsAccessor",
+    "RecipeBookBoundsAccessor",
+    "InventoryRenderMixin",
+    "InventoryMouseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

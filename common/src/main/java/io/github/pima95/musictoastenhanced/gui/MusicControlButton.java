@@ -27,6 +27,9 @@ final class MusicControlButton extends AbstractButton {
     private final Runnable action;
     private boolean paused;
     private boolean initialized;
+    private int accent = AccentPalette.DEFAULT;
+    void setAccent(int accent) { this.accent = accent; }
+    private int shade(int color) { return AccentPalette.shade(accent, color); }
 
     MusicControlButton(Kind kind, Runnable action) {
         super(0, 0, MusicToastLayout.BUTTON_SIZE, MusicToastLayout.BUTTON_SIZE, Component.empty());
@@ -66,10 +69,10 @@ final class MusicControlButton extends AbstractButton {
         boolean keyboardFocus = active && isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
         boolean highlighted = hover || keyboardFocus;
         int left = x + 1, top = y + 1;
-        int edge = !active ? 0xFF515851 : highlighted ? 0xFFD1EDBA
-                : kind == Kind.PLAY_PAUSE ? 0xFFA9DB96 : 0xFF626A63;
-        int bottom = !active ? edge : highlighted || kind == Kind.PLAY_PAUSE ? 0xFF6D9C62 : 0xFF444B45;
-        if (hover) g.fill(left + 1, top + 1, left + 13, top + 13, 0xFF3B453D);
+        int edge = !active ? 0xFF515851 : highlighted ? shade(0xFFD1EDBA)
+                : kind == Kind.PLAY_PAUSE ? shade(0xFFA9DB96) : 0xFF626A63;
+        int bottom = !active ? edge : highlighted || kind == Kind.PLAY_PAUSE ? shade(0xFF6D9C62) : 0xFF444B45;
+        if (hover) g.fill(left + 1, top + 1, left + 13, top + 13, shade(0xFF3B453D));
         g.fill(left + 1, top, left + 13, top + 1, edge);
         g.fill(left, top + 1, left + 1, top + 13, edge);
         g.fill(left + 13, top + 1, left + 14, top + 13, edge);

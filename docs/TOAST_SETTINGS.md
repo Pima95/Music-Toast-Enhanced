@@ -9,12 +9,12 @@ Location: Options → Music & Sounds → Music Toast. The existing Show Music To
 - Persist position and size per game directory in `config/musictoastenhanced.properties`. Invalid fields individually fall back to defaults. Apply immediately on changing the native menu buttons. Preserve vanilla visibility and volume settings.
 - Both loaders share the implementation. All 12 size/corner combinations, actual hitboxes, restart persistence and tiny screen fallback require in-game testing.
 
-## Deferred — adaptive inventory display (approved, not implemented)
+## Phase 5D — adaptive inventory display (initial implementation)
 
 Add a toggle to show the enhanced music toast in inventory screens. Inspect the actual occupied bounds of any inventory/container, including nonstandard and modded layouts; consider visible widgets, slots, overlays and recipe-book expansion. Use the user's preferred corner and preferred size, trying smaller modes Large → Medium → Small (or Medium → Small) if space is insufficient. Determine actual available space rather than assuming a fixed vanilla inventory width. Do not write the effective temporary size back to the saved preference. When space becomes available restore the preferred size; if even Small cannot fit without blocking interaction, hide the enhanced panel. Keep inventory clicks and item dragging intact, with native input and no changes to the pause-menu settings. Test survival/creative inventory, chests and modded containers, resizing and recipe-book changes. Exact integration and defaults to be decided in the implementation phase.
 
-## Deferred — RGB accent picker (approved, not implemented)
+## Phase 5D — RGB accent picker (initial implementation)
 
 Add a color setting in Music Toast that opens a native-style RGB color picker inspired by drawing software, with an interactive color selection area and red/green/blue controls. Apply the chosen accent to the green control outlines, progress fill and textured seek thumb; preserve highlight/shadow relationships and pixel-perfect artwork. Retain the current green as default. Include live preview, persistent selection and a reset-to-default action. Exact picker layout to be defined before implementation. Do not recolor the background or vanilla note icon by default.
 
-No inventory rendering or RGB options are exposed in Phase 5C. Configurable keybindings remain a separate planned phase.
+Phase 5D adds both settings, with inventory default OFF and accent default #A9DB96. In inventories the actual container geometry, active slots, recipe-book bounds, creative tabs, visible children and effect panels are reserved; prefer a smaller size at the selected corner before relocating. Hide while carrying/dragging items or if no panel fits. Arbitrary custom-drawn third-party overlays that do not expose bounds cannot be detected automatically; InventoryToastExclusions is an optional integration interface. The RGB picker has a saturation/brightness plane, hue and exact RGB sliders, live swatch/progress preview, reset, Done and Cancel. Original default green pixels are preserved exactly. Runtime integration tests pending. Configurable keybindings remain planned.

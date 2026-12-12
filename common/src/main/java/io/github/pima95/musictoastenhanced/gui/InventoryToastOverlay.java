@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: Apache-2.0
+package io.github.pima95.musictoastenhanced.gui;
+
+import java.util.ArrayList;
+import java.util.List;
+import io.github.pima95.musictoastenhanced.mixin.ContainerBoundsAccessor;
+import io.github.pima95.musictoastenhanced.mixin.RecipeBookBoundsAccessor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.toasts.NowPlayingToast;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
+
+/** Per-current-screen inventory overlay. Mouse capture is separate from slot/item gestures. */
+public final class InventoryToastOverlay {
+    private static Screen owner;
+    private static MusicToastControls controls;
+    private static boolean drawing;
+    private static List<MusicToastLayout.Bounds> occupied = List.of();
+    private static boolean ownsPress;
+    private InventoryToastOverlay() {}
+
+    public static MusicToastControls active(Screen screen) { return drawing && screen == owner ? controls : null; }
+    public static List<MusicToastLayout.Bounds> occupied() { return occupied; }
+
+    private static boolean enabled(Minecraft client, Screen screen) {
+        return client.screen == screen && client.player != null && screen instanceof AbstractContainerScreen<?>
+                && client.options.showNowPlayingToast().get() && client.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) > 0
+                && ToastPreferences.get(client.gameDirectory.toPath()).inventory();
+    }
+    private static boolean itemGesture(Minecraft client, AbstractContainerScreen<?> screen) {
+        var access = (ContainerBoundsAccessor)screen;
+        return !screen.getMenu().getCarried().isEmpty() || !access.musictoastenhanced$draggingItem().isEmpty()
+                || access.musictoastenhanced$quickCrafting()
+                || (client.options.touchscreen().get() && access.musictoastenhanced$clickedSlot() != null);
+    }
+    private static void forget() {
+        if (controls != null) controls.cancelCapture();
+        controls = null; owner = null; occupied = List.of();
+    }
+    private static List<MusicToastLayout.Bounds> bounds(Minecraft client, AbstractContainerScreen<?> screen) {
+        var access = (ContainerBoundsAccessor)screen;
+        int x = access.musictoastenhanced$left(), y = access.musictoastenhanced$top();
+        int w = access.musictoastenhanced$width(), h = access.musictoastenhanced$height();
+        var result = new ArrayList<MusicToastLayout.Bounds>();
+        int tabs = screen instanceof CreativeModeInventoryScreen ? 29 : 0;
+        result.add(new MusicToastLayout.Bounds(x - 1, y - tabs - 1, w + 2, h + 2 * tabs + 2));
+        for (var slot : screen.getMenu().slots) {
+            if (slot.isActive()) result.add(new MusicToastLayout.Bounds(x + slot.x - 1, y + slot.y - 1, 18, 18));
+        }
+        for (var child : screen.children()) {
+            if (child instanceof RecipeBookComponent<?> book) {
+                if (book.isVisible()) {
+                    var bookBounds = (RecipeBookBoundsAccessor)book;
+                    // Include the tabs and margins around the actual recipe-book origin.
+                    result.add(new MusicToastLayout.Bounds(bookBounds.musictoastenhanced$x() - 32,
+                            bookBounds.musictoastenhanced$y() - 2, RecipeBookComponent.IMAGE_WIDTH + 36,
+                            RecipeBookComponent.IMAGE_HEIGHT + 4));
+                }
+            } else if (child instanceof AbstractWidget widget) {
+                if (widget.visible) result.add(new MusicToastLayout.Bounds(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()));
+            } else {
+                var r = child.getRectangle();
+                if (r.width() > 0 && r.height() > 0)
+                    result.add(new MusicToastLayout.Bounds(r.left(), r.top(), r.width(), r.height()));
+            }
+        }
+        if ((screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)
+                && client.player != null && !client.player.getActiveEffects().isEmpty()) {
+            int effectX = x + w + 2, available = screen.width - effectX;
+            if (available >= 32) {
+                int count = client.player.getActiveEffects().size();
+                int spacing = count > 5 ? 132 / (count - 1) : 33;
+                result.add(new MusicToastLayout.Bounds(effectX, y, available >= 120 ? 120 : 32, 32 + (count - 1) * spacing));
+            }
+        }
+        if (screen instanceof InventoryToastExclusions extra) result.addAll(extra.musictoastenhanced$additionalOccupiedBounds());
+        return result;
+    }
+
+    public static void render(Screen screen, GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        Minecraft client = Minecraft.getInstance();
+        if (owner != screen) forget();
+        if (!enabled(client, screen)) { if (controls != null) controls.suspendInventory(); return; }
+        var container = (AbstractContainerScreen<?>)screen;
+        if (itemGesture(client, container)) { if (controls != null) controls.suspendInventory(); return; }
+        if (controls == null) {
+            owner = screen;
+            // Do not register as native container children; they would participate in slot focus and dragging.
+            controls = new MusicToastControls(client, widget -> {});
+        }
+        occupied = bounds(client, container);
+        controls.beginFrame(mouseX, mouseY, delta);
+        NowPlayingToast.tickMusicNotes();
+        drawing = true;
+        graphics.pose().pushMatrix().identity();
+        try { NowPlayingToast.renderToast(graphics, client.font); }
+        finally { graphics.pose().popMatrix(); drawing = false; }
+    }
+
+    public static boolean click(Screen screen, double x, double y, int button) {
+        if (button != 0) return false;
+        ownsPress = false;
+        Minecraft client = Minecraft.getInstance();
+        if (screen != owner || controls == null || !enabled(client, screen)
+                || itemGesture(client, (AbstractContainerScreen<?>)screen) || !controls.hasLayout()) return false;
+        // Recompute bounds in case a recipe book or modded panel moved since the last frame.
+        if (!occupied.equals(bounds(client, (AbstractContainerScreen<?>)screen))) return false;
+        ownsPress = controls.click(x, y, button);
+        return ownsPress;
+    }
+    public static boolean drag(Screen screen, double x, double y, int button, double dx, double dy) {
+        if (!ownsPress || button != 0) return false;
+        if (screen == owner && controls != null && enabled(Minecraft.getInstance(), screen)
+                && !itemGesture(Minecraft.getInstance(), (AbstractContainerScreen<?>)screen)) {
+            controls.drag(x, y, button, dx, dy);
+        }
+        return true;
+    }
+    public static boolean release(Screen screen, double x, double y, int button) {
+        if (!ownsPress || button != 0) return false;
+        ownsPress = false;
+        if (screen == owner && controls != null) {
+            if (enabled(Minecraft.getInstance(), screen)
+                    && !itemGesture(Minecraft.getInstance(), (AbstractContainerScreen<?>)screen))
+                controls.release(x, y, button);
+            else controls.cancelCapture();
+        }
+        return true;
+    }
+}

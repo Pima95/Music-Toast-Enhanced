@@ -18,5 +18,16 @@
   "options.musictoastenhanced.size": "Dimensione: %s",
   "options.musictoastenhanced.size.large": "Grande",
   "options.musictoastenhanced.size.medium": "Media",
-  "options.musictoastenhanced.size.small": "Piccola"
+  "options.musictoastenhanced.size.small": "Piccola",
+  "options.musictoastenhanced.inventory": "Toast inventario: %s",
+  "options.musictoastenhanced.color": "Colore: %s...",
+  "options.musictoastenhanced.color.title": "Colore del toast",
+  "options.musictoastenhanced.color.reset": "Ripristina predefinito",
+  "options.musictoastenhanced.color.red": "Rosso: %s",
+  "options.musictoastenhanced.color.green": "Verde: %s",
+  "options.musictoastenhanced.color.blue": "Blu: %s",
+  "options.musictoastenhanced.color.hue": "Tonalità: %s°",
+  "options.musictoastenhanced.color.cancel": "Annulla",
+  "options.musictoastenhanced.color.preview": "Anteprima colore",
+  "options.musictoastenhanced.color.sv": "Seleziona saturazione e luminosità"
 }

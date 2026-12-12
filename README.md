@@ -10,7 +10,7 @@ A lightweight client-side Minecraft mod that adds previous, play/pause and next 
 
 Initial target: Minecraft 1.21.6, Fabric and NeoForge, Java 21. Both loaders are first-class targets. Later Minecraft releases will be ported in order; older releases are deferred.
 
-**Status:** `0.6.0-dev` — the maintainer confirmed the native settings submenu and Java 21 local build. Configurable pause-toast corner and size are implemented for initial testing. Adaptive inventory toast, RGB accent picker and configurable keybindings remain planned. See [settings roadmap](docs/TOAST_SETTINGS.md).
+**Status:** `0.6.0-dev` — the maintainer validated position and size options. Adaptive inventory toast and RGB accent picker are implemented for initial testing; configurable keybindings remain planned. See [settings roadmap](docs/TOAST_SETTINGS.md).
 
 Standard resource packs and mods using Minecraft's MusicManager are supported by design; see [custom music compatibility](docs/CUSTOM_MUSIC.md) for scope and pending integration tests. Independent music players are not automatically controlled.
 

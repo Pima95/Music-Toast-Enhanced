@@ -109,3 +109,7 @@ The maintainer requested a distinct mod ID, package names, entrypoints, assets, 
 ## Phase 5C — position and size (0.6.0-dev)
 
 The maintainer validated the Java 21 build and native submenu. Implement four-corner anchoring and three fixed pause-toast sizes. Store client preferences independently of the vanilla visibility toggle. See [TOAST_SETTINGS.md](TOAST_SETTINGS.md) for accepted behavior, deferred inventory adaptation and RGB picker. Inventory and color are not implemented in this increment. Full build and runtime validation pending.
+
+## Phase 5D — adaptive inventory display and RGB accent
+
+Maintainer confirmed all Phase 5C size/position combinations in game. Implement inventory display (default OFF) and persistent RGB accent (default #A9DB96) in the native submenu. The overlay uses real container geometry and item-safe separate mouse capture, preserves stored size, and supports optional modded extra exclusions. The color picker uses native widgets and a live saturation/brightness plane; Done saves, Cancel/Escape discards. The accent changes active outlines, hover tint, progress and seek thumb while preserving default pixels and neutral/disabled states. See TOAST_SETTINGS.md for limits. Both loader and runtime verification pending.

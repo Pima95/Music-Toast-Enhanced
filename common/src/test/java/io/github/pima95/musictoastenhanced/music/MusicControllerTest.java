@@ -138,8 +138,33 @@ public final class MusicControllerTest {
         check(TrackTitle.readable("example", "music/forest-night_2.ogg").equals("Forest Night 2 (example)"), "mod title fallback");
         check(TrackTitle.overrideKey("example", "music/forest/night").equals("musictoastenhanced.track.example.music.forest.night"), "pack title override key");
         testToastPreferences();
+        testInventoryAndColor();
         testOggDuration();
         System.out.println("MusicController, history, toast layout, marquee and Ogg duration regression checks passed");
+    }
+
+    private static void testInventoryAndColor() {
+        var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS;
+        var chosen = prefs.withInventory(true).withAccent(0x3498DB);
+        check(io.github.pima95.musictoastenhanced.gui.ToastPreferences.parse(
+                io.github.pima95.musictoastenhanced.gui.ToastPreferences.serialize(chosen)).equals(chosen), "inventory and accent persistence");
+        check(chosen.withSize(io.github.pima95.musictoastenhanced.gui.ToastPreferences.Size.SMALL).accent() == 0x3498DB, "size preserves accent");
+        var large = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.adaptive(chosen, java.util.List.of(), 400, 240);
+        check(large != null && large.size() == prefs.size(), "preferred inventory size");
+        var obstacle = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(0, 47, 400, 193);
+        var medium = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.adaptive(chosen, java.util.List.of(obstacle), 400, 240);
+        check(medium != null && medium.size().name().equals("MEDIUM"), "adaptive medium");
+        var smaller = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(0, 31, 400, 209);
+        var small = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.adaptive(chosen, java.util.List.of(smaller), 400, 240);
+        check(small != null && small.size().name().equals("SMALL"), "adaptive small");
+        var covered = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(0, 0, 400, 240);
+        check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.adaptive(chosen, java.util.List.of(covered), 400, 240) == null, "inventory hidden if blocked");
+        check(chosen.size() == prefs.size(), "effective size never persists");
+        int green = io.github.pima95.musictoastenhanced.gui.AccentPalette.DEFAULT;
+        check(io.github.pima95.musictoastenhanced.gui.AccentPalette.shade(green, 0xFF55794F) == 0xFF55794F, "default pixel unchanged");
+        check(io.github.pima95.musictoastenhanced.gui.AccentPalette.shade(0x3498DB, 0xFFA9DB96) == 0xFF3498DB, "base accent exact");
+        check(io.github.pima95.musictoastenhanced.gui.AccentPalette.parse("not a color") == green, "invalid accent default");
+        check(io.github.pima95.musictoastenhanced.gui.AccentPalette.withChannel(0x123456, 1, 255) == 0x12FF56, "RGB channel change");
     }
 
     private static void testToastPreferences() {

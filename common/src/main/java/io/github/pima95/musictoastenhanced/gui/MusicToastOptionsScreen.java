@@ -26,16 +26,32 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
         Button position = Button.builder(positionLabel(prefs.corner()), button -> {
             var current = ToastPreferences.get(directory);
             var next = current.corner().next();
-            ToastPreferences.set(directory, new ToastPreferences.Values(next, current.size()));
+            ToastPreferences.set(directory, current.withCorner(next));
             button.setMessage(positionLabel(next));
         }).width(150).build();
         Button size = Button.builder(sizeLabel(prefs.size()), button -> {
             var current = ToastPreferences.get(directory);
             var next = current.size().next();
-            ToastPreferences.set(directory, new ToastPreferences.Values(current.corner(), next));
+            ToastPreferences.set(directory, current.withSize(next));
             button.setMessage(sizeLabel(next));
         }).width(150).build();
         list.addSmall(List.<AbstractWidget>of(position, size));
+        Button inventory = Button.builder(inventoryLabel(prefs.inventory()), button -> {
+            var current = ToastPreferences.get(directory);
+            ToastPreferences.set(directory, current.withInventory(!current.inventory()));
+            button.setMessage(inventoryLabel(!current.inventory()));
+        }).width(150).build();
+        Button color = Button.builder(Component.translatable("options.musictoastenhanced.color",
+                AccentPalette.hex(prefs.accent())), button -> {
+            options.save();
+            minecraft.setScreen(new ToastColorScreen(this, directory));
+        }).width(150).build();
+        list.addSmall(List.<AbstractWidget>of(inventory, color));
+    }
+
+    private static Component inventoryLabel(boolean enabled) {
+        return Component.translatable("options.musictoastenhanced.inventory",
+                Component.translatable(enabled ? "options.on" : "options.off"));
     }
 
     private static Component positionLabel(ToastPreferences.Corner corner) {

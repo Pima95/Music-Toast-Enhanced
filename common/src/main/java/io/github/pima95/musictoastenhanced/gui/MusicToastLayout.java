@@ -33,6 +33,24 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
         int y = prefs.corner().bottom() ? screenHeight - size.height() - 2 : 0;
         return new MusicToastLayout(x, y, size.width(), HEADER_HEIGHT, 0, size);
     }
+    /** Prefer the selected corner, then relocate; never enlarge or persist an effective size. */
+    public static MusicToastLayout adaptive(ToastPreferences.Values prefs, List<Bounds> occupied,
+            int screenWidth, int screenHeight) {
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = prefs.size().ordinal(); i < ToastPreferences.Size.values().length; i++) {
+                var layout = atCorner(prefs.withSize(ToastPreferences.Size.values()[i]), screenWidth, screenHeight);
+                if (layout == null) continue;
+                if (pass == 0) {
+                    var panel = new Bounds(layout.x(), layout.y(), layout.width(), layout.height());
+                    if (occupied.stream().noneMatch(panel::overlaps)) return layout;
+                } else {
+                    var free = layout.avoid(occupied, screenWidth, screenHeight);
+                    if (free != null) return free;
+                }
+            }
+        }
+        return null;
+    }
     public boolean contains(double mouseX, double mouseY) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height();
     }

@@ -4,6 +4,7 @@ package io.github.pima95.musictoastenhanced.mixin;
 import io.github.pima95.musictoastenhanced.gui.MusicToastControls;
 import io.github.pima95.musictoastenhanced.gui.MusicToastHost;
 import io.github.pima95.musictoastenhanced.gui.ToastPreferences;
+import io.github.pima95.musictoastenhanced.gui.InventoryToastOverlay;
 import io.github.pima95.musictoastenhanced.music.TrackTitle;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.locale.Language;
@@ -36,26 +37,38 @@ public abstract class NowPlayingToastMixin {
     @Inject(method = "renderToast", at = @At("HEAD"), cancellable = true)
     private static void musictoastenhanced$renderFixed(GuiGraphics graphics, Font font, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
-        if (currentSong == null || !(client.screen instanceof PauseScreen screen)
-                || !screen.rendersNowPlayingToast()) return;
-        MusicToastControls controls = ((MusicToastHost) screen).musictoastenhanced$controls();
-        if (controls == null || !controls.renderingPauseToast()) return;
+        MusicToastControls inventory = InventoryToastOverlay.active(client.screen);
+        boolean inInventory = inventory != null;
+        if (currentSong == null) {
+            if (inInventory) { inventory.suspendInventory(); ci.cancel(); }
+            return;
+        }
+        PauseScreen screen = client.screen instanceof PauseScreen pause ? pause : null;
+        MusicToastControls controls;
+        if (inInventory) controls = inventory;
+        else {
+            if (screen == null || !screen.rendersNowPlayingToast()) return;
+            controls = ((MusicToastHost) screen).musictoastenhanced$controls();
+            if (controls == null || !controls.renderingPauseToast()) return;
+        }
 
         var preferences = ToastPreferences.get(client.gameDirectory.toPath());
-        int width = preferences.size().width();
         controls.beginToast();
         graphics.pose().pushMatrix();
         boolean drawn = false;
         try {
-            int height = controls.place(graphics, screen, preferences);
+            int height = inInventory ? controls.placeInventory(graphics, preferences, InventoryToastOverlay.occupied())
+                    : controls.place(graphics, screen, preferences);
             if (height > 0) {
+                var size = controls.effectiveSize();
+                int width = size.width();
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, 0, 0, width, height);
-                if (preferences.size() == ToastPreferences.Size.LARGE) {
+                if (size == ToastPreferences.Size.LARGE) {
                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE, 7, 7, 16, 16, musicNoteColor);
                     controls.drawTitle(graphics, font, musictoastenhanced$title(client, currentSong), 30, 11, width - 37, TEXT_COLOR);
                 } else if (controls.showsTitle()) {
                     controls.drawTitle(graphics, font, musictoastenhanced$title(client, currentSong), 8,
-                            preferences.size() == ToastPreferences.Size.MEDIUM ? 10 : 11, width - 16, TEXT_COLOR);
+                            size == ToastPreferences.Size.MEDIUM ? 10 : 11, width - 16, TEXT_COLOR);
                 }
                 drawn = true;
             }
@@ -63,7 +76,7 @@ public abstract class NowPlayingToastMixin {
             graphics.pose().popMatrix();
         }
         controls.finishToast(graphics, client);
-        if (drawn) ci.cancel();
+        if (drawn || inInventory) ci.cancel();
     }
 
     @Unique
