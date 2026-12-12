@@ -7,15 +7,18 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 
-/** Client-thread recency tracking; only an explicit Next command changes resolution. */
+/** Client-thread recency tracking; only explicit music commands change resolution. */
 public final class MusicSelection {
     private static final RecentTrackSelector RECENT = new RecentTrackSelector(64);
     private static final ThreadLocal<Scope> NEXT = new ThreadLocal<>();
     private static final class Scope {
         SoundInstance instance;
         Sound selected;
+        String forcedEvent;
+        Sound forcedSound;
     }
 
     private MusicSelection() {}
@@ -37,6 +40,34 @@ public final class MusicSelection {
         }
     }
 
+    /** Resolve an exact historical resource against the current event before stopping music.
+     * Bounded sampling handles weighted and nested events without caching stale sound objects.
+     */
+    static Sound findPrevious(SoundManager manager, ResourceLocation eventId, MusicTrack target) {
+        WeighedSoundEvents event = manager.getSoundEvent(eventId);
+        if (event == null || event.getWeight() <= 0) return null;
+        RandomSource random = RandomSource.create();
+        for (int i = 0; i < 256; i++) {
+            Sound candidate = event.getSound(random);
+            if (playable(candidate) && candidate.getLocation().toString().equals(target.soundId())
+                    && candidate.getPath().toString().equals(target.resourcePath())) return candidate;
+        }
+        return null;
+    }
+
+    static void duringPrevious(String event, Sound sound, Runnable start) {
+        if (NEXT.get() != null) throw new IllegalStateException("Nested music command");
+        Scope scope = new Scope();
+        scope.forcedEvent = event;
+        scope.forcedSound = sound;
+        NEXT.set(scope);
+        try {
+            start.run();
+        } finally {
+            NEXT.remove();
+        }
+    }
+
     private static boolean playable(Sound sound) {
         return sound != null && sound != SoundManager.EMPTY_SOUND
                 && sound != SoundManager.INTENTIONALLY_EMPTY_SOUND;
@@ -45,10 +76,19 @@ public final class MusicSelection {
     public static Sound select(SoundInstance instance, WeighedSoundEvents event, Sound original) {
         Scope scope = NEXT.get();
         if (scope == null || instance.getSource() != SoundSource.MUSIC
-                || event == null || !playable(original)) return original;
+                || event == null) return original;
         // Limit the override to the first music instance resolved by this command.
         if (scope.instance != null) return scope.instance == instance ? scope.selected : original;
         String eventId = instance.getLocation().toString();
+        if (scope.forcedSound != null) {
+            if (!eventId.equals(scope.forcedEvent)) return original;
+            scope.instance = instance;
+            scope.selected = scope.forcedSound;
+            BetterMusicToast.LOGGER.info("Music PREVIOUS selected: event={}, sound={}",
+                    eventId, scope.selected.getLocation());
+            return scope.selected;
+        }
+        if (!playable(original)) return original;
         RandomSource random = RandomSource.create();
         Sound selected = RECENT.choose(eventId, original, () -> {
             Sound candidate = event.getSound(random);

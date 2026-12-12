@@ -6,7 +6,7 @@ Approved on 2026-12-12. Initial target: Minecraft 1.21.6, Java 21, Fabric and Ne
 | --- | --- | --- | --- |
 | Foundation | 0.1.0-dev | Multiloader scaffold, first local build, branding | Complete (initial build confirmed by maintainer) |
 | 1 | 0.2.0-dev | Music controller, resolved tracks, bounded history, observation logs | Initial implementation validated; both loader CI builds passed and maintainer reports working in-game |
-| 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | In progress — Next works in maintainer test; context-local repeat reduction added, pending validation |
+| 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | In progress — Next and repeat reduction validated by maintainer; Previous implemented, pending test |
 | 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | Planned |
 | 4 | 0.5.0-dev | Playback progress, stream duration and position, pause synchronization | Planned |
 | 5 | 0.5.0-dev | Configurable keybindings on Fabric and NeoForge | Planned |
@@ -34,11 +34,18 @@ Each phase requires both loader builds and runtime checks before it is marked co
 
 - `MusicCommands.next` now checks final music volume and situational music availability, stops only MusicManager background music, then calls vanilla `startPlaying(MusicInfo)` immediately rather than depending on its next tick. Manual Next now prefers less recently selected resources within the same vanilla event (bounded weighted sampling). Natural selection is unchanged. No direct sound engine/global audio actions are used.
 - Temporary test shortcut: N or Ctrl+Alt+N on the pause screen, press only (no repeat). Lock-key modifier flags are ignored. Input and dispatch each have separate diagnostics. The original implementation passed CI but failed the maintainer's skip test; the maintainer confirms the revised shortcut skips successfully, but reports repeated selection of three tracks. This is a development aid, not the final configurable keybinding. Remove it when permanent controls are wired.
-- Next runtime gates: skip an active song and test an idle interval, test menu/world transitions and zero music volume, confirm records and other sounds are unaffected and no overlaps occur. Previous and exact pause/resume are not yet implemented.
+- Next runtime gates: skip an active song and test an idle interval, test menu/world transitions and zero music volume, confirm records and other sounds are unaffected and no overlaps occur. Exact pause/resume remains unimplemented; Previous is described below.
 
 ## Phase 2A — repeat reduction
 
 - Minecraft 1.21.6 has context-specific sound events; the vanilla swamp and underwater events each contain three entries. No global playlist or cross-biome fallback is introduced.
 - Manual Next only: keep up to 64 unique event/resource pairs by recency, updated on observed starts/changes and manual resolution. Use the original weighted selection first, then up to 32 additional weighted draws if already recent. Prefer an unseen resource, otherwise the least recent sampled resource. A repeat is still possible with single-track pools or limited sampling. No cached Sound objects survive a command, and ordinary automatic music selection remains unchanged.
-- Log the event, initially selected sound and final selection. The new selector has dependency-free regression cases. Full loader builds and runtime tests for this revision remain pending.
+- Log the event, initially selected sound and final selection. The new selector has dependency-free regression cases. Both loader CI builds passed (run 48996182039); the maintainer confirms that the repeat-reduction revision works in game.
 - CurseForge draft copy is stored in [CURSEFORGE.md](CURSEFORGE.md).
+
+## Phase 2B — Previous
+
+- Previous replays the exact observed sound ID and resource path within the current vanilla music event. It starts at the beginning, not the previous playback position. A separate bounded navigation timeline supports repeated back navigation without appending replays to that timeline; the chronological observation history still records each real playback. Next and ordinary new tracks branch the navigation timeline.
+- While idle, Previous selects the most recent matching history entry; while active, it selects an earlier matching entry. No compatible entry means no action. History is session-local and can contain tracks from different contexts; Previous never overrides the current context.
+- Resolve against the live weighted event before stopping the current track. Up to 256 draws may fail to locate a rare or removed resource; in that case keep the current music unchanged. The exact selected Sound is scoped to the synchronous vanilla start call, not cached across commands or resource reloads. No intentionally empty resources are replayed.
+- Development shortcut P (or Ctrl+Alt+P) in PauseScreen. N remains Next. Pending replay navigation is committed only when the corresponding instance is observed by the controller. Full compile and in-game validation pending. Pause/resume is the next increment.

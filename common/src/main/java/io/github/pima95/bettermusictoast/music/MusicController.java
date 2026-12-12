@@ -8,11 +8,15 @@ import java.util.Optional;
 public final class MusicController {
     private static final MusicController INSTANCE = new MusicController(64);
     private final MusicHistory history;
+    private final MusicNavigation navigation;
+    private Object replayInstance;
+    private MusicNavigation.Target replayTarget;
     private Object activeInstance;
     private MusicTrack current;
 
     MusicController(int historyCapacity) {
         history = new MusicHistory(historyCapacity);
+        navigation = new MusicNavigation(historyCapacity);
     }
 
     public static MusicController getInstance() {
@@ -37,7 +41,32 @@ public final class MusicController {
         activeInstance = instance;
         current = track;
         history.record(track);
+        if (replayInstance != instance || !navigation.move(replayTarget, track)) {
+            navigation.append(track);
+        }
+        cancelReplay();
         return transition;
+    }
+
+    MusicNavigation.Target previousTarget(String event) {
+        // Wait for the prior command to be observed rather than navigating stale state.
+        if (replayInstance != null) return null;
+        return navigation.previous(event, current != null);
+    }
+
+    void expectReplay(Object instance, MusicNavigation.Target target) {
+        replayInstance = instance;
+        replayTarget = target;
+    }
+
+    public void cancelReplay() {
+        replayInstance = null;
+        replayTarget = null;
+    }
+
+    /** Discard a pending replay if the vanilla manager no longer owns its instance. */
+    public void reconcileReplay(Object managedInstance) {
+        if (replayInstance != null && replayInstance != managedInstance) cancelReplay();
     }
 
     public PlaybackState state() {

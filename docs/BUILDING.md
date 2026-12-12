@@ -34,4 +34,14 @@ The NeoForge 1.21.6 version is a beta. The project is licensed under Apache-2.0.
 4. Check that the ordinary interval is skipped, only background music is stopped, and other sounds (including jukebox records) are unaffected. Repeat during an idle music interval, after a world transition, and with music set to zero (respect vanilla settings).
 5. Hold the shortcut briefly to verify no repeated skip requests, and check that it does not run outside PauseScreen.
 
-This temporary shortcut will be replaced by native toast controls and configurable bindings. Previous, pause/resume, and the progress bar are not part of this increment. The original 0.3.0-dev build passed both loader CI jobs, but the maintainer reported that the shortcut did not skip. The maintainer confirms that the revised shortcut skips successfully, but reports three recurring songs. The repeat-reduction revision needs fresh compilation and runtime validation. Test repeated N presses in one biome and after changing biome, checking the event and sound fields. Natural transitions should remain vanilla.
+This temporary shortcut will be replaced by native toast controls and configurable bindings. Pause/resume and the progress bar are not part of Phase 2A; Previous is described below. The original 0.3.0-dev build passed both loader CI jobs, but the maintainer reported that the shortcut did not skip. The maintainer confirms that the revised shortcut skips successfully, but reports three recurring songs. The repeat-reduction revision passed both loader CI builds and the maintainer's runtime test. Test repeated N presses in one biome and after changing biome, checking the event and sound fields. Natural transitions should remain vanilla.
+
+## Phase 2B smoke test — Previous
+
+1. In one biome, listen to A, press N to play B, then N again to play C. Wait for each Music STARTED/CHANGED observation.
+2. In the pause menu press P (or Ctrl+Alt+P). Confirm B restarts from the beginning, then press P again after observation to confirm A. Compare exact sound IDs in logs.
+3. At the oldest entry P should do nothing. N after going back selects fresh music with the existing anti-repeat rules.
+4. Check P with empty history, during idle music, after changing biomes, after resource reload, and with music volume zero. An unavailable historical resource or incompatible context must leave current music unchanged. Other sounds and records must be unaffected.
+5. Logs: Music PREVIOUS key detected, Music PREVIOUS selected, Music PREVIOUS dispatched, then the observed transition. An ignored command logs the reason when no compatible entry or exact resource is found.
+
+The P shortcut is temporary and restricted to PauseScreen. The new implementation has regression cases in musicHistoryTest; full loader build and gameplay validation are pending.

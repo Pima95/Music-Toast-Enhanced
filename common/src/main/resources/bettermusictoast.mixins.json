@@ -6,7 +6,8 @@
   "client": [
     "MusicManagerMixin",
     "DevelopmentMusicKeysMixin",
-    "AbstractSoundInstanceMixin"
+    "AbstractSoundInstanceMixin",
+    "MusicManagerAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

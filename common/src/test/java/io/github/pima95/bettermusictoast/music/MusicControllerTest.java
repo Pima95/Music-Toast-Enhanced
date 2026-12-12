@@ -45,7 +45,37 @@ public final class MusicControllerTest {
         recent.record("event", "c");
         recent.record("event", "d");
         check(recent.choose("event", "b", () -> { throw new AssertionError("eviction failed"); }, x -> x, 1).equals("b"), "bounded recency");
-        System.out.println("MusicController and recent-track selection regression checks passed");
+        var nav = new MusicController(3);
+        var C = new MusicTrack(A.eventId(), "minecraft:music/c", "minecraft:sounds/music/c.ogg");
+        var other = new MusicTrack("other:event", "other:track", "other:sounds/track.ogg");
+        nav.observe(new Object(), A);
+        nav.observe(new Object(), B);
+        nav.observe(new Object(), C);
+        var back = nav.previousTarget(A.eventId());
+        check(back.track().equals(B), "previous selects B");
+        var replay = new Object();
+        nav.expectReplay(replay, back);
+        check(nav.previousTarget(A.eventId()) == null, "pending replay");
+        nav.observe(replay, B);
+        check(nav.history().equals(List.of(B, C, B)), "replay remains chronological");
+        back = nav.previousTarget(A.eventId());
+        check(back.track().equals(A), "consecutive previous selects A");
+        replay = new Object();
+        nav.expectReplay(replay, back);
+        nav.observe(replay, A);
+        check(nav.previousTarget(A.eventId()) == null, "oldest reached");
+        nav.observe(new Object(), C);
+        check(nav.previousTarget(A.eventId()).track().equals(A), "new selection branches timeline");
+        nav.observe(new Object(), other);
+        check(nav.previousTarget("other:event") == null, "event isolation");
+        check(nav.previousTarget(A.eventId()).track().equals(C), "skip incompatible event");
+        nav.observe(null, null);
+        check(nav.previousTarget("other:event").track().equals(other), "idle replays last matching entry");
+        var pending = nav.previousTarget("other:event");
+        nav.expectReplay(new Object(), pending);
+        nav.reconcileReplay(null);
+        check(nav.previousTarget("other:event") != null, "stale pending cleared");
+        System.out.println("MusicController, navigation and recent-track selection regression checks passed");
     }
 
     private static void check(boolean condition, String message) {

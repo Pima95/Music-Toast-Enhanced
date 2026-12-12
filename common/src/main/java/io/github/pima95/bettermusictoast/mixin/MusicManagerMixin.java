@@ -29,6 +29,7 @@ public abstract class MusicManagerMixin {
         MusicController controller = MusicController.getInstance();
         MusicTrack previous = controller.currentTrack().orElse(null);
         SoundInstance instance = currentMusic;
+        controller.reconcileReplay(instance);
         MusicTrack observed = null;
         if (instance != null && instance.getSource() == SoundSource.MUSIC
                 && minecraft.getSoundManager().isActive(instance)) {

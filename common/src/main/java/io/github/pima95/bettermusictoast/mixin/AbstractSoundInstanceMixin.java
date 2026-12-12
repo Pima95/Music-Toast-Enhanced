@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Keep the vanilla event and its weighted entries, changing only explicit Next selection. */
+/** Keep the vanilla event and its weighted entries, changing only explicit music command selection. */
 @Mixin(AbstractSoundInstance.class)
 public abstract class AbstractSoundInstanceMixin {
     @Shadow protected Sound sound;

@@ -23,17 +23,22 @@ public abstract class DevelopmentMusicKeysMixin {
     @Shadow @Final private Minecraft minecraft;
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
-    private void bettermusictoast$testNext(long window, int key, int scancode,
+    private void bettermusictoast$testControls(long window, int key, int scancode,
                                            int action, int modifiers, CallbackInfo ci) {
         if (!(minecraft.screen instanceof PauseScreen)) return;
-        if (window != minecraft.getWindow().getWindow() || key != GLFW.GLFW_KEY_N) return;
+        if (window != minecraft.getWindow().getWindow() || (key != GLFW.GLFW_KEY_N && key != GLFW.GLFW_KEY_P)) return;
         // Ignore lock-key flags; accept plain N or the original Ctrl+Alt+N chord.
         int chord = modifiers & (GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL
                 | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER);
         if (chord != 0 && chord != (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) return;
         if (action == GLFW.GLFW_PRESS) {
-            BetterMusicToast.LOGGER.info("Music NEXT key detected: modifiers={}", modifiers);
-            MusicCommands.next(minecraft);
+            if (key == GLFW.GLFW_KEY_N) {
+                BetterMusicToast.LOGGER.info("Music NEXT key detected: modifiers={}", modifiers);
+                MusicCommands.next(minecraft);
+            } else {
+                BetterMusicToast.LOGGER.info("Music PREVIOUS key detected: modifiers={}", modifiers);
+                MusicCommands.previous(minecraft);
+            }
         }
         // Consume this development chord, including repeats, only on the pause screen.
         ci.cancel();
