@@ -26,7 +26,7 @@ final class MusicSeekBar extends AbstractWidget {
     }
 
     void update(MusicProgressTracker.Progress value, int start, int end, int centerY) {
-        if (dragTrack != null && !dragTrack.sameTrack(value)) dragTrack = null;
+        if (dragTrack != null && (!isFocused() || !dragTrack.sameTrack(value))) dragTrack = null;
         progress = value;
         this.start = start;
         this.end = end;
@@ -65,10 +65,8 @@ final class MusicSeekBar extends AbstractWidget {
         }
     }
 
-    @Override public void setFocused(boolean focused) {
-        super.setFocused(focused);
-        if (!focused) dragTrack = null;
-    }
+    // ContainerEventHandler may briefly clear and restore focus on a repeated click.
+    // Check focus on the next frame, not during that synchronous focus handoff.
 
     @Override public void playDownSound(SoundManager manager) {
         // No UI click sound while scrubbing music.
