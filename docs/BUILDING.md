@@ -1,9 +1,8 @@
 # Development setup
 
-Install JDK 21 and Gradle 8.14.3 (or use the Gradle wrapper once generated). From the repository root:
+Install JDK 21. The included Gradle Wrapper pins Gradle 8.14.3. From the repository root:
 
 ```powershell
-gradle wrapper --gradle-version 8.14.3 --distribution-type bin
 .\gradlew.bat clean build
 .\gradlew.bat :fabric:runClient
 .\gradlew.bat :neoforge:runClient
