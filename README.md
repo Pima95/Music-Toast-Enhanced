@@ -1,5 +1,9 @@
 # Better Music Toast
 
+<p align="center">
+  <img src="branding/logo.png" alt="Better Music Toast" width="720">
+</p>
+
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 A lightweight client-side Minecraft mod that adds previous, play/pause and next controls to the vanilla music toast in the pause menu.

@@ -4,6 +4,7 @@
   "version": "${version}",
   "name": "Better Music Toast",
   "description": "Vanilla music toast playback controls.",
+  "icon": "assets/bettermusictoast/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
