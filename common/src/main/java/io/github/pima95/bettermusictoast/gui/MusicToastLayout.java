@@ -11,7 +11,8 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
         if (width < BUTTON_SIZE * 3 + BUTTON_GAP * 2 + 8 || height <= 0
                 || x < 0 || x + width > screenWidth || y < 0 || y + height > screenHeight) return null;
         int shift = Math.min(0, screenHeight - 2 - (y + height + EXTRA_HEIGHT));
-        if (y + shift < 2) return null;
+        // Vanilla's pause-menu toast is allowed to start at the very top of the GUI.
+        if (y + shift < 0) return null;
         return new MusicToastLayout(x, y + shift, width, height, shift);
     }
 

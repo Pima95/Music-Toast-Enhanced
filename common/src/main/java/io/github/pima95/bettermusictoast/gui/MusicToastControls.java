@@ -2,6 +2,7 @@
 package io.github.pima95.bettermusictoast.gui;
 
 import java.util.function.Consumer;
+import io.github.pima95.bettermusictoast.BetterMusicToast;
 import io.github.pima95.bettermusictoast.music.MusicCommands;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,6 +16,8 @@ public final class MusicToastControls {
     private int mouseX, mouseY;
     private float delta;
     private boolean translated;
+    private String frameResult;
+    private String lastResult;
 
     public MusicToastControls(Minecraft client, Consumer<AbstractWidget> register) {
         buttons = new MusicControlButton[] {
@@ -43,6 +46,7 @@ public final class MusicToastControls {
     public void beginToast() {
         hide();
         translated = false;
+        frameResult = "no vanilla background sprite intercepted";
     }
 
     /** Called at the real vanilla sprite draw, not from guessed screen coordinates.
@@ -51,27 +55,43 @@ public final class MusicToastControls {
     public int expand(GuiGraphics g, PauseScreen screen, int x, int y, int w, int h) {
         if (layout != null || translated) return h;
         var pose = g.pose();
-        if (pose.m00() != 1 || pose.m11() != 1 || pose.m01() != 0 || pose.m10() != 0) return h;
+        if (Math.abs(pose.m00() - 1) > 0.0001f || Math.abs(pose.m11() - 1) > 0.0001f
+                || Math.abs(pose.m01()) > 0.0001f || Math.abs(pose.m10()) > 0.0001f) {
+            frameResult = "non-unit GUI transform";
+            return h;
+        }
         int tx = Math.round(pose.m20()), ty = Math.round(pose.m21());
-        if (Math.abs(tx - pose.m20()) > 0.001f || Math.abs(ty - pose.m21()) > 0.001f) return h;
+        float snapX = tx - pose.m20(), snapY = ty - pose.m21();
         MusicToastLayout fit = MusicToastLayout.fit(x + tx, y + ty, w, h, g.guiWidth(), g.guiHeight());
-        if (fit == null) return h;
+        if (fit == null) {
+            frameResult = "insufficient space: toast=(" + (x + tx) + "," + (y + ty) + "," + w + "," + h
+                    + "), GUI=" + g.guiWidth() + "x" + g.guiHeight();
+            return h;
+        }
         // Do not cover other native pause-menu buttons at small window sizes.
         for (var child : screen.children()) {
             if (!(child instanceof AbstractWidget widget) || !widget.visible
                     || widget instanceof MusicControlButton) continue;
             if (fit.x() < widget.getRight() && fit.x() + fit.width() > widget.getX()
-                    && fit.y() < widget.getBottom() && fit.y() + fit.height() > widget.getY()) return h;
+                    && fit.y() < widget.getBottom() && fit.y() + fit.height() > widget.getY()) {
+                frameResult = "would overlap native pause-menu widget at " + widget.getX() + "," + widget.getY();
+                return h;
+            }
         }
         layout = fit;
-        if (fit.shift() != 0) {
-            pose.translate(0, fit.shift());
+        frameResult = "controls attached: toast=(" + fit.x() + "," + fit.y() + "," + fit.width() + "," + fit.height() + ")";
+        if (fit.shift() != 0 || snapX != 0 || snapY != 0) {
+            pose.translate(snapX, snapY + fit.shift());
             translated = true;
         }
         return fit.height();
     }
 
     public void finishToast(GuiGraphics g, Minecraft client) {
+        if (frameResult != null && !frameResult.equals(lastResult)) {
+            BetterMusicToast.LOGGER.info("Music toast UI: {}", frameResult);
+            lastResult = frameResult;
+        }
         if (layout == null) return;
         // Vanilla is finished; restore the caller's matrix in the mixin before drawing
         // native widgets in absolute GUI coordinates.

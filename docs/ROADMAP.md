@@ -7,7 +7,7 @@ Approved on 2026-12-12. Initial target: Minecraft 1.21.6, Java 21, Fabric and Ne
 | Foundation | 0.1.0-dev | Multiloader scaffold, first local build, branding | Complete (initial build confirmed by maintainer) |
 | 1 | 0.2.0-dev | Music controller, resolved tracks, bounded history, observation logs | Initial implementation validated; both loader CI builds passed and maintainer reports working in-game |
 | 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | Initial implementation validated — both loader CI builds passed and maintainer reports working controls |
-| 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | In progress — initial native widgets, pending visual and runtime tests |
+| 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | In progress — initial GUI invisible in maintainer test; top-edge layout corrected, retest pending |
 | 4 | 0.5.0-dev | Playback progress, stream duration and position, pause synchronization | Planned |
 | 5 | 0.5.0-dev | Configurable keybindings on Fabric and NeoForge | Planned |
 | 6 | 1.0.0-beta.1 → 1.0.0 | Runtime compatibility, QA, packaging and first stable release | Planned |
@@ -64,3 +64,7 @@ Phase 2 CI run 48999043310 succeeded and the maintainer reports the last impleme
 - Register three native AbstractButton widgets on PauseScreen, draw them only with the vanilla static music panel. Disabled states reflect current compatible history, audio-channel availability, and situational music settings. Play/pause icon reflects the audio executor's acknowledged manual pause state for the exact channel handle. Localized tooltips and native focus/narration. Pixel glyphs are drawn as integer rectangles; approved branding remains unchanged.
 - P/O/N temporary shortcuts remain for comparison during initial GUI validation; remove when configurable bindings replace them. The progress bar is not yet rendered. The current controls occupy an 18-pixel extension; a later progress row can be inserted above them.
 - Runtime verification pending: actual vanilla sprite interception, screen placement and clicks, Tab/Enter, long titles, visibility setting, GUI scale, language, multiplayer and audio reload. The supported sprite-call variants fail closed to the unmodified vanilla panel if none is reached.
+
+## Phase 3A — visibility correction
+
+Both loader builds for the first GUI revision passed (48999888118), but the maintainer observed an unchanged toast. The previous layout rejected y=0 despite this being a valid vanilla anchor (confirmed in nearby 1.21.8 rendering source; the exact 1.21.6 runtime coordinates still require confirmation). Allow the top boundary, use the actual shadowed vanilla sprite constant, rely on the native pause-screen visibility predicate, and snap unit-scale fractional translations to the GUI pixel grid. Preserve overlap and clipping guards. Log one changed outcome per screen ("Music toast UI: controls attached", or reason for omission); do not log idle frames without a song. Added regression checks for the top-left origin and boundary shift. No audio or branding changes. Runtime validation pending.

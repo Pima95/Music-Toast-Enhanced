@@ -94,6 +94,12 @@ public final class MusicControllerTest {
         check(nav.previousTarget("other:event") != null, "stale pending cleared");
         var layout = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(10, 10, 160, 32, 320, 240);
         check(layout != null && layout.shift() == 0 && layout.height() == 50, "toast extension");
+        var topLeft = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 0, 160, 30, 320, 240);
+        check(topLeft != null && topLeft.x() == 0 && topLeft.y() == 0 && topLeft.height() == 48, "vanilla top-left toast");
+        check(topLeft.buttonY() == 29 && topLeft.buttonX(1) + 7 == 80, "top-left controls");
+        var exactTop = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 4, 160, 30, 320, 50);
+        check(exactTop != null && exactTop.y() == 0 && exactTop.shift() == -4, "shift to top boundary");
+        check(io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 0, 160, 30, 320, 47) == null, "insufficient vertical room");
         check(layout.buttonX(1) + 7 == 90 && layout.buttonY() == 41, "centered control row");
         var bottom = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(10, 200, 160, 32, 320, 240);
         check(bottom != null && bottom.shift() == -12 && bottom.y() + bottom.height() == 238, "bottom clearance");
