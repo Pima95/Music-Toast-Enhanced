@@ -5,7 +5,7 @@ import io.github.pima95.bettermusictoast.gui.MusicToastControls;
 import io.github.pima95.bettermusictoast.gui.MusicToastHost;
 import io.github.pima95.bettermusictoast.gui.MusicToastLayout;
 import io.github.pima95.bettermusictoast.music.TrackTitle;
-import net.minecraft.client.resources.sounds.SoundManager;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.locale.Language;
 import org.spongepowered.asm.mixin.Unique;
 import net.minecraft.client.Minecraft;
