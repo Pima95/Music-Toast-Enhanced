@@ -1,0 +1,26 @@
+plugins {
+    id 'base'
+}
+subprojects {
+    apply plugin: 'java'
+    group = rootProject.maven_group
+    version = rootProject.mod_version
+    java {
+        toolchain.languageVersion = JavaLanguageVersion.of(21)
+        withSourcesJar()
+    }
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 21
+    }
+    repositories {
+        mavenCentral()
+        maven { url = 'https://maven.fabricmc.net/' }
+    }
+    sourceSets.main.java.srcDir(rootProject.file('common/src/main/java'))
+    sourceSets.main.resources.srcDir(rootProject.file('common/src/main/resources'))
+    base.archivesName = "better-music-toast-${project.name}-${rootProject.minecraft_version}"
+}
+tasks.named('build') {
+    dependsOn ':fabric:build', ':neoforge:build'
+}

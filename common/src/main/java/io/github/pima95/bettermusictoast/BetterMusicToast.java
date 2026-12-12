@@ -1,0 +1,15 @@
+package io.github.pima95.bettermusictoast;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class BetterMusicToast {
+    public static final String MOD_ID = "bettermusictoast";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    private BetterMusicToast() {}
+
+    public static void initializeClient() {
+        LOGGER.info("Better Music Toast client initialized");
+    }
+}
