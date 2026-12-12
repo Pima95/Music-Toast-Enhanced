@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[4,)"
-license="All Rights Reserved"
+license="${license}"
 [[mods]]
 modId="bettermusictoast"
 version="${version}"

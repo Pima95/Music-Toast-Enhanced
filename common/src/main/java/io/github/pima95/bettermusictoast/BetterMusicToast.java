@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package io.github.pima95.bettermusictoast;
 
 import org.slf4j.Logger;

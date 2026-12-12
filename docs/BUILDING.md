@@ -14,4 +14,4 @@ The individual builds are `:fabric:build` and `:neoforge:build`; artifacts are i
 
 Versions are pinned in gradle.properties for Minecraft 1.21.6. The common directory is a shared source set, not a standalone JAR. The initial mixin list is empty; playback controls are not yet wired. Build and runtime verification are pending.
 
-The NeoForge 1.21.6 version is a beta. License metadata is provisionally All Rights Reserved until the maintainer selects a license; no open-source license is granted by this scaffold.
+The NeoForge 1.21.6 version is a beta. The project is licensed under Apache-2.0. Both loader metadata files use the shared mod_license property, and binary and source JARs include the root LICENSE.

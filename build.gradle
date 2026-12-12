@@ -19,6 +19,9 @@ subprojects {
     }
     sourceSets.main.java.srcDir(rootProject.file('common/src/main/java'))
     sourceSets.main.resources.srcDir(rootProject.file('common/src/main/resources'))
+    tasks.withType(Jar).configureEach {
+        from(rootProject.file('LICENSE'))
+    }
     base.archivesName = "better-music-toast-${project.name}-${rootProject.minecraft_version}"
 }
 tasks.named('build') {
