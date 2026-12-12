@@ -4,7 +4,7 @@ license="${license}"
 [[mods]]
 modId="bettermusictoast"
 version="${version}"
-displayName="Better Music Toast"
+displayName="Music Toast Enhanced"
 logoFile="assets/bettermusictoast/icon.png"
 description="Vanilla music toast playback controls."
 [[mixins]]

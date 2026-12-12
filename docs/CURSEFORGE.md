@@ -1,8 +1,8 @@
-# Better Music Toast
+# Music Toast Enhanced
 
 Take control of Minecraft's soundtrack without breaking the vanilla experience.
 
-**Better Music Toast** is a lightweight, client-side quality-of-life mod designed to enhance Minecraft's vanilla music toast with intuitive playback controls and useful information about the currently playing track.
+**Music Toast Enhanced** is a lightweight, client-side quality-of-life mod designed to enhance Minecraft's vanilla music toast with intuitive playback controls and useful information about the currently playing track.
 
 ## Planned features
 
@@ -15,7 +15,7 @@ Take control of Minecraft's soundtrack without breaking the vanilla experience.
 
 ## Designed for the vanilla experience
 
-Better Music Toast builds upon Minecraft's existing music system rather than replacing it. The mod is designed to preserve the original soundtrack, context-based music selection and immersive atmosphere of the game.
+Music Toast Enhanced builds upon Minecraft's existing music system rather than replacing it. The mod is designed to preserve the original soundtrack, context-based music selection and immersive atmosphere of the game.
 
 ## Compatibility
 
@@ -28,6 +28,6 @@ Support for additional Minecraft versions is planned.
 
 ## Development
 
-Better Music Toast is currently in active development and is open source under the Apache 2.0 License.
+Music Toast Enhanced is currently in active development and is open source under the Apache 2.0 License.
 
-[Source code and issue tracker](https://github.com/Pima95/Better-Music-Toast)
+[Source code and issue tracker](https://github.com/Pima95/Music-Toast-Enhanced)

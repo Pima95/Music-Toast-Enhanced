@@ -15,7 +15,8 @@
     "PauseScreenMixin",
     "NowPlayingToastMixin",
     "ChannelHandleAccessor",
-    "OptionsMixin"
+    "OptionsMixin",
+    "SoundOptionsScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

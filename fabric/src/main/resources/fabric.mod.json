@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "bettermusictoast",
   "version": "${version}",
-  "name": "Better Music Toast",
+  "name": "Music Toast Enhanced",
   "description": "Vanilla music toast playback controls.",
   "icon": "assets/bettermusictoast/icon.png",
   "environment": "client",

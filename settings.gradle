@@ -10,5 +10,5 @@ pluginManagement {
         id 'net.neoforged.moddev' version providers.gradleProperty('moddev_version').get()
     }
 }
-rootProject.name = 'Better-Music-Toast'
+rootProject.name = 'Music-Toast-Enhanced'
 include 'fabric', 'neoforge'

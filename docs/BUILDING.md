@@ -81,3 +81,11 @@ If the log previously reported a widget at (0,40), rebuild with the title-bound 
 See CUSTOM_MUSIC.md for resource-pack and mod testing. The thumb remains 7x7, with revised shading. Both loader builds of the prior seek revision succeeded, and the maintainer reports seeking works.
 
 For Minecraft 1.21.6 use JDK 21, including the actual launched game process. Check java -version, gradlew --version, and the mod initialization line (now includes actual runtime). Use gradlew :fabric:runClient --info to inspect the executable. If a newer JDK is used, set JAVA_HOME and PATH to a real JDK 21 installation, stop Gradle daemons and retest. Compare a clean vanilla 1.21.6 profile, Fabric with Fabric API only, and the mod, with the same Java, settings and a copy of the test world. Windows LiveKernelEvent 141 indicates a graphics engine timeout, not a diagnosis of the mod; inspect Reliability Monitor and WATCHDOG live dumps if available. Do not modify TDR timeouts as a first step. No cause established from the supplied excerpt.
+
+## Music Toast settings and repository rename
+
+Open Options → Music & Sounds. Music Toast... replaces the original visibility toggle beside the music frequency setting. Open it, toggle the original Show Music Toast option, return using Done or Escape, then reopen and restart to verify persistence. Check music frequency and pending volume-slider changes are preserved. No new config file is introduced.
+
+After the owner renames the GitHub repository to Music-Toast-Enhanced, update an existing local clone using `git remote set-url origin https://github.com/Pima95/Music-Toast-Enhanced.git`, then `git remote -v` and `git pull`. No reclone or local folder rename is required. Until the owner completes the rename the original remote remains valid. The internal mod ID remains bettermusictoast. On clean builds the JAR basename is music-toast-enhanced; do not keep both the old and new JAR in the mods folder.
+
+Use Java 21 for the IntelliJ project SDK, Gradle JVM and game launch configuration; check the runtime initialization log. Java 25 can remain installed for other projects.

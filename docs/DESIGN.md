@@ -1,4 +1,4 @@
-# Better Music Toast — design
+# Music Toast Enhanced — design
 
 ## Scope agreed for the first release
 

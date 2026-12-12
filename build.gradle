@@ -43,7 +43,7 @@ subprojects {
     tasks.withType(Jar).configureEach {
         from(rootProject.file('LICENSE'))
     }
-    base.archivesName = "better-music-toast-${project.name}-${rootProject.minecraft_version}"
+    base.archivesName = "music-toast-enhanced-${project.name}-${rootProject.minecraft_version}"
 }
 tasks.named('build') {
     dependsOn ':fabric:build', ':neoforge:build'

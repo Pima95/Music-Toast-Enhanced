@@ -1,4 +1,4 @@
-# Better Music Toast — official development roadmap
+# Music Toast Enhanced — official development roadmap
 
 Approved on 2026-12-12. Initial target: Minecraft 1.21.6, Java 21, Fabric and NeoForge. Both loaders share common sources and assets; no Architectury. The square icon and extended logo are approved.
 
@@ -93,4 +93,11 @@ The follow-up build passed both loaders (49000443842). Maintainer log reports a 
 - Maintainer confirms seeking works; both loader builds for 48ae41e passed (49006670814). Keep the 7x7 thumb silhouette and hitbox; refine its pixel-art bevel and shading only. Other control geometry and seek behavior are unchanged.
 - Standard MusicManager music already resolves through the live sound event and resource manager. Add title override/localized/fallback resolution for the enhanced pause toast and document resource-pack/mod coverage and integration tests in CUSTOM_MUSIC.md. Independently managed audio is not automatically supported. No new audio hooks in this increment.
 - Log the actual Java runtime and warn if it differs from 21. Maintainer reports two Windows LiveKernelEvent 141 incidents during world entry; supplied log contains an unsupported LWJGL JNI warning and graphics UBO growth, but no direct mod exception or native dump. Root cause unconfirmed. Compare vanilla/Fabric/mod runs on Java 21 before attributing the timeout. No driver or Windows settings changed.
-- A conflicting public CurseForge project uses the existing name. Rename pending maintainer selection; preserve current identity and branding until then.
+- A conflicting public CurseForge project uses the existing name. The maintainer selected Music Toast Enhanced. See the following phase for migration scope.
+
+## Phase 5A — Music Toast settings and public name
+
+- Approved public name: Music Toast Enhanced; suggested repository name Music-Toast-Enhanced and distribution slug music-toast-enhanced. Rename display metadata, project/artifact names, documentation and key category label. Retain the internal mod ID, Java packages, mixin names and resource namespace `bettermusictoast` to avoid breaking resource-pack keys and development configurations. The extended banner still requires a lettering update; README uses the unchanged square icon meanwhile. The repository owner must rename the remote in GitHub Settings; existing clones can update origin without recloning.
+- In the native Music & Sounds screen, replace Show Music Toast in its existing row with a Music Toast... button. Preserve the music frequency control and all other vanilla rows. Open a dedicated OptionsSubScreen with the original vanilla visibility toggle and native Done/back navigation. Do not introduce a second preference or override saved values. Save pending sound-slider changes when entering the submenu. Future options will be added here; no additional settings or keybindings in this increment.
+- Maintainer confirmed Java 25 was selected during the GPU timeout investigation. Use JDK 21 for the project, Gradle and the launched client. This is a compatibility correction, not proof of the cause of the Windows GPU timeout.
+- Test both loaders, menu placement, visibility persistence, language switching, resizing and navigation from main menu and in-game pause. Full build and runtime validation pending.

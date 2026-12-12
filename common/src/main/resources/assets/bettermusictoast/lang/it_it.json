@@ -2,10 +2,12 @@
   "key.bettermusictoast.previous": "Brano precedente",
   "key.bettermusictoast.play_pause": "Riproduci / pausa musica",
   "key.bettermusictoast.next": "Brano successivo",
-  "key.categories.bettermusictoast": "Better Music Toast",
+  "key.categories.bettermusictoast": "Music Toast Enhanced",
   "tooltip.bettermusictoast.previous": "Brano precedente",
   "tooltip.bettermusictoast.play": "Riproduci",
   "tooltip.bettermusictoast.pause": "Pausa",
   "tooltip.bettermusictoast.next": "Brano successivo",
-  "tooltip.bettermusictoast.seek": "Sposta la riproduzione nel brano"
+  "tooltip.bettermusictoast.seek": "Sposta la riproduzione nel brano",
+  "options.bettermusictoast.open": "Music Toast...",
+  "options.bettermusictoast.title": "Music Toast"
 }
