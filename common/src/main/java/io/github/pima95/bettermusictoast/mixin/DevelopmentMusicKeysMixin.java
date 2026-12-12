@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.bettermusictoast.mixin;
 
+import io.github.pima95.bettermusictoast.BetterMusicToast;
 import io.github.pima95.bettermusictoast.music.MusicCommands;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
@@ -25,8 +26,13 @@ public abstract class DevelopmentMusicKeysMixin {
     private void bettermusictoast$testNext(long window, int key, int scancode,
                                            int action, int modifiers, CallbackInfo ci) {
         if (!(minecraft.screen instanceof PauseScreen)) return;
-        if (key != GLFW.GLFW_KEY_N || modifiers != (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) return;
+        if (window != minecraft.getWindow().getWindow() || key != GLFW.GLFW_KEY_N) return;
+        // Ignore lock-key flags; accept plain N or the original Ctrl+Alt+N chord.
+        int chord = modifiers & (GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL
+                | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER);
+        if (chord != 0 && chord != (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) return;
         if (action == GLFW.GLFW_PRESS) {
+            BetterMusicToast.LOGGER.info("Music NEXT key detected: modifiers={}", modifiers);
             MusicCommands.next(minecraft);
         }
         // Consume this development chord, including repeats, only on the pause screen.

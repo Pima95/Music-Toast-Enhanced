@@ -6,7 +6,7 @@ Approved on 2026-12-12. Initial target: Minecraft 1.21.6, Java 21, Fabric and Ne
 | --- | --- | --- | --- |
 | Foundation | 0.1.0-dev | Multiloader scaffold, first local build, branding | Complete (initial build confirmed by maintainer) |
 | 1 | 0.2.0-dev | Music controller, resolved tracks, bounded history, observation logs | Initial implementation validated; both loader CI builds passed and maintainer reports working in-game |
-| 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | In progress — next command implemented, runtime validation pending |
+| 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | In progress — initial skip failed maintainer test; revised shortcut and immediate dispatch pending validation |
 | 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | Planned |
 | 4 | 0.5.0-dev | Playback progress, stream duration and position, pause synchronization | Planned |
 | 5 | 0.5.0-dev | Configurable keybindings on Fabric and NeoForge | Planned |
@@ -32,6 +32,6 @@ Each phase requires both loader builds and runtime checks before it is marked co
 
 ## Phase 2 — initial increment (0.3.0-dev)
 
-- `MusicCommands.next` stops only MusicManager background music and resets its next-song delay. Vanilla performs selection on the next eligible tick, so context, settings and the possibility of a random repeat remain vanilla. No direct sound engine/global audio actions are used.
-- Temporary test chord: Ctrl+Alt+N on the pause screen, press only (no repeat). This is a development aid, not the final configurable keybinding. Remove it when permanent controls are wired.
+- `MusicCommands.next` now checks final music volume and situational music availability, stops only MusicManager background music, then calls vanilla `startPlaying(MusicInfo)` immediately rather than depending on its next tick. Vanilla selection and random repeat remain possible. No direct sound engine/global audio actions are used.
+- Temporary test shortcut: N or Ctrl+Alt+N on the pause screen, press only (no repeat). Lock-key modifier flags are ignored. Input and dispatch each have separate diagnostics. The original implementation passed CI but failed the maintainer's skip test; the revised implementation is not yet validated. This is a development aid, not the final configurable keybinding. Remove it when permanent controls are wired.
 - Next runtime gates: skip an active song and test an idle interval, test menu/world transitions and zero music volume, confirm records and other sounds are unaffected and no overlaps occur. Previous and exact pause/resume are not yet implemented.

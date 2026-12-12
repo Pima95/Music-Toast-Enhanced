@@ -30,8 +30,8 @@ The NeoForge 1.21.6 version is a beta. The project is licensed under Apache-2.0.
 
 1. Build and launch either client using Java 21.
 2. Enter a world, enable music and wait until a track plays.
-3. Open the pause menu and press **Ctrl+Alt+N** once. The console should show `Music NEXT requested`, then an observed STARTED or CHANGED transition when vanilla selects an eligible track. The same resource may randomly recur.
+3. Open the pause menu and press **N** once (Ctrl+Alt+N is still accepted). The console should show `Music NEXT key detected`, `Music NEXT requested`, and `Music NEXT dispatched`, then an observed STARTED or CHANGED transition if a new sound becomes active. If the key log is absent, the input path has not fired. If dispatch is present but no new track becomes active, report the surrounding audio logs. The same resource may randomly recur.
 4. Check that the ordinary interval is skipped, only background music is stopped, and other sounds (including jukebox records) are unaffected. Repeat during an idle music interval, after a world transition, and with music set to zero (respect vanilla settings).
 5. Hold the shortcut briefly to verify no repeated skip requests, and check that it does not run outside PauseScreen.
 
-This temporary shortcut will be replaced by native toast controls and configurable bindings. Previous, pause/resume, and the progress bar are not part of this increment. Full compile and in-game results for 0.3.0-dev remain pending until confirmed.
+This temporary shortcut will be replaced by native toast controls and configurable bindings. Previous, pause/resume, and the progress bar are not part of this increment. The original 0.3.0-dev build passed both loader CI jobs, but the maintainer reported that the shortcut did not skip. This revision changes both the input condition and immediate dispatch; its full compile and in-game results are pending.

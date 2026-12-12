@@ -2,23 +2,37 @@
 package io.github.pima95.bettermusictoast.music;
 
 import io.github.pima95.bettermusictoast.BetterMusicToast;
-import io.github.pima95.bettermusictoast.mixin.MusicManagerAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.sounds.MusicInfo;
 import net.minecraft.client.sounds.MusicManager;
+import net.minecraft.sounds.SoundSource;
 
 /** Client-thread commands shared by both loaders and future toast controls. */
 public final class MusicCommands {
     private MusicCommands() {}
 
     /**
-     * Stop only vanilla background music and remove the ordinary scheduling delay.
-     * Vanilla selects the next track on its own tick, using the current context.
-     * A random selection may select the same resource again.
+     * Ask the vanilla manager to stop and start background music immediately.
+     * Preserve the situational music pool and volume restrictions.
+     * Random selection may still select the same resource again.
      */
     public static void next(Minecraft minecraft) {
+        if (minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0.0F) {
+            BetterMusicToast.LOGGER.info("Music NEXT ignored: music or master volume is zero");
+            return;
+        }
+        MusicInfo context = minecraft.getSituationalMusic();
+        if (context == null || context.music() == null || context.volume() <= 0.0F) {
+            BetterMusicToast.LOGGER.info("Music NEXT ignored: no playable situational music");
+            return;
+        }
         MusicManager manager = minecraft.getMusicManager();
+        String previous = MusicController.getInstance().currentTrack()
+                .map(MusicTrack::soundId).orElse("<idle>");
+        BetterMusicToast.LOGGER.info("Music NEXT requested: previous={}", previous);
         manager.stopPlaying();
-        ((MusicManagerAccessor) manager).bettermusictoast$setNextSongDelay(0);
-        BetterMusicToast.LOGGER.info("Music NEXT requested: vanilla selection on next eligible tick");
+        // Do not wait for MusicManager.tick, which may be delayed while the game is paused.
+        manager.startPlaying(context);
+        BetterMusicToast.LOGGER.info("Music NEXT dispatched: vanilla startPlaying invoked");
     }
 }
