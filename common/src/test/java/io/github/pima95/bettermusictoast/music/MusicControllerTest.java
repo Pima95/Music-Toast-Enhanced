@@ -127,6 +127,13 @@ public final class MusicControllerTest {
         check(io.github.pima95.bettermusictoast.gui.ScrollingTitle.offset(160, 100, 4200) == 60, "marquee end hold");
         check(io.github.pima95.bettermusictoast.gui.ScrollingTitle.offset(160, 100, 6400) == 40, "marquee return");
         check(io.github.pima95.bettermusictoast.gui.ScrollingTitle.offset(160, 100, 8400) == 0, "marquee repeats");
+        check(io.github.pima95.bettermusictoast.gui.SeekMath.fraction(50, 0, 100) == 0.5, "seek midpoint");
+        check(io.github.pima95.bettermusictoast.gui.SeekMath.fraction(-10, 0, 100) == 0, "drag left clamp");
+        check(io.github.pima95.bettermusictoast.gui.SeekMath.fraction(110, 0, 100) == 1, "drag right clamp");
+        check(io.github.pima95.bettermusictoast.gui.SeekMath.pixel(0.5, 10, 110) == 60, "seek thumb");
+        check(io.github.pima95.bettermusictoast.gui.SeekMath.target(0.5, 300) == 150, "seek seconds");
+        check(io.github.pima95.bettermusictoast.gui.SeekMath.target(1, 300) == 299.9, "seek near EOS");
+        check(Double.isNaN(io.github.pima95.bettermusictoast.gui.SeekMath.target(0.5, Double.NaN)), "unknown duration disables seek");
         testOggDuration();
         System.out.println("MusicController, history, toast layout, marquee and Ogg duration regression checks passed");
     }

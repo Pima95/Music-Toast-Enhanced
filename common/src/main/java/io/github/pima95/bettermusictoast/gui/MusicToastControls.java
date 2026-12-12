@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.PauseScreen;
 /** One native widget group per PauseScreen; drawn only when vanilla draws the music panel. */
 public final class MusicToastControls {
     private final MusicControlButton[] buttons;
+    private final MusicSeekBar seekBar;
     private MusicToastLayout layout;
     private int mouseX, mouseY;
     private float delta;
@@ -37,6 +38,8 @@ public final class MusicToastControls {
             new MusicControlButton(MusicControlButton.Kind.PLAY_PAUSE, () -> MusicCommands.togglePause(client)),
             new MusicControlButton(MusicControlButton.Kind.NEXT, () -> MusicCommands.next(client))
         };
+        seekBar = new MusicSeekBar(client);
+        register.accept(seekBar);
         for (var button : buttons) register.accept(button);
     }
 
@@ -49,6 +52,8 @@ public final class MusicToastControls {
 
     public void hide() {
         layout = null;
+        seekBar.visible = false;
+        seekBar.active = false;
         for (var button : buttons) {
             button.visible = false;
             button.active = false;
@@ -85,7 +90,7 @@ public final class MusicToastControls {
         var occupied = new ArrayList<MusicToastLayout.Bounds>();
         for (var child : screen.children()) {
             if (!(child instanceof AbstractWidget widget) || !widget.visible
-                    || widget instanceof MusicControlButton) continue;
+                    || widget instanceof MusicControlButton || widget == seekBar) continue;
             if (widget instanceof StringWidget && widget.getX() == 0
                     && widget.getWidth() == g.guiWidth()
                     && widget.getMessage().equals(screen.getTitle())) {
@@ -136,19 +141,15 @@ public final class MusicToastControls {
         Font font = client.font;
         int x = layout.x() + 8, right = layout.x() + layout.width() - 8;
         int y = layout.y() + layout.vanillaHeight();
-        String elapsed = MusicProgressTracker.format(p.elapsed());
         String total = MusicProgressTracker.format(p.duration());
+        // Reserve stable space for both clocks. The bar must not shift at 9:59 -> 10:00.
+        int clockWidth = Math.max(font.width("--:--"), font.width(total));
+        int start = x + clockWidth + 7, end = right - clockWidth - 7;
+        seekBar.update(p, start, end, y + 4);
+        String elapsed = MusicProgressTracker.format(seekBar.displayTime(mouseX, mouseY));
         g.drawString(font, elapsed, x, y, 0xFFE5E9E5);
-        int rightText = right - font.width(total);
-        g.drawString(font, total, rightText, y, 0xFFE5E9E5);
-        int start = x + font.width(elapsed) + 6, end = rightText - 6;
-        if (end <= start + 2) return;
-        g.fill(start, y + 2, end, y + 7, 0xFF181C18);
-        g.fill(start + 1, y + 3, end - 1, y + 6, 0xFF505850);
-        if (Double.isFinite(p.elapsed()) && Double.isFinite(p.duration()) && p.duration() > 0) {
-            int pixels = (int)Math.round((end - start - 2) * Math.clamp(p.elapsed() / p.duration(), 0, 1));
-            if (pixels > 0) g.fill(start + 1, y + 3, start + 1 + pixels, y + 6, 0xFFA9DB96);
-        }
+        g.drawString(font, total, right - font.width(total), y, 0xFFE5E9E5);
+        seekBar.render(g, mouseX, mouseY, delta);
     }
 
     public void finishToast(GuiGraphics g, Minecraft client) {

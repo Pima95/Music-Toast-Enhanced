@@ -20,8 +20,8 @@ final class MusicControlButton extends AbstractButton {
         ".##..##.", ".##..##.", ".##..##.", ".##..##."
     };
     private static final String[] PLAY = {
-        "..#.....", "..###...", "..#####.", "..######",
-        "..######", "..#####.", "..###...", "..#....."
+        ".#......", ".###....", ".#####..", ".######.",
+        ".######.", ".#####..", ".###....", ".#......"
     };
     private final Kind kind;
     private final Runnable action;

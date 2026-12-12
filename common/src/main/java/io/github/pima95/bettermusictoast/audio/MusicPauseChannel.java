@@ -6,4 +6,6 @@ public interface MusicPauseChannel {
     void bettermusictoast$togglePause();
     boolean bettermusictoast$isManuallyPaused();
     double bettermusictoast$positionSeconds();
+    boolean bettermusictoast$seekStatic(double seconds);
+    boolean bettermusictoast$replaceStream(PreparedAudioStream replacement);
 }

@@ -6,5 +6,6 @@
   "tooltip.bettermusictoast.previous": "Previous track",
   "tooltip.bettermusictoast.play": "Play",
   "tooltip.bettermusictoast.pause": "Pause",
-  "tooltip.bettermusictoast.next": "Next track"
+  "tooltip.bettermusictoast.next": "Next track",
+  "tooltip.bettermusictoast.seek": "Seek in current track"
 }

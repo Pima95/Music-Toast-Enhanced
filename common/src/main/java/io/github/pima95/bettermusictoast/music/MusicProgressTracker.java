@@ -12,11 +12,25 @@ import io.github.pima95.bettermusictoast.audio.OggVorbisDuration;
 import io.github.pima95.bettermusictoast.mixin.MusicManagerAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.ChannelAccess;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import io.github.pima95.bettermusictoast.gui.SeekMath;
 import net.minecraft.resources.ResourceLocation;
 
 /** GUI-owned tracker. Metadata I/O runs off the render thread; AL reads run on the audio executor. */
 public final class MusicProgressTracker {
-    public record Progress(double elapsed, double duration) {}
+    public record Progress(double elapsed, double duration, SoundInstance instance, ChannelAccess.ChannelHandle handle) {
+        public boolean canSeek() {
+            return instance != null && handle != null && Double.isFinite(elapsed) && Double.isFinite(duration) && duration > 0;
+        }
+        public boolean sameTrack(Progress other) {
+            return other != null && instance == other.instance && handle == other.handle;
+        }
+    }
+
+    public static void seek(Minecraft client, Progress expected, double fraction) {
+        if (expected == null || !expected.canSeek()) return;
+        MusicSeek.request(client, expected.instance(), expected.handle(), SeekMath.target(fraction, expected.duration()));
+    }
     private record Position(ChannelAccess.ChannelHandle handle, double seconds) {}
     private static final AtomicLong RESOURCE_EPOCH = new AtomicLong();
     private final LinkedHashMap<ResourceLocation, CompletableFuture<Double>> durations = new LinkedHashMap<>();
@@ -40,7 +54,7 @@ public final class MusicProgressTracker {
         if (handle == null || instance.getSound() == null) {
             lastHandle = null;
             position = null;
-            return new Progress(Double.NaN, Double.NaN);
+            return new Progress(Double.NaN, Double.NaN, null, null);
         }
         ResourceLocation path = instance.getSound().getPath();
         var future = durations.get(path);
@@ -70,7 +84,7 @@ public final class MusicProgressTracker {
         double elapsed = p != null && p.handle() == handle ? p.seconds() : Double.NaN;
         double duration = future.getNow(Double.NaN);
         if (Double.isFinite(elapsed) && Double.isFinite(duration)) elapsed = Math.clamp(elapsed, 0, duration);
-        return new Progress(elapsed, duration);
+        return new Progress(elapsed, duration, instance, handle);
     }
 
     public static String format(double seconds) {

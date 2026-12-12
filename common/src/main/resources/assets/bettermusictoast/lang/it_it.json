@@ -6,5 +6,6 @@
   "tooltip.bettermusictoast.previous": "Brano precedente",
   "tooltip.bettermusictoast.play": "Riproduci",
   "tooltip.bettermusictoast.pause": "Pausa",
-  "tooltip.bettermusictoast.next": "Brano successivo"
+  "tooltip.bettermusictoast.next": "Brano successivo",
+  "tooltip.bettermusictoast.seek": "Sposta la riproduzione nel brano"
 }

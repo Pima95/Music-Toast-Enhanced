@@ -10,7 +10,7 @@ A lightweight client-side Minecraft mod that adds previous, play/pause and next 
 
 Initial target: Minecraft 1.21.6, Fabric and NeoForge, Java 21. Both loaders are first-class targets. Later Minecraft releases will be ported in order; older releases are deferred.
 
-**Status:** `0.5.0-dev` — Phase 3 visual refinements and initial Phase 4 progress tracking. The maintainer confirms native controls are visible, with feedback on focus, sizing and glyphs addressed in this revision. Fixed-size pause toast, scrolling title and audio-derived progress await runtime validation. Configurable bindings remain pending.
+**Status:** `0.5.0-dev` — Phase 4 progress validated by the maintainer. Interactive seeking, centered Play glyph and default-enabled vanilla toast are implemented for initial testing. Configurable bindings and sound-menu settings remain pending.
 
 See [the approved roadmap](docs/ROADMAP.md), [design](docs/DESIGN.md) and [build instructions](docs/BUILDING.md).
 

@@ -9,7 +9,7 @@ Take control of Minecraft's soundtrack without breaking the vanilla experience.
 - **Previous Track** — Return to previously played music.
 - **Play / Pause** — Pause and resume the current track without restarting it.
 - **Next Track** — Skip the current song and enjoy another track from Minecraft's soundtrack.
-- **Playback Progress** — See how far the current song has progressed.
+- **Playback Progress** — See how far the current song has progressed and click or drag the timeline to seek.
 - **Configurable Keybinds** — Control your music using keyboard shortcuts.
 - **Vanilla-Friendly Interface** — A clean, pixel-perfect design that blends naturally with Minecraft's interface.
 

@@ -2,6 +2,9 @@
 package io.github.pima95.bettermusictoast.mixin;
 
 import com.mojang.blaze3d.audio.Channel;
+import java.io.IOException;
+import io.github.pima95.bettermusictoast.audio.PreparedAudioStream;
+import net.minecraft.client.sounds.AudioStream;
 import io.github.pima95.bettermusictoast.BetterMusicToast;
 import io.github.pima95.bettermusictoast.audio.MusicPauseChannel;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,6 +22,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Channel.class)
 public abstract class ChannelMixin implements MusicPauseChannel {
     @Shadow public abstract void pause();
+    @Shadow public abstract void play();
+    @Shadow public abstract void attachBufferStream(AudioStream stream);
+    @Shadow private AudioStream stream;
+    @Shadow private int removeProcessedBuffers() { throw new AssertionError(); }
     @Shadow public abstract void unpause();
     @Shadow public abstract boolean playing();
     @Shadow @Final private int source;
@@ -44,6 +51,38 @@ public abstract class ChannelMixin implements MusicPauseChannel {
             if (bytesPerSecond > 0) bettermusictoast$removedSeconds += bytes / bytesPerSecond;
         }
         AL10.alDeleteBuffers(buffers);
+    }
+
+    @Override public boolean bettermusictoast$seekStatic(double seconds) {
+        int state = AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE);
+        if (stream != null || (state != AL10.AL_PLAYING && state != AL10.AL_PAUSED)) return false;
+        AL10.alSourcef(source, AL11.AL_SEC_OFFSET, (float)seconds);
+        return AL10.alGetError() == AL10.AL_NO_ERROR;
+    }
+
+    /** Transfer ownership of the prepared decoder only if the channel is still live. */
+    @Override public boolean bettermusictoast$replaceStream(PreparedAudioStream replacement) {
+        int state = AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE);
+        if (stream == null || (state != AL10.AL_PLAYING && state != AL10.AL_PAUSED)) return false;
+        boolean wasPaused = state == AL10.AL_PAUSED || bettermusictoast$manualPause;
+        // Do not call Channel.stop(): that hook clears intentional pause state.
+        AL10.alSourceStop(source);
+        removeProcessedBuffers();
+        if (AL10.alGetSourcei(source, AL10.AL_BUFFERS_QUEUED) != 0) {
+            BetterMusicToast.LOGGER.warn("Music SEEK failed: old queue could not be emptied");
+            return false;
+        }
+        try {
+            stream.close();
+        } catch (IOException e) {
+            BetterMusicToast.LOGGER.warn("Music SEEK: old stream close failed", e);
+        }
+        stream = null;
+        attachBufferStream(replacement);
+        bettermusictoast$removedSeconds = replacement.seconds();
+        play();
+        if (wasPaused) pause();
+        return true;
     }
 
     @Override public double bettermusictoast$positionSeconds() {
