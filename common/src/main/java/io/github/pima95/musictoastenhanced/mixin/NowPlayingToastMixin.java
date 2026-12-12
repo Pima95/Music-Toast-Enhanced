@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Fixed-size pause-menu rendering; the transient vanilla toast is never intercepted. */
+/** Enhanced static panels, with a separate guard against duplicate inventory notifications. */
 @Mixin(NowPlayingToast.class)
 public abstract class NowPlayingToastMixin {
     @Shadow @Final private static ResourceLocation NOW_PLAYING_BACKGROUND_SPRITE;
@@ -33,6 +33,13 @@ public abstract class NowPlayingToastMixin {
     @Shadow private static int musicNoteColor;
     @Shadow private static String currentSong;
     @Shadow private static Component getNowPlayingString(String key) { throw new AssertionError(); }
+
+    // The instance render belongs to the temporary vanilla notification. The
+    // persistent inventory panel calls the static renderToast directly.
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void musictoastenhanced$hideDuplicateInventoryToast(GuiGraphics graphics, Font font, long time, CallbackInfo ci) {
+        if (InventoryToastOverlay.replacesTransientToast(Minecraft.getInstance())) ci.cancel();
+    }
 
     @Inject(method = "renderToast", at = @At("HEAD"), cancellable = true)
     private static void musictoastenhanced$renderFixed(GuiGraphics graphics, Font font, CallbackInfo ci) {

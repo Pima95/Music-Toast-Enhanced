@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.MusicManager;
+import net.minecraft.client.sounds.MusicInfo;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.sounds.SoundSource;
 import org.spongepowered.asm.mixin.Final;
@@ -19,11 +20,18 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Phase 1: observe vanilla's selected background music without changing scheduling or audio. */
+/** Observe managed music and gate new tracks by the selected music source. */
 @Mixin(MusicManager.class)
 public abstract class MusicManagerMixin {
     @Shadow @Final private Minecraft minecraft;
     @Shadow private SoundInstance currentMusic;
+
+    // Do not stop a track when deselecting a pack. Block all new manager starts
+    // (natural transitions, context changes and explicit calls), not other sounds.
+    @Inject(method = "startPlaying", at = @At("HEAD"), cancellable = true)
+    private void musictoastenhanced$respectPackSelection(MusicInfo info, CallbackInfo ci) {
+        if (!MusicCommands.minecraftPackEnabled(minecraft)) ci.cancel();
+    }
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void musictoastenhanced$advanceHistory(CallbackInfo ci) {

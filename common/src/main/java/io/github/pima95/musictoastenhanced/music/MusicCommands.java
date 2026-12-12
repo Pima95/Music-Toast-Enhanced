@@ -15,7 +15,15 @@ import net.minecraft.sounds.SoundSource;
 public final class MusicCommands {
     private MusicCommands() {}
 
+    /** Until custom sources exist, Minecraft is the only selectable MusicManager source.
+     * This is independent of vanilla volume and frequency preferences. */
+    public static boolean minecraftPackEnabled(Minecraft minecraft) {
+        return io.github.pima95.musictoastenhanced.gui.ToastPreferences
+                .get(minecraft.gameDirectory.toPath()).minecraftPackEnabled();
+    }
+
     private static MusicInfo context(Minecraft minecraft) {
+        if (!minecraftPackEnabled(minecraft)) return null;
         if (minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0.0F) return null;
         MusicInfo info = minecraft.getSituationalMusic();
         return info != null && info.music() != null && info.volume() > 0.0F ? info : null;

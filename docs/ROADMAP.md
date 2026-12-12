@@ -125,3 +125,7 @@ Implement persistent personal palette, guarded Save/Delete, opaque prefilled HEX
 ## Phase 5G — idle panel and UI refinement
 
 Maintainer reports the previous functionality works. Keep the enhanced panel visible between tracks; retain native Constant frequency rather than duplicating it. Rework Music Packs into resource-pack-style native available/selected lists and remove gray backing rectangles from the personal and preset swatches. Import and playback integration remain explicitly deferred. Both loader and runtime verification pending.
+
+## Phase 5H — inventory notification collision, pack polish and selection gating
+
+Maintainer reports the prior tests passed except for the duplicate transient music notification in inventories, untranslated list headers, missing arrow sprites, and inactive pack selection. Suppress only the temporary music notification while the persistent inventory panel is visible; leave other notifications and hidden-panel fallback alone. Use native transferable_list arrows and pack title translations. Keep selected-only order arrows inactive for the single entry. Minecraft selection now gates all new MusicManager starts, including history navigation, regardless of frequency; let an already playing track continue normally. Re-enable restores vanilla scheduling. No file/folder import or custom sources. CI and runtime checks pending.

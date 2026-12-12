@@ -27,6 +27,14 @@ public final class InventoryToastOverlay {
     public static MusicToastControls active(Screen screen) { return drawing && screen == owner ? controls : null; }
     public static List<MusicToastLayout.Bounds> occupied() { return occupied; }
 
+    /** Hide only the ordinary music notification when the persistent panel is actually visible.
+     * Recheck the screen and item gesture so hidden/blocked overlays keep vanilla fallback. */
+    public static boolean replacesTransientToast(Minecraft client) {
+        Screen screen = client.screen;
+        if (screen != owner || controls == null || !controls.hasLayout() || !enabled(client, screen)) return false;
+        return !itemGesture(client, (AbstractContainerScreen<?>) screen);
+    }
+
     private static boolean enabled(Minecraft client, Screen screen) {
         return client.screen == screen && client.player != null && screen instanceof AbstractContainerScreen<?>
                 && client.options.showNowPlayingToast().get() && client.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) > 0

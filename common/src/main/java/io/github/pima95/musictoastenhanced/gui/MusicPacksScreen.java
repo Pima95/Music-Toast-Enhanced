@@ -16,11 +16,19 @@ import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 /** Resource-pack-style native lists backed exclusively by music preferences.
- * No resource-pack changes, filesystem scanning, importing or audio filtering. */
+ * No resource-pack changes, filesystem scanning or importing. */
 public final class MusicPacksScreen extends Screen {
     private static final String KEY = "options.musictoastenhanced.packs";
-    private static final ResourceLocation SELECT = ResourceLocation.withDefaultNamespace("pack_list/select");
-    private static final ResourceLocation UNSELECT = ResourceLocation.withDefaultNamespace("pack_list/unselect");
+    private static final ResourceLocation SELECT = sprite("select");
+    private static final ResourceLocation SELECT_HIGHLIGHTED = sprite("select_highlighted");
+    private static final ResourceLocation UNSELECT = sprite("unselect");
+    private static final ResourceLocation UNSELECT_HIGHLIGHTED = sprite("unselect_highlighted");
+    private static final ResourceLocation MOVE_UP = sprite("move_up");
+    private static final ResourceLocation MOVE_DOWN = sprite("move_down");
+
+    private static ResourceLocation sprite(String name) {
+        return ResourceLocation.withDefaultNamespace("transferable_list/" + name);
+    }
     private static final ItemStack ICON = new ItemStack(Items.MUSIC_DISC_CAT);
     private final Screen parent;
     private final Path directory;
@@ -37,8 +45,8 @@ public final class MusicPacksScreen extends Screen {
     @Override protected void init() {
         int columnWidth = Math.min(200, (width - 20) / 2);
         int left = (width - columnWidth * 2 - 8) / 2;
-        int footer = height - 24;
-        int listHeight = Math.max(36, footer - 50 - 34);
+        int footer = height - 28;
+        int listHeight = Math.max(0, footer - 30 - 34);
         available = addRenderableWidget(new PackList(columnWidth, listHeight, left, false));
         selected = addRenderableWidget(new PackList(columnWidth, listHeight, left + columnWidth + 8, true));
         refreshLists();
@@ -79,12 +87,11 @@ public final class MusicPacksScreen extends Screen {
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         super.render(g, mouseX, mouseY, delta);
         g.drawCenteredString(font, title, width / 2, 8, 0xFFFFFFFF);
-        g.drawCenteredString(font, Component.translatable("pack.available"),
+        g.drawCenteredString(font, Component.translatable("pack.available.title"),
                 available.getX() + available.getWidth() / 2, 23, 0xFFFFFFFF);
-        g.drawCenteredString(font, Component.translatable("pack.selected"),
+        g.drawCenteredString(font, Component.translatable("pack.selected.title"),
                 selected.getX() + selected.getWidth() / 2, 23, 0xFFFFFFFF);
-        if (height >= 144)
-            g.drawCenteredString(font, Component.translatable(KEY + ".pending"), width / 2, height - 61, 0xFFB0B0B0);
+
     }
 
     private final class PackList extends ObjectSelectionList<PackEntry> {
@@ -98,6 +105,7 @@ public final class MusicPacksScreen extends Screen {
 
     private final class PackEntry extends ObjectSelectionList.Entry<PackEntry> {
         private final boolean enabled;
+        private int iconX, iconY;
         PackEntry(boolean enabled) { this.enabled = enabled; }
 
         @Override public Component getNarration() {
@@ -106,27 +114,42 @@ public final class MusicPacksScreen extends Screen {
 
         @Override public void render(GuiGraphics g, int index, int y, int x, int rowWidth, int rowHeight,
                 int mouseX, int mouseY, boolean hovered, float delta) {
+            iconX = x;
+            iconY = y;
             g.pose().pushMatrix();
             try {
                 g.pose().translate(x, y);
                 g.pose().scale(2, 2);
                 g.renderItem(ICON, 0, 0);
             } finally { g.pose().popMatrix(); }
-            if (hovered || isFocused()) {
+            boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
+            if (iconHover || isFocused()) {
                 g.fill(x, y, x + 32, y + 32, 0xA0000000);
-                g.blitSprite(RenderPipelines.GUI_TEXTURED, enabled ? UNSELECT : SELECT, x, y, 32, 32);
+                boolean transferHover = iconHover && (!enabled || mouseX < x + 16);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED,
+                        enabled ? (transferHover ? UNSELECT_HIGHLIGHTED : UNSELECT)
+                                : (transferHover ? SELECT_HIGHLIGHTED : SELECT), x, y, 32, 32);
+                // Native order arrows occupy the right half of selected packs.
+                // With only one entry they are decorative/inactive, never transfer it.
+                if (enabled) {
+                    g.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_UP, x, y, 32, 32);
+                    g.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_DOWN, x, y, 32, 32);
+                }
             }
             int textWidth = Math.max(0, rowWidth - 36);
             g.enableScissor(x + 35, y, x + 35 + textWidth, y + 32);
             try {
                 g.drawString(font, Component.literal("Minecraft"), x + 35, y + 1, 0xFFFFFFFF);
-                g.drawString(font, Component.translatable(KEY + ".builtin"), x + 35, y + 13, 0xFF808080);
+                g.drawString(font, Component.translatable(KEY + ".builtin"), x + 35, y + 13, 0xFFD0D0D0);
             } finally { g.disableScissor(); }
         }
 
         @Override public boolean mouseClicked(double x, double y, int button) {
             if (button != 0) return false;
-            transfer(enabled);
+            boolean overIcon = x >= iconX && x < iconX + 32 && y >= iconY && y < iconY + 32;
+            if (!overIcon) return super.mouseClicked(x, y, button);
+            if (!enabled || x < iconX + 16) transfer(enabled);
+            // Up/down are intentionally inactive until more packs exist.
             return true;
         }
 
