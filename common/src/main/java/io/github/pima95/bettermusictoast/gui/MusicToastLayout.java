@@ -6,8 +6,11 @@ import java.util.LinkedHashSet;
 
 /** Integer GUI-pixel layout, anchored to the actual vanilla background. */
 public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int shift) {
-    public static final int EXTRA_HEIGHT = 18;
-    public static final int BUTTON_SIZE = 14;
+    public static final int FIXED_WIDTH = 176;
+    public static final int HEADER_HEIGHT = 30;
+    public static final int PROGRESS_HEIGHT = 12;
+    public static final int EXTRA_HEIGHT = 32;
+    public static final int BUTTON_SIZE = 16;
     public static final int BUTTON_GAP = 8;
 
     public static MusicToastLayout fit(int x, int y, int width, int height, int screenWidth, int screenHeight) {
@@ -81,7 +84,7 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
     }
 
     public int buttonY() {
-        return y + vanillaHeight - 1;
+        return y + vanillaHeight + PROGRESS_HEIGHT;
     }
 
     public int height() {

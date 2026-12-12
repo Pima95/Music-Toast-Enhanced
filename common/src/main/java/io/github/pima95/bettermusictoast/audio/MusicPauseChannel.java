@@ -5,4 +5,5 @@ package io.github.pima95.bettermusictoast.audio;
 public interface MusicPauseChannel {
     void bettermusictoast$togglePause();
     boolean bettermusictoast$isManuallyPaused();
+    double bettermusictoast$positionSeconds();
 }

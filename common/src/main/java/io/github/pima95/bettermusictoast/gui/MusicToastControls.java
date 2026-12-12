@@ -5,6 +5,9 @@ import java.util.ArrayList;
 import java.util.function.Consumer;
 import io.github.pima95.bettermusictoast.BetterMusicToast;
 import io.github.pima95.bettermusictoast.music.MusicCommands;
+import io.github.pima95.bettermusictoast.music.MusicProgressTracker;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -20,6 +23,13 @@ public final class MusicToastControls {
     private boolean translated;
     private String frameResult;
     private String lastResult;
+    private boolean renderingPauseToast;
+    private String lastTitle;
+    private long titleSince;
+    private final MusicProgressTracker progress = new MusicProgressTracker();
+
+    public boolean renderingPauseToast() { return renderingPauseToast; }
+    public void setRenderingPauseToast(boolean rendering) { renderingPauseToast = rendering; }
 
     public MusicToastControls(Minecraft client, Consumer<AbstractWidget> register) {
         buttons = new MusicControlButton[] {
@@ -103,6 +113,44 @@ public final class MusicToastControls {
         return fit.height();
     }
 
+    /** Draw the actual vanilla localized title through a bounded, moving viewport. */
+    public void drawTitle(GuiGraphics g, Font font, Component title, int x, int y, int width, int color) {
+        String key = title.getString();
+        long now = System.nanoTime() / 1_000_000L;
+        if (!key.equals(lastTitle)) {
+            lastTitle = key;
+            titleSince = now;
+        }
+        int textWidth = font.width(title);
+        int scroll = ScrollingTitle.offset(textWidth + 1, width, now - titleSince);
+        g.enableScissor(x, y - 1, x + width, y + 10);
+        try {
+            g.drawString(font, title, x - scroll, y, color | 0xFF000000);
+        } finally {
+            g.disableScissor();
+        }
+    }
+
+    private void drawProgress(GuiGraphics g, Minecraft client) {
+        var p = progress.sample(client);
+        Font font = client.font;
+        int x = layout.x() + 8, right = layout.x() + layout.width() - 8;
+        int y = layout.y() + layout.vanillaHeight();
+        String elapsed = MusicProgressTracker.format(p.elapsed());
+        String total = MusicProgressTracker.format(p.duration());
+        g.drawString(font, elapsed, x, y, 0xFFE5E9E5);
+        int rightText = right - font.width(total);
+        g.drawString(font, total, rightText, y, 0xFFE5E9E5);
+        int start = x + font.width(elapsed) + 6, end = rightText - 6;
+        if (end <= start + 2) return;
+        g.fill(start, y + 2, end, y + 7, 0xFF181C18);
+        g.fill(start + 1, y + 3, end - 1, y + 6, 0xFF505850);
+        if (Double.isFinite(p.elapsed()) && Double.isFinite(p.duration()) && p.duration() > 0) {
+            int pixels = (int)Math.round((end - start - 2) * Math.clamp(p.elapsed() / p.duration(), 0, 1));
+            if (pixels > 0) g.fill(start + 1, y + 3, start + 1 + pixels, y + 6, 0xFFA9DB96);
+        }
+    }
+
     public void finishToast(GuiGraphics g, Minecraft client) {
         if (frameResult != null && !frameResult.equals(lastResult)) {
             BetterMusicToast.LOGGER.info("Music toast UI: {}", frameResult);
@@ -125,6 +173,7 @@ public final class MusicToastControls {
         }
         g.pose().pushMatrix().identity();
         try {
+            drawProgress(g, client);
             for (var button : buttons) button.render(g, mouseX, mouseY, delta);
         } finally {
             g.pose().popMatrix();

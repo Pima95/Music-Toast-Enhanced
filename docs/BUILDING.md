@@ -62,3 +62,10 @@ The P shortcut is temporary and restricted to PauseScreen. The new implementatio
 ### Pause-title collision follow-up
 
 If the log previously reported a widget at (0,40), rebuild with the title-bound correction. Open the pause menu during music, confirm `Music toast UI: controls attached: toast=(...)`, and click the three controls. Check that the centered pause title and all native menu buttons remain visible, including with long song titles and a smaller window. The extended toast may move only when it would actually overlap visible content; if no free slot exists, the log reports `no collision-free location` and vanilla remains unchanged.
+
+## Phase 3B / 4A smoke test — fixed layout and progress (0.5.0-dev)
+
+- While a song plays, open the pause menu and click the three native buttons. After moving the mouse away, the hover fill must disappear. Tab focus should remain accessible without a persistent mouse highlight. All glyphs must stay inside their matching frames.
+- Skip between short and long titles. The 176x62 pause toast must remain the same size, with only overflowing text scrolling. The transient gameplay toast must still use vanilla width and have no controls/progress. Small GUIs without a free fixed-size slot fall back to vanilla.
+- Compare displayed duration with the actual audio, verify elapsed time increases, pauses with O or the pause button, resumes at the same point, and resets for the next track. Check streaming tracks after multiple buffers are recycled (no repeated jumps to zero). Test resource reload and no-track state. Unknown duration/position is displayed as --:-- instead of a guessed value.
+- Initial metadata and OpenAL integration requires full loader compilation and in-game validation; no seek interaction is implemented.

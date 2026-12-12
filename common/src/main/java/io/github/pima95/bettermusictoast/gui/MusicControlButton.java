@@ -1,23 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.bettermusictoast.gui;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 
-/** Native focus, mouse, keyboard and narration with original integer-pixel glyphs. */
+/** Uniform 16px buttons, 14px frames and centered 8px glyphs. */
 final class MusicControlButton extends AbstractButton {
     enum Kind { PREVIOUS, PLAY_PAUSE, NEXT }
     private static final String[] PREVIOUS = {
-        "#.......#", "#.....###", "#...#####", "#.#######", "#...#####", "#.....###", "#.......#"
+        "##.....#", "##....##", "##...###", "##.#####",
+        "##.#####", "##...###", "##....##", "##.....#"
     };
     private static final String[] PAUSE = {
-        "##..##", "##..##", "##..##", "##..##", "##..##", "##..##"
+        ".##..##.", ".##..##.", ".##..##.", ".##..##.",
+        ".##..##.", ".##..##.", ".##..##.", ".##..##."
     };
     private static final String[] PLAY = {
-        "#.....", "###...", "#####.", "######", "#####.", "###...", "#....."
+        "..#.....", "..###...", "..#####.", "..######",
+        "..######", "..#####.", "..###...", "..#....."
     };
     private final Kind kind;
     private final Runnable action;
@@ -57,28 +61,29 @@ final class MusicControlButton extends AbstractButton {
 
     @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
         int x = getX(), y = getY();
-        boolean highlight = active && (isHovered || isFocused());
-        if (highlight) g.fill(x + 1, y + 1, x + 13, y + 13, 0xFF3B453D);
-        if (kind == Kind.PLAY_PAUSE || highlight) {
-            int left = x + 2, top = y + 2;
-            int edge = !active ? 0xFF59645A : highlight ? 0xFFD1EDBA : 0xFFA9DB96;
-            int bottom = !active ? edge : 0xFF6D9C62;
-            g.fill(left + 1, top, left + 9, top + 1, edge);
-            g.fill(left, top + 1, left + 1, top + 9, edge);
-            g.fill(left + 9, top + 1, left + 10, top + 9, edge);
-            g.fill(left + 1, top + 9, left + 9, top + 10, bottom);
-        }
+        // A mouse click leaves native keyboard focus behind. It must not pin the hover fill.
+        boolean hover = active && isHovered;
+        boolean keyboardFocus = active && isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
+        boolean highlighted = hover || keyboardFocus;
+        int left = x + 1, top = y + 1;
+        int edge = !active ? 0xFF515851 : highlighted ? 0xFFD1EDBA
+                : kind == Kind.PLAY_PAUSE ? 0xFFA9DB96 : 0xFF626A63;
+        int bottom = !active ? edge : highlighted || kind == Kind.PLAY_PAUSE ? 0xFF6D9C62 : 0xFF444B45;
+        if (hover) g.fill(left + 1, top + 1, left + 13, top + 13, 0xFF3B453D);
+        g.fill(left + 1, top, left + 13, top + 1, edge);
+        g.fill(left, top + 1, left + 1, top + 13, edge);
+        g.fill(left + 13, top + 1, left + 14, top + 13, edge);
+        g.fill(left + 1, top + 13, left + 13, top + 14, bottom);
         String[] glyph = switch (kind) {
             case PREVIOUS, NEXT -> PREVIOUS;
             case PLAY_PAUSE -> paused ? PLAY : PAUSE;
         };
-        int w = glyph[0].length(), h = glyph.length;
-        int gx = x + (14 - w) / 2, gy = y + (14 - h) / 2;
-        for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
-            int source = kind == Kind.NEXT ? w - 1 - i : i;
+        // Same 8x8 canvas for each glyph, with at least two empty pixels inside the frame.
+        for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
+            int source = kind == Kind.NEXT ? 7 - i : i;
             if (glyph[j].charAt(source) != '#') continue;
-            int color = !active ? 0xFF797F79 : j == 0 ? 0xFFF5F7EF : j == h - 1 ? 0xFFA6B0A7 : 0xFFE5E9E5;
-            g.fill(gx + i, gy + j, gx + i + 1, gy + j + 1, color);
+            int color = !active ? 0xFF797F79 : j == 0 ? 0xFFF5F7EF : j == 7 ? 0xFFA6B0A7 : 0xFFE5E9E5;
+            g.fill(x + 4 + i, y + 4 + j, x + 5 + i, y + 5 + j, color);
         }
     }
 }

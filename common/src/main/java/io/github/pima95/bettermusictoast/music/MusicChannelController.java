@@ -19,7 +19,7 @@ final class MusicChannelController {
     private record PauseSnapshot(ChannelAccess.ChannelHandle handle, boolean paused) {}
     private static volatile PauseSnapshot snapshot;
 
-    private static ChannelAccess.ChannelHandle liveHandle(Minecraft minecraft, SoundInstance instance) {
+    static ChannelAccess.ChannelHandle liveHandle(Minecraft minecraft, SoundInstance instance) {
         if (instance == null || instance.getSource() != SoundSource.MUSIC
                 || !minecraft.getSoundManager().isActive(instance)) return null;
         var engine = ((SoundManagerAccessor) minecraft.getSoundManager()).bettermusictoast$getSoundEngine();

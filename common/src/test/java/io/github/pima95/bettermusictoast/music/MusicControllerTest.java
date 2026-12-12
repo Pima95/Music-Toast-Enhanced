@@ -93,16 +93,16 @@ public final class MusicControllerTest {
         nav.reconcileReplay(null);
         check(nav.previousTarget("other:event") != null, "stale pending cleared");
         var layout = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(10, 10, 160, 32, 320, 240);
-        check(layout != null && layout.shift() == 0 && layout.height() == 50, "toast extension");
+        check(layout != null && layout.shift() == 0 && layout.height() == 64, "toast extension");
         var topLeft = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 0, 160, 30, 320, 240);
-        check(topLeft != null && topLeft.x() == 0 && topLeft.y() == 0 && topLeft.height() == 48, "vanilla top-left toast");
-        check(topLeft.buttonY() == 29 && topLeft.buttonX(1) + 7 == 80, "top-left controls");
-        var exactTop = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 4, 160, 30, 320, 50);
+        check(topLeft != null && topLeft.x() == 0 && topLeft.y() == 0 && topLeft.height() == 62, "vanilla top-left toast");
+        check(topLeft.buttonY() == 42 && topLeft.buttonX(1) + 8 == 80, "top-left controls");
+        var exactTop = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 4, 160, 30, 320, 64);
         check(exactTop != null && exactTop.y() == 0 && exactTop.shift() == -4, "shift to top boundary");
         check(io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 0, 160, 30, 320, 47) == null, "insufficient vertical room");
-        check(layout.buttonX(1) + 7 == 90 && layout.buttonY() == 41, "centered control row");
+        check(layout.buttonX(1) + 8 == 90 && layout.buttonY() == 54, "centered control row");
         var bottom = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(10, 200, 160, 32, 320, 240);
-        check(bottom != null && bottom.shift() == -12 && bottom.y() + bottom.height() == 238, "bottom clearance");
+        check(bottom != null && bottom.shift() == -26 && bottom.y() + bottom.height() == 238, "bottom clearance");
         check(io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 0, 30, 32, 320, 240) == null, "too narrow");
         check(io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(10, 0, 160, 32, 320, 40) == null, "too short");
         var title = io.github.pima95.bettermusictoast.gui.MusicToastLayout.Bounds.centeredTitle(0, 40, 400, 9, 60);
@@ -118,8 +118,47 @@ public final class MusicControllerTest {
         var menuButton = new io.github.pima95.bettermusictoast.gui.MusicToastLayout.Bounds(0, 40, 100, 20);
         var safe = topLeft.avoid(List.of(menuButton), 320, 240);
         check(safe != null && !new io.github.pima95.bettermusictoast.gui.MusicToastLayout.Bounds(safe.x(), safe.y(), safe.width(), safe.height()).overlaps(menuButton), "real buttons remain unobstructed");
-        check(safe.buttonX(1) + 7 == safe.x() + safe.width() / 2 && safe.buttonY() == safe.y() + safe.vanillaHeight() - 1, "relocated hitboxes aligned");
-        System.out.println("MusicController, navigation, recent-track selection and toast layout regression checks passed");
+        check(safe.buttonX(1) + 8 == safe.x() + safe.width() / 2 && safe.buttonY() == safe.y() + safe.vanillaHeight() + 12, "relocated hitboxes aligned");
+        var fixed = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 0, 176, 30, 400, 240);
+        check(fixed.width() == 176 && fixed.height() == 62, "fixed toast size");
+        check(io.github.pima95.bettermusictoast.gui.ScrollingTitle.offset(80, 100, 99999) == 0, "short title stationary");
+        check(io.github.pima95.bettermusictoast.gui.ScrollingTitle.offset(160, 100, 1200) == 0, "marquee initial hold");
+        check(io.github.pima95.bettermusictoast.gui.ScrollingTitle.offset(160, 100, 2200) == 20, "marquee integer travel");
+        check(io.github.pima95.bettermusictoast.gui.ScrollingTitle.offset(160, 100, 4200) == 60, "marquee end hold");
+        check(io.github.pima95.bettermusictoast.gui.ScrollingTitle.offset(160, 100, 6400) == 40, "marquee return");
+        check(io.github.pima95.bettermusictoast.gui.ScrollingTitle.offset(160, 100, 8400) == 0, "marquee repeats");
+        testOggDuration();
+        System.out.println("MusicController, history, toast layout, marquee and Ogg duration regression checks passed");
+    }
+
+    private static byte[] oggPage(int flags, long granule, byte[] payload) {
+        byte[] page = new byte[28 + payload.length];
+        page[0] = 'O'; page[1] = 'g'; page[2] = 'g'; page[3] = 'S';
+        page[5] = (byte)flags;
+        for (int i = 0; i < 8; i++) page[6+i] = (byte)(granule >>> (8*i));
+        page[14] = 7; page[26] = 1; page[27] = (byte)payload.length;
+        System.arraycopy(payload, 0, page, 28, payload.length);
+        return page;
+    }
+
+    private static void testOggDuration() {
+        byte[] id = new byte[30];
+        id[0] = 1;
+        System.arraycopy("vorbis".getBytes(java.nio.charset.StandardCharsets.US_ASCII), 0, id, 1, 6);
+        id[11] = 2;
+        int rate = 48000;
+        for (int i = 0; i < 4; i++) id[12+i] = (byte)(rate >>> (8*i));
+        byte[] first = oggPage(2, 0, id), last = oggPage(4, 48000L * 185, new byte[0]);
+        try {
+            var out = new java.io.ByteArrayOutputStream();
+            out.write(first); out.write(last);
+            var reader = new java.io.ByteArrayInputStream(out.toByteArray());
+            check(io.github.pima95.bettermusictoast.audio.OggVorbisDuration.read(reader) == 185, "EOS granule duration");
+            check(Double.isNaN(io.github.pima95.bettermusictoast.audio.OggVorbisDuration.read(new java.io.ByteArrayInputStream(first))), "missing EOS unknown");
+            check(Double.isNaN(io.github.pima95.bettermusictoast.audio.OggVorbisDuration.read(new java.io.ByteArrayInputStream(new byte[3]))), "invalid Ogg unknown");
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static void check(boolean condition, String message) {

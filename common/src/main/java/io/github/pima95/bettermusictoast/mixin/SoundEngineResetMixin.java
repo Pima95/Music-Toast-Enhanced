@@ -2,6 +2,7 @@
 package io.github.pima95.bettermusictoast.mixin;
 
 import io.github.pima95.bettermusictoast.music.MusicController;
+import io.github.pima95.bettermusictoast.music.MusicProgressTracker;
 import net.minecraft.client.sounds.SoundEngine;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,5 +15,6 @@ public abstract class SoundEngineResetMixin {
     @Inject(method = "stopAll", at = @At("HEAD"))
     private void bettermusictoast$resetObservation(CallbackInfo ci) {
         MusicController.getInstance().audioReset();
+        MusicProgressTracker.invalidateResources();
     }
 }
