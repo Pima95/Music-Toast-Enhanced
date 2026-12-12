@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: Apache-2.0
+package io.github.pima95.musictoastenhanced.gui;
+
+import java.util.List;
+import java.util.LinkedHashSet;
+
+/** Integer GUI-pixel layout, anchored to the actual vanilla background. */
+public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int shift) {
+    public static final int FIXED_WIDTH = 176;
+    public static final int HEADER_HEIGHT = 30;
+    public static final int PROGRESS_HEIGHT = 12;
+    public static final int EXTRA_HEIGHT = 32;
+    public static final int BUTTON_SIZE = 16;
+    public static final int BUTTON_GAP = 8;
+
+    public static MusicToastLayout fit(int x, int y, int width, int height, int screenWidth, int screenHeight) {
+        if (width < BUTTON_SIZE * 3 + BUTTON_GAP * 2 + 8 || height <= 0
+                || x < 0 || x + width > screenWidth || y < 0 || y + height > screenHeight) return null;
+        int shift = Math.min(0, screenHeight - 2 - (y + height + EXTRA_HEIGHT));
+        // Vanilla's pause-menu toast is allowed to start at the very top of the GUI.
+        if (y + shift < 0) return null;
+        return new MusicToastLayout(x, y + shift, width, height, shift);
+    }
+
+    /** Exclusive right/bottom coordinates; only visible occupied pixels belong here. */
+    public record Bounds(int x, int y, int width, int height) {
+        public boolean overlaps(Bounds other) {
+            return width > 0 && height > 0 && other.width > 0 && other.height > 0
+                    && x < other.x + other.width && x + width > other.x
+                    && y < other.y + other.height && y + height > other.y;
+        }
+
+        /** Native pause title is a full-width StringWidget with centered text. */
+        public static Bounds centeredTitle(int x, int y, int width, int height, int textWidth) {
+            int visible = Math.min(width, Math.max(0, textWidth));
+            int left = x + Math.round((width - visible) * 0.5F);
+            // One extra pixel on the right/bottom for the native text shadow.
+            return new Bounds(left, y + (height - 9) / 2, visible == 0 ? 0 : visible + 1, 10);
+        }
+    }
+
+    /** Preserve the vanilla anchor when possible, otherwise find the nearest free slot.
+     * Try only rectangle boundaries: a free axis-aligned slot can be moved toward
+     * the original anchor until it reaches a screen or obstacle boundary.
+     */
+    public MusicToastLayout avoid(List<Bounds> occupied, int screenWidth, int screenHeight) {
+        int maxX = screenWidth - width;
+        int maxY = screenHeight - 2 - height();
+        if (maxX < 0 || maxY < 0) return null;
+        var xs = new LinkedHashSet<Integer>();
+        var ys = new LinkedHashSet<Integer>();
+        xs.add(x); xs.add(0); xs.add(maxX);
+        ys.add(y); ys.add(0); ys.add(maxY);
+        for (Bounds b : occupied) {
+            if (b.width() <= 0 || b.height() <= 0) continue;
+            xs.add(b.x() - width - 2);
+            xs.add(b.x() + b.width() + 2);
+            ys.add(b.y() - height() - 2);
+            ys.add(b.y() + b.height() + 2);
+            // Exact touching is also safe if a two-pixel gap does not fit.
+            xs.add(b.x() - width);
+            xs.add(b.x() + b.width());
+            ys.add(b.y() - height());
+            ys.add(b.y() + b.height());
+        }
+        MusicToastLayout best = null;
+        long bestCost = Long.MAX_VALUE;
+        for (int cx : xs) for (int cy : ys) {
+            if (cx < 0 || cy < 0 || cx > maxX || cy > maxY) continue;
+            Bounds panel = new Bounds(cx, cy, width, height());
+            if (occupied.stream().anyMatch(panel::overlaps)) continue;
+            long cost = Math.abs((long) cx - x) + Math.abs((long) cy - y);
+            if (cost < bestCost) {
+                bestCost = cost;
+                best = new MusicToastLayout(cx, cy, width, vanillaHeight, shift + cy - y);
+                if (cost == 0) return best;
+            }
+        }
+        return best;
+    }
+
+    public int buttonX(int index) {
+        return x + (width - (3 * BUTTON_SIZE + 2 * BUTTON_GAP)) / 2 + index * (BUTTON_SIZE + BUTTON_GAP);
+    }
+
+    public int buttonY() {
+        return y + vanillaHeight + PROGRESS_HEIGHT;
+    }
+
+    public int height() {
+        return vanillaHeight + EXTRA_HEIGHT;
+    }
+}

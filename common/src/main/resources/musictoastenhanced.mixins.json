@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.pima95.musictoastenhanced.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MusicManagerMixin",
+    "DevelopmentMusicKeysMixin",
+    "AbstractSoundInstanceMixin",
+    "MusicManagerAccessor",
+    "SoundManagerAccessor",
+    "SoundEngineAccessor",
+    "ChannelMixin",
+    "SoundEngineResetMixin",
+    "PauseScreenMixin",
+    "NowPlayingToastMixin",
+    "ChannelHandleAccessor",
+    "OptionsMixin",
+    "SoundOptionsScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

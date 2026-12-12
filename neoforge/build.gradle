@@ -10,7 +10,7 @@ neoForge {
         }
     }
     mods {
-        bettermusictoast {
+        musictoastenhanced {
             sourceSet sourceSets.main
         }
     }

@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: Apache-2.0
+package io.github.pima95.musictoastenhanced.gui;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.network.chat.Component;
+
+/** Uniform 16px buttons, 14px frames and centered 8px glyphs. */
+final class MusicControlButton extends AbstractButton {
+    enum Kind { PREVIOUS, PLAY_PAUSE, NEXT }
+    private static final String[] PREVIOUS = {
+        "##.....#", "##....##", "##...###", "##.#####",
+        "##.#####", "##...###", "##....##", "##.....#"
+    };
+    private static final String[] PAUSE = {
+        ".##..##.", ".##..##.", ".##..##.", ".##..##.",
+        ".##..##.", ".##..##.", ".##..##.", ".##..##."
+    };
+    private static final String[] PLAY = {
+        ".#......", ".###....", ".#####..", ".######.",
+        ".######.", ".#####..", ".###....", ".#......"
+    };
+    private final Kind kind;
+    private final Runnable action;
+    private boolean paused;
+    private boolean initialized;
+
+    MusicControlButton(Kind kind, Runnable action) {
+        super(0, 0, MusicToastLayout.BUTTON_SIZE, MusicToastLayout.BUTTON_SIZE, Component.empty());
+        this.kind = kind;
+        this.action = action;
+        updateState(false, false);
+        visible = false;
+    }
+
+    void updateState(boolean enabled, boolean paused) {
+        active = enabled;
+        if (initialized && this.paused == paused) return;
+        initialized = true;
+        this.paused = paused;
+        String suffix = switch (kind) {
+            case PREVIOUS -> "previous";
+            case NEXT -> "next";
+            case PLAY_PAUSE -> paused ? "play" : "pause";
+        };
+        Component label = Component.translatable("tooltip.musictoastenhanced." + suffix);
+        setMessage(label);
+        setTooltip(Tooltip.create(label));
+    }
+
+    @Override public void onPress() {
+        if (visible && active) action.run();
+    }
+
+    @Override protected void updateWidgetNarration(NarrationElementOutput output) {
+        defaultButtonNarrationText(output);
+    }
+
+    @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        int x = getX(), y = getY();
+        // A mouse click leaves native keyboard focus behind. It must not pin the hover fill.
+        boolean hover = active && isHovered;
+        boolean keyboardFocus = active && isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
+        boolean highlighted = hover || keyboardFocus;
+        int left = x + 1, top = y + 1;
+        int edge = !active ? 0xFF515851 : highlighted ? 0xFFD1EDBA
+                : kind == Kind.PLAY_PAUSE ? 0xFFA9DB96 : 0xFF626A63;
+        int bottom = !active ? edge : highlighted || kind == Kind.PLAY_PAUSE ? 0xFF6D9C62 : 0xFF444B45;
+        if (hover) g.fill(left + 1, top + 1, left + 13, top + 13, 0xFF3B453D);
+        g.fill(left + 1, top, left + 13, top + 1, edge);
+        g.fill(left, top + 1, left + 1, top + 13, edge);
+        g.fill(left + 13, top + 1, left + 14, top + 13, edge);
+        g.fill(left + 1, top + 13, left + 13, top + 14, bottom);
+        String[] glyph = switch (kind) {
+            case PREVIOUS, NEXT -> PREVIOUS;
+            case PLAY_PAUSE -> paused ? PLAY : PAUSE;
+        };
+        // Same 8x8 canvas for each glyph, with at least two empty pixels inside the frame.
+        for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
+            int source = kind == Kind.NEXT ? 7 - i : i;
+            if (glyph[j].charAt(source) != '#') continue;
+            int color = !active ? 0xFF797F79 : j == 0 ? 0xFFF5F7EF : j == 7 ? 0xFFA6B0A7 : 0xFFE5E9E5;
+            g.fill(x + 4 + i, y + 4 + j, x + 5 + i, y + 5 + j, color);
+        }
+    }
+}

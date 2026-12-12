@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "id": "bettermusictoast",
+  "id": "musictoastenhanced",
   "version": "${version}",
   "name": "Music Toast Enhanced",
   "description": "Vanilla music toast playback controls.",
-  "icon": "assets/bettermusictoast/icon.png",
+  "icon": "assets/musictoastenhanced/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
-      "io.github.pima95.bettermusictoast.fabric.BetterMusicToastFabric"
+      "io.github.pima95.musictoastenhanced.fabric.MusicToastEnhancedFabric"
     ]
   },
   "mixins": [
-    "bettermusictoast.mixins.json"
+    "musictoastenhanced.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.16.14",

@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: Apache-2.0
+package io.github.pima95.musictoastenhanced.music;
+
+import java.util.List;
+
+/** Dependency-free regression checks, run by the musicHistoryTest Gradle task. */
+public final class MusicControllerTest {
+    private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
+    private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
+
+    public static void main(String[] args) {
+        var c = new MusicController(3);
+        var first = new Object();
+        var second = new Object();
+        check(c.state() == PlaybackState.IDLE && c.history().isEmpty(), "initial state");
+        check(c.observe(null, null) == MusicController.Transition.NONE, "idle tick");
+        check(c.observe(first, A) == MusicController.Transition.STARTED, "first track");
+        check(c.state() == PlaybackState.ACTIVE && c.currentTrack().orElseThrow().equals(A), "active track");
+        for (int i = 0; i < 100; i++) check(c.observe(first, A) == MusicController.Transition.NONE, "duplicate tick");
+        check(c.history().equals(List.of(A)), "deduplicated history");
+        check(c.observe(second, B) == MusicController.Transition.CHANGED, "same event, different resolved track");
+        check(c.observe(new Object(), B) == MusicController.Transition.CHANGED, "repeat of same resource");
+        check(c.history().equals(List.of(A, B, B)), "repeat recorded");
+        var snapshot = c.history();
+        check(c.observe(null, null) == MusicController.Transition.ENDED, "track ended");
+        check(c.currentTrack().isEmpty() && c.state() == PlaybackState.IDLE, "cleared current track");
+        check(c.observe(null, null) == MusicController.Transition.NONE, "no duplicate ending");
+        check(c.observe(new Object(), A) == MusicController.Transition.STARTED, "restart");
+        check(c.history().equals(List.of(B, B, A)), "capacity and eviction");
+        check(snapshot.equals(List.of(A, B, B)), "stable snapshot");
+        try { snapshot.clear(); throw new AssertionError("mutable snapshot"); }
+        catch (UnsupportedOperationException expected) { }
+        try { c.observe(null, B); throw new AssertionError("invalid observation accepted"); }
+        catch (IllegalArgumentException expected) { }
+        var recent = new RecentTrackSelector(3);
+        recent.record("event", "a");
+        recent.record("event", "b");
+        var samples = new java.util.ArrayDeque<>(List.of("b", "c"));
+        check(recent.choose("event", "b", samples::poll, x -> x, 2).equals("c"), "unseen first");
+        check(recent.choose("event", "b", () -> "a", x -> x, 3).equals("a"), "least recent fallback");
+        check(recent.choose("event", "b", () -> "b", x -> x, 32).equals("b"), "one-track pool");
+        check(recent.choose("other", "b", () -> { throw new AssertionError("unnecessary sampling"); }, x -> x, 32).equals("b"), "event isolation");
+        recent.record("event", "a");
+        check(recent.choose("event", "a", () -> "b", x -> x, 1).equals("b"), "recency update");
+        recent.record("event", "c");
+        recent.record("event", "d");
+        check(recent.choose("event", "b", () -> { throw new AssertionError("eviction failed"); }, x -> x, 1).equals("b"), "bounded recency");
+        var nav = new MusicController(3);
+        var C = new MusicTrack(A.eventId(), "minecraft:music/c", "minecraft:sounds/music/c.ogg");
+        var other = new MusicTrack("other:event", "other:track", "other:sounds/track.ogg");
+        nav.observe(new Object(), A);
+        nav.observe(new Object(), B);
+        nav.observe(new Object(), C);
+        var back = nav.previousTarget(A.eventId());
+        check(back.track().equals(B), "previous selects B");
+        var replay = new Object();
+        nav.expectReplay(replay, back);
+        check(nav.previousTarget(A.eventId()) == null, "pending replay");
+        nav.observe(replay, B);
+        check(nav.history().equals(List.of(B, C, B)), "replay remains chronological");
+        back = nav.previousTarget(A.eventId());
+        check(back.track().equals(A), "consecutive previous selects A");
+        replay = new Object();
+        nav.expectReplay(replay, back);
+        nav.observe(replay, A);
+        check(nav.previousTarget(A.eventId()) == null, "oldest reached");
+        check(nav.forwardTarget(A.eventId()).track().equals(B), "forward restores B");
+        back = nav.forwardTarget(A.eventId());
+        replay = new Object();
+        nav.expectReplay(replay, back);
+        check(nav.forwardTarget(A.eventId()) == null, "pending forward guarded");
+        nav.observe(replay, B);
+        check(nav.forwardTarget(A.eventId()).track().equals(C), "forward restores original C");
+        nav.observe(null, null);
+        back = nav.forwardTarget(A.eventId());
+        check(back.track().equals(C), "natural end retains forward target");
+        replay = new Object();
+        nav.expectReplay(replay, back);
+        nav.observe(replay, C);
+        check(nav.forwardTarget(A.eventId()) == null, "end of timeline");
+        check(nav.isObserved(replay), "natural end identity");
+        nav.audioReset();
+        check(!nav.isObserved(replay), "audio reset suppresses automatic continuation");
+        nav.observe(new Object(), C);
+        check(nav.previousTarget(A.eventId()).track().equals(C), "new selection appends at tip");
+        nav.observe(new Object(), other);
+        check(nav.previousTarget("other:event") == null, "event isolation");
+        check(nav.previousTarget(A.eventId()).track().equals(C), "skip incompatible event");
+        nav.observe(null, null);
+        check(nav.previousTarget("other:event").track().equals(other), "idle replays last matching entry");
+        var pending = nav.previousTarget("other:event");
+        nav.expectReplay(new Object(), pending);
+        nav.reconcileReplay(null);
+        check(nav.previousTarget("other:event") != null, "stale pending cleared");
+        var layout = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.fit(10, 10, 160, 32, 320, 240);
+        check(layout != null && layout.shift() == 0 && layout.height() == 64, "toast extension");
+        var topLeft = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.fit(0, 0, 160, 30, 320, 240);
+        check(topLeft != null && topLeft.x() == 0 && topLeft.y() == 0 && topLeft.height() == 62, "vanilla top-left toast");
+        check(topLeft.buttonY() == 42 && topLeft.buttonX(1) + 8 == 80, "top-left controls");
+        var exactTop = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.fit(0, 4, 160, 30, 320, 64);
+        check(exactTop != null && exactTop.y() == 0 && exactTop.shift() == -4, "shift to top boundary");
+        check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.fit(0, 0, 160, 30, 320, 47) == null, "insufficient vertical room");
+        check(layout.buttonX(1) + 8 == 90 && layout.buttonY() == 54, "centered control row");
+        var bottom = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.fit(10, 200, 160, 32, 320, 240);
+        check(bottom != null && bottom.shift() == -26 && bottom.y() + bottom.height() == 238, "bottom clearance");
+        check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.fit(0, 0, 30, 32, 320, 240) == null, "too narrow");
+        check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.fit(10, 0, 160, 32, 320, 40) == null, "too short");
+        var title = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds.centeredTitle(0, 40, 400, 9, 60);
+        check(title.x() == 170 && title.width() == 61, "title bounds exclude invisible margins");
+        var anchored = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.fit(0, 0, 160, 30, 400, 240);
+        check(anchored.equals(anchored.avoid(List.of(title), 400, 240)), "full-width pause title must not hide toast");
+        var narrowTitle = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds.centeredTitle(0, 40, 320, 9, 60);
+        var moved = topLeft.avoid(List.of(narrowTitle), 320, 240);
+        check(moved != null && !moved.equals(topLeft), "actual title collision relocates toast");
+        check(!new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(moved.x(), moved.y(), moved.width(), moved.height()).overlaps(narrowTitle), "relocated toast does not obscure title");
+        var blocked = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(0, 0, 320, 240);
+        check(topLeft.avoid(List.of(blocked), 320, 240) == null, "no safe space falls back to vanilla");
+        var menuButton = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(0, 40, 100, 20);
+        var safe = topLeft.avoid(List.of(menuButton), 320, 240);
+        check(safe != null && !new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(safe.x(), safe.y(), safe.width(), safe.height()).overlaps(menuButton), "real buttons remain unobstructed");
+        check(safe.buttonX(1) + 8 == safe.x() + safe.width() / 2 && safe.buttonY() == safe.y() + safe.vanillaHeight() + 12, "relocated hitboxes aligned");
+        var fixed = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.fit(0, 0, 176, 30, 400, 240);
+        check(fixed.width() == 176 && fixed.height() == 62, "fixed toast size");
+        check(io.github.pima95.musictoastenhanced.gui.ScrollingTitle.offset(80, 100, 99999) == 0, "short title stationary");
+        check(io.github.pima95.musictoastenhanced.gui.ScrollingTitle.offset(160, 100, 1200) == 0, "marquee initial hold");
+        check(io.github.pima95.musictoastenhanced.gui.ScrollingTitle.offset(160, 100, 2200) == 20, "marquee integer travel");
+        check(io.github.pima95.musictoastenhanced.gui.ScrollingTitle.offset(160, 100, 4200) == 60, "marquee end hold");
+        check(io.github.pima95.musictoastenhanced.gui.ScrollingTitle.offset(160, 100, 6400) == 40, "marquee return");
+        check(io.github.pima95.musictoastenhanced.gui.ScrollingTitle.offset(160, 100, 8400) == 0, "marquee repeats");
+        check(io.github.pima95.musictoastenhanced.gui.SeekMath.fraction(50, 0, 100) == 0.5, "seek midpoint");
+        check(io.github.pima95.musictoastenhanced.gui.SeekMath.fraction(-10, 0, 100) == 0, "drag left clamp");
+        check(io.github.pima95.musictoastenhanced.gui.SeekMath.fraction(110, 0, 100) == 1, "drag right clamp");
+        check(io.github.pima95.musictoastenhanced.gui.SeekMath.pixel(0.5, 10, 110) == 60, "seek thumb");
+        check(io.github.pima95.musictoastenhanced.gui.SeekMath.target(0.5, 300) == 150, "seek seconds");
+        check(io.github.pima95.musictoastenhanced.gui.SeekMath.target(1, 300) == 299.9, "seek near EOS");
+        check(Double.isNaN(io.github.pima95.musictoastenhanced.gui.SeekMath.target(0.5, Double.NaN)), "unknown duration disables seek");
+        check(TrackTitle.readable("minecraft", "music/game/aria_math").equals("Aria Math"), "vanilla fallback");
+        check(TrackTitle.readable("example", "music/forest-night_2.ogg").equals("Forest Night 2 (example)"), "mod title fallback");
+        check(TrackTitle.overrideKey("example", "music/forest/night").equals("musictoastenhanced.track.example.music.forest.night"), "pack title override key");
+        testOggDuration();
+        System.out.println("MusicController, history, toast layout, marquee and Ogg duration regression checks passed");
+    }
+
+    private static byte[] oggPage(int flags, long granule, byte[] payload) {
+        byte[] page = new byte[28 + payload.length];
+        page[0] = 'O'; page[1] = 'g'; page[2] = 'g'; page[3] = 'S';
+        page[5] = (byte)flags;
+        for (int i = 0; i < 8; i++) page[6+i] = (byte)(granule >>> (8*i));
+        page[14] = 7; page[26] = 1; page[27] = (byte)payload.length;
+        System.arraycopy(payload, 0, page, 28, payload.length);
+        return page;
+    }
+
+    private static void testOggDuration() {
+        byte[] id = new byte[30];
+        id[0] = 1;
+        System.arraycopy("vorbis".getBytes(java.nio.charset.StandardCharsets.US_ASCII), 0, id, 1, 6);
+        id[11] = 2;
+        int rate = 48000;
+        for (int i = 0; i < 4; i++) id[12+i] = (byte)(rate >>> (8*i));
+        byte[] first = oggPage(2, 0, id), last = oggPage(4, 48000L * 185, new byte[0]);
+        try {
+            var out = new java.io.ByteArrayOutputStream();
+            out.write(first); out.write(last);
+            var reader = new java.io.ByteArrayInputStream(out.toByteArray());
+            check(io.github.pima95.musictoastenhanced.audio.OggVorbisDuration.read(reader) == 185, "EOS granule duration");
+            check(Double.isNaN(io.github.pima95.musictoastenhanced.audio.OggVorbisDuration.read(new java.io.ByteArrayInputStream(first))), "missing EOS unknown");
+            check(Double.isNaN(io.github.pima95.musictoastenhanced.audio.OggVorbisDuration.read(new java.io.ByteArrayInputStream(new byte[3]))), "invalid Ogg unknown");
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}

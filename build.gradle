@@ -9,6 +9,11 @@ subprojects {
         toolchain.languageVersion = JavaLanguageVersion.of(21)
         withSourcesJar()
     }
+    tasks.withType(JavaExec).configureEach {
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
         options.release = 21
@@ -32,7 +37,7 @@ subprojects {
         description = 'Run shared music controller regression checks'
         dependsOn tasks.named('musicChecksClasses')
         classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'io.github.pima95.bettermusictoast.music.MusicControllerTest'
+        mainClass = 'io.github.pima95.musictoastenhanced.music.MusicControllerTest'
         javaLauncher = javaToolchains.launcherFor {
             languageVersion = JavaLanguageVersion.of(21)
         }

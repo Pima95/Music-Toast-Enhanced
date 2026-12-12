@@ -1,0 +1,13 @@
+{
+  "key.musictoastenhanced.previous": "Previous track",
+  "key.musictoastenhanced.play_pause": "Play / pause music",
+  "key.musictoastenhanced.next": "Next track",
+  "key.categories.musictoastenhanced": "Music Toast Enhanced",
+  "tooltip.musictoastenhanced.previous": "Previous track",
+  "tooltip.musictoastenhanced.play": "Play",
+  "tooltip.musictoastenhanced.pause": "Pause",
+  "tooltip.musictoastenhanced.next": "Next track",
+  "tooltip.musictoastenhanced.seek": "Seek in current track",
+  "options.musictoastenhanced.open": "Music Toast...",
+  "options.musictoastenhanced.title": "Music Toast"
+}

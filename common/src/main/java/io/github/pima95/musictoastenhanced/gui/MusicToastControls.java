@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+package io.github.pima95.musictoastenhanced.gui;
+
+import java.util.ArrayList;
+import java.util.function.Consumer;
+import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
+import io.github.pima95.musictoastenhanced.music.MusicCommands;
+import io.github.pima95.musictoastenhanced.music.MusicProgressTracker;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.screens.PauseScreen;
+
+/** One native widget group per PauseScreen; drawn only when vanilla draws the music panel. */
+public final class MusicToastControls {
+    private final MusicControlButton[] buttons;
+    private final MusicSeekBar seekBar;
+    private MusicToastLayout layout;
+    private int mouseX, mouseY;
+    private float delta;
+    private boolean translated;
+    private String frameResult;
+    private String lastResult;
+    private boolean renderingPauseToast;
+    private String lastTitle;
+    private long titleSince;
+    private final MusicProgressTracker progress = new MusicProgressTracker();
+
+    public boolean renderingPauseToast() { return renderingPauseToast; }
+    public void setRenderingPauseToast(boolean rendering) { renderingPauseToast = rendering; }
+
+    public MusicToastControls(Minecraft client, Consumer<AbstractWidget> register) {
+        buttons = new MusicControlButton[] {
+            new MusicControlButton(MusicControlButton.Kind.PREVIOUS, () -> MusicCommands.previous(client)),
+            new MusicControlButton(MusicControlButton.Kind.PLAY_PAUSE, () -> MusicCommands.togglePause(client)),
+            new MusicControlButton(MusicControlButton.Kind.NEXT, () -> MusicCommands.next(client))
+        };
+        seekBar = new MusicSeekBar(client);
+        register.accept(seekBar);
+        for (var button : buttons) register.accept(button);
+    }
+
+    public void beginFrame(int x, int y, float delta) {
+        mouseX = x;
+        mouseY = y;
+        this.delta = delta;
+        hide();
+    }
+
+    public void hide() {
+        layout = null;
+        seekBar.visible = false;
+        seekBar.active = false;
+        for (var button : buttons) {
+            button.visible = false;
+            button.active = false;
+        }
+    }
+
+    public void beginToast() {
+        hide();
+        translated = false;
+        frameResult = "no vanilla background sprite intercepted";
+    }
+
+    /** Called at the real vanilla sprite draw, not from guessed screen coordinates.
+     * Only accept unit-scale translations, keeping hitboxes aligned with the actual GUI.
+     */
+    public int expand(GuiGraphics g, PauseScreen screen, int x, int y, int w, int h) {
+        if (layout != null || translated) return h;
+        var pose = g.pose();
+        if (Math.abs(pose.m00() - 1) > 0.0001f || Math.abs(pose.m11() - 1) > 0.0001f
+                || Math.abs(pose.m01()) > 0.0001f || Math.abs(pose.m10()) > 0.0001f) {
+            frameResult = "non-unit GUI transform";
+            return h;
+        }
+        int tx = Math.round(pose.m20()), ty = Math.round(pose.m21());
+        float snapX = tx - pose.m20(), snapY = ty - pose.m21();
+        MusicToastLayout fit = MusicToastLayout.fit(x + tx, y + ty, w, h, g.guiWidth(), g.guiHeight());
+        if (fit == null) {
+            frameResult = "insufficient space: toast=(" + (x + tx) + "," + (y + ty) + "," + w + "," + h
+                    + "), GUI=" + g.guiWidth() + "x" + g.guiHeight();
+            return h;
+        }
+        // The native pause title spans the full GUI as a widget but paints only
+        // centered text. Do not treat its invisible margins as occupied space.
+        var occupied = new ArrayList<MusicToastLayout.Bounds>();
+        for (var child : screen.children()) {
+            if (!(child instanceof AbstractWidget widget) || !widget.visible
+                    || widget instanceof MusicControlButton || widget == seekBar) continue;
+            if (widget instanceof StringWidget && widget.getX() == 0
+                    && widget.getWidth() == g.guiWidth()
+                    && widget.getMessage().equals(screen.getTitle())) {
+                occupied.add(MusicToastLayout.Bounds.centeredTitle(widget.getX(), widget.getY(),
+                        widget.getWidth(), widget.getHeight(),
+                        Minecraft.getInstance().font.width(widget.getMessage())));
+            } else {
+                // Keep all actual buttons (even disabled ones) and other visible widgets clear.
+                occupied.add(new MusicToastLayout.Bounds(widget.getX(), widget.getY(),
+                        widget.getWidth(), widget.getHeight()));
+            }
+        }
+        fit = fit.avoid(occupied, g.guiWidth(), g.guiHeight());
+        if (fit == null) {
+            frameResult = "no collision-free location for extended toast: GUI=" + g.guiWidth() + "x" + g.guiHeight();
+            return h;
+        }
+        layout = fit;
+        frameResult = "controls attached: toast=(" + fit.x() + "," + fit.y() + "," + fit.width() + "," + fit.height() + ")";
+        int moveX = fit.x() - (x + tx), moveY = fit.y() - (y + ty);
+        if (moveX != 0 || moveY != 0 || snapX != 0 || snapY != 0) {
+            pose.translate(snapX + moveX, snapY + moveY);
+            translated = true;
+        }
+        return fit.height();
+    }
+
+    /** Draw the actual vanilla localized title through a bounded, moving viewport. */
+    public void drawTitle(GuiGraphics g, Font font, Component title, int x, int y, int width, int color) {
+        String key = title.getString();
+        long now = System.nanoTime() / 1_000_000L;
+        if (!key.equals(lastTitle)) {
+            lastTitle = key;
+            titleSince = now;
+        }
+        int textWidth = font.width(title);
+        int scroll = ScrollingTitle.offset(textWidth + 1, width, now - titleSince);
+        g.enableScissor(x, y - 1, x + width, y + 10);
+        try {
+            g.drawString(font, title, x - scroll, y, color | 0xFF000000);
+        } finally {
+            g.disableScissor();
+        }
+    }
+
+    private void drawProgress(GuiGraphics g, Minecraft client) {
+        var p = progress.sample(client);
+        Font font = client.font;
+        int x = layout.x() + 8, right = layout.x() + layout.width() - 8;
+        int y = layout.y() + layout.vanillaHeight();
+        String total = MusicProgressTracker.format(p.duration());
+        // Reserve stable space for both clocks. The bar must not shift at 9:59 -> 10:00.
+        int clockWidth = Math.max(font.width("--:--"), font.width(total));
+        int start = x + clockWidth + 7, end = right - clockWidth - 7;
+        seekBar.update(p, start, end, y + 4);
+        String elapsed = MusicProgressTracker.format(seekBar.displayTime(mouseX, mouseY));
+        g.drawString(font, elapsed, x, y, 0xFFE5E9E5);
+        g.drawString(font, total, right - font.width(total), y, 0xFFE5E9E5);
+        seekBar.render(g, mouseX, mouseY, delta);
+    }
+
+    public void finishToast(GuiGraphics g, Minecraft client) {
+        if (frameResult != null && !frameResult.equals(lastResult)) {
+            MusicToastEnhanced.LOGGER.info("Music toast UI: {}", frameResult);
+            lastResult = frameResult;
+        }
+        if (layout == null) return;
+        // Vanilla is finished; restore the caller's matrix in the mixin before drawing
+        // native widgets in absolute GUI coordinates.
+        var state = MusicCommands.controls(client);
+        for (int i = 0; i < buttons.length; i++) {
+            var button = buttons[i];
+            button.setX(layout.buttonX(i));
+            button.setY(layout.buttonY());
+            button.updateState(switch (i) {
+                case 0 -> state.previous();
+                case 1 -> state.pause();
+                default -> state.next();
+            }, i == 1 && state.paused());
+            button.visible = true;
+        }
+        g.pose().pushMatrix().identity();
+        try {
+            drawProgress(g, client);
+            for (var button : buttons) button.render(g, mouseX, mouseY, delta);
+        } finally {
+            g.pose().popMatrix();
+        }
+    }
+}

@@ -4,7 +4,7 @@ The music controller observes the resolved SoundInstance owned by Minecraft's Mu
 
 ## Titles in the enhanced pause toast
 
-1. Optional explicit translation `bettermusictoast.track.<namespace>.<sound path with slashes replaced by dots>`.
+1. Optional explicit translation `musictoastenhanced.track.<namespace>.<sound path with slashes replaced by dots>`.
 2. Existing vanilla-style translation derived from the resolved sound ID.
 3. Human-readable filename, with the namespace in parentheses for non-Minecraft tracks.
 
@@ -12,7 +12,7 @@ For example, for sound `example:music/forest/night_song`, a resource pack may su
 
 ```json
 {
-  "bettermusictoast.track.example.music.forest.night_song": "Night in the Forest"
+  "musictoastenhanced.track.example.music.forest.night_song": "Night in the Forest"
 }
 ```
 

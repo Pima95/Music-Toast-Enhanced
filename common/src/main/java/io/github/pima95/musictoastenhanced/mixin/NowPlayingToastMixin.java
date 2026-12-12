@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: Apache-2.0
+package io.github.pima95.musictoastenhanced.mixin;
+
+import io.github.pima95.musictoastenhanced.gui.MusicToastControls;
+import io.github.pima95.musictoastenhanced.gui.MusicToastHost;
+import io.github.pima95.musictoastenhanced.gui.MusicToastLayout;
+import io.github.pima95.musictoastenhanced.music.TrackTitle;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.locale.Language;
+import org.spongepowered.asm.mixin.Unique;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.toasts.NowPlayingToast;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Fixed-size pause-menu rendering; the transient vanilla toast is never intercepted. */
+@Mixin(NowPlayingToast.class)
+public abstract class NowPlayingToastMixin {
+    @Shadow @Final private static ResourceLocation NOW_PLAYING_BACKGROUND_SPRITE;
+    @Shadow @Final private static ResourceLocation MUSIC_NOTES_SPRITE;
+    @Shadow @Final private static int TEXT_COLOR;
+    @Shadow private static int musicNoteColor;
+    @Shadow private static String currentSong;
+    @Shadow private static Component getNowPlayingString(String key) { throw new AssertionError(); }
+
+    @Inject(method = "renderToast", at = @At("HEAD"), cancellable = true)
+    private static void musictoastenhanced$renderFixed(GuiGraphics graphics, Font font, CallbackInfo ci) {
+        Minecraft client = Minecraft.getInstance();
+        if (currentSong == null || !(client.screen instanceof PauseScreen screen)
+                || !screen.rendersNowPlayingToast()) return;
+        MusicToastControls controls = ((MusicToastHost) screen).musictoastenhanced$controls();
+        if (controls == null || !controls.renderingPauseToast()) return;
+
+        int width = MusicToastLayout.FIXED_WIDTH, header = MusicToastLayout.HEADER_HEIGHT;
+        controls.beginToast();
+        graphics.pose().pushMatrix();
+        boolean drawn = false;
+        try {
+            int height = controls.expand(graphics, screen, 0, 0, width, header);
+            if (height > header) {
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, 0, 0, width, height);
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE, 7, 7, 16, 16, musicNoteColor);
+                controls.drawTitle(graphics, font, musictoastenhanced$title(client, currentSong), 30, 11, width - 37, TEXT_COLOR);
+                drawn = true;
+            }
+        } finally {
+            graphics.pose().popMatrix();
+        }
+        controls.finishToast(graphics, client);
+        if (drawn) ci.cancel();
+    }
+
+    @Unique
+    private static Component musictoastenhanced$title(Minecraft client, String vanillaKey) {
+        var instance = ((MusicManagerAccessor) client.getMusicManager()).musictoastenhanced$getCurrentMusic();
+        if (instance == null || instance.getSound() == null
+                || instance.getSound() == SoundManager.EMPTY_SOUND
+                || instance.getSound() == SoundManager.INTENTIONALLY_EMPTY_SOUND) {
+            return getNowPlayingString(vanillaKey);
+        }
+        // Use the actually resolved resource ID, not the event or an assumed Minecraft namespace.
+        var id = instance.getSound().getLocation();
+        String key = id.toShortLanguageKey().replace('/', '.');
+        String custom = TrackTitle.overrideKey(id.getNamespace(), id.getPath());
+        Language language = Language.getInstance();
+        if (language.has(custom)) return Component.translatable(custom);
+        if (language.has(key)) return Component.translatable(key);
+        return Component.literal(TrackTitle.readable(id.getNamespace(), id.getPath()));
+    }
+}

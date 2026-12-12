@@ -86,6 +86,10 @@ For Minecraft 1.21.6 use JDK 21, including the actual launched game process. Che
 
 Open Options → Music & Sounds. Music Toast... replaces the original visibility toggle beside the music frequency setting. Open it, toggle the original Show Music Toast option, return using Done or Escape, then reopen and restart to verify persistence. Check music frequency and pending volume-slider changes are preserved. No new config file is introduced.
 
-After the owner renames the GitHub repository to Music-Toast-Enhanced, update an existing local clone using `git remote set-url origin https://github.com/Pima95/Music-Toast-Enhanced.git`, then `git remote -v` and `git pull`. No reclone or local folder rename is required. Until the owner completes the rename the original remote remains valid. The internal mod ID remains bettermusictoast. On clean builds the JAR basename is music-toast-enhanced; do not keep both the old and new JAR in the mods folder.
+After the owner renames the GitHub repository to Music-Toast-Enhanced, update an existing local clone using `git remote set-url origin https://github.com/Pima95/Music-Toast-Enhanced.git`, then `git remote -v` and `git pull`. No reclone or local folder rename is required. Until the owner completes the rename the original remote remains valid. The internal mod ID is now musictoastenhanced. Remove old development JARs before launching. On clean builds the JAR basename is music-toast-enhanced; do not keep both the old and new JAR in the mods folder.
 
 Use Java 21 for the IntelliJ project SDK, Gradle JVM and game launch configuration; check the runtime initialization log. Java 25 can remain installed for other projects.
+
+## Gradle daemon JDK
+
+`Unsupported class file major version 69` means Java 25 bytecode. Gradle 8.14.3 cannot run on Java 25. `gradle/gradle-daemon-jvm.properties` pins the daemon to a locally installed JDK 21, without hard-coding a machine-specific path. Set JAVA_HOME to the actual JDK 21 directory and prepend its bin directory to PATH for the current shell, stop the old daemon, and run `gradlew --version` before building. IntelliJ's Gradle JVM must also use JDK 21. Keep Java 25 installed for other projects. If no JDK 21 is detected, install it or set JAVA_HOME; the project does not automatically download a JDK.
