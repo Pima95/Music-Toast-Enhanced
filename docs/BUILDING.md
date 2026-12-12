@@ -12,7 +12,7 @@ On Linux/macOS, substitute `./gradlew` for `.\gradlew.bat`.
 
 The individual builds are `:fabric:build` and `:neoforge:build`; artifacts are in each module's `build/libs`. Import the root Gradle project in IntelliJ IDEA.
 
-Versions are pinned in gradle.properties for Minecraft 1.21.6. The common directory is a shared source set, not a standalone JAR. Phase 1 registers a passive MusicManager mixin; playback controls are not yet wired. Full loader build and runtime verification of this phase are pending.
+Versions are pinned in gradle.properties for Minecraft 1.21.6. The common directory is a shared source set, not a standalone JAR. Phase 1 registers a passive MusicManager mixin. Both loader CI builds passed and the maintainer reports successful initial gameplay testing. Phase 2 is in development; no finished UI is available.
 
 ## Phase 1 smoke test
 
@@ -25,3 +25,13 @@ The regular build runs dependency-free controller regression checks for each loa
 Launch either client with the commands above. Keep music volume above zero, wait for a background track, and inspect the console or the respective module's `run/logs/latest.log` for `Music STARTED`, `Music CHANGED`, and `Music ENDED`. Repeat after joining a world, returning to the menu, and reloading resources. Entries report the event, selected sound identifier and actual resource path. Idle periods and repeated ticks should not spam logs. Observe normal vanilla music and notifications; this build adds no buttons or audio actions. A music engine active state does not guarantee audible playback.
 
 The NeoForge 1.21.6 version is a beta. The project is licensed under Apache-2.0. Both loader metadata files use the shared mod_license property, and binary and source JARs include the root LICENSE.
+
+## Phase 2A smoke test — Next
+
+1. Build and launch either client using Java 21.
+2. Enter a world, enable music and wait until a track plays.
+3. Open the pause menu and press **Ctrl+Alt+N** once. The console should show `Music NEXT requested`, then an observed STARTED or CHANGED transition when vanilla selects an eligible track. The same resource may randomly recur.
+4. Check that the ordinary interval is skipped, only background music is stopped, and other sounds (including jukebox records) are unaffected. Repeat during an idle music interval, after a world transition, and with music set to zero (respect vanilla settings).
+5. Hold the shortcut briefly to verify no repeated skip requests, and check that it does not run outside PauseScreen.
+
+This temporary shortcut will be replaced by native toast controls and configurable bindings. Previous, pause/resume, and the progress bar are not part of this increment. Full compile and in-game results for 0.3.0-dev remain pending until confirmed.

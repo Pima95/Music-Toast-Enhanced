@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+package io.github.pima95.bettermusictoast.mixin;
+
+import io.github.pima95.bettermusictoast.music.MusicCommands;
+import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
+import org.lwjgl.glfw.GLFW;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Temporary 0.3.0-dev smoke-test input. Restricted to PauseScreen.
+ * Remove when the native controls and configurable bindings are implemented.
+ */
+@Mixin(KeyboardHandler.class)
+public abstract class DevelopmentMusicKeysMixin {
+    @Shadow @Final private Minecraft minecraft;
+
+    @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
+    private void bettermusictoast$testNext(long window, int key, int scancode,
+                                           int action, int modifiers, CallbackInfo ci) {
+        if (!(minecraft.screen instanceof PauseScreen)) return;
+        if (key != GLFW.GLFW_KEY_N || modifiers != (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) return;
+        if (action == GLFW.GLFW_PRESS) {
+            MusicCommands.next(minecraft);
+        }
+        // Consume this development chord, including repeats, only on the pause screen.
+        ci.cancel();
+    }
+}
