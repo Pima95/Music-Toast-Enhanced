@@ -13,6 +13,12 @@ import net.minecraft.network.chat.Component;
 
 /** Native options list and footer; the existing vanilla option remains the source of truth. */
 public final class MusicToastOptionsScreen extends OptionsSubScreen {
+    private Button colorButton;
+
+    void refreshColorLabel() {
+        if (colorButton != null && minecraft != null) colorButton.setMessage(Component.translatable("options.musictoastenhanced.color",
+                AccentPalette.hex(ToastPreferences.get(minecraft.gameDirectory.toPath()).accent())));
+    }
     public MusicToastOptionsScreen(Screen parent, Options options) {
         super(parent, options, Component.translatable("options.musictoastenhanced.title"));
     }
@@ -41,12 +47,12 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
             ToastPreferences.set(directory, current.withInventory(!current.inventory()));
             button.setMessage(inventoryLabel(!current.inventory()));
         }).width(150).build();
-        Button color = Button.builder(Component.translatable("options.musictoastenhanced.color",
+        colorButton = Button.builder(Component.translatable("options.musictoastenhanced.color",
                 AccentPalette.hex(prefs.accent())), button -> {
             options.save();
             minecraft.setScreen(new ToastColorScreen(this, directory));
         }).width(150).build();
-        list.addSmall(List.<AbstractWidget>of(inventory, color));
+        list.addSmall(List.<AbstractWidget>of(inventory, colorButton));
     }
 
     private static Component inventoryLabel(boolean enabled) {

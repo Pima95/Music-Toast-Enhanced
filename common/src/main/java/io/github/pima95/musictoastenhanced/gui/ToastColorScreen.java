@@ -68,11 +68,19 @@ public final class ToastColorScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.cancel"), b -> onClose())
                 .bounds(left + buttonWidth + 4, footer, buttonWidth, 20).build());
     }
-    @Override public void onClose() { if (minecraft != null) minecraft.setScreen(parent); }
+    @Override public void onClose() {
+        if (parent instanceof MusicToastOptionsScreen options) options.refreshColorLabel();
+        if (minecraft != null) minecraft.setScreen(parent);
+    }
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         g.drawCenteredString(font, title, width / 2, 8, 0xFFFFFFFF);
         super.render(g, mouseX, mouseY, delta);
         int previewWidth = (panelWidth - 8) / 2;
+        int hueY = hueSlider.getY() + hueSlider.getHeight();
+        for (int i = 0; i < 24; i++) {
+            int x1 = left + hueSlider.getWidth() * i / 24, x2 = left + hueSlider.getWidth() * (i + 1) / 24;
+            g.fill(x1, hueY, x2, hueY + 2, 0xFF000000 | AccentPalette.hsv(i / 24.0f, 1, 1));
+        }
         int x = left, y = previewY;
         if (y + 22 < height - 24) {
             g.fill(x, y, x + previewWidth, y + 22, 0xFF202420);

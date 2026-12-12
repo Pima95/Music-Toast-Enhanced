@@ -27,6 +27,9 @@ public final class MusicToastControls {
     private boolean renderingPauseToast;
     private AbstractWidget captured;
     private MusicToastLayout lastInventoryLayout;
+    private java.util.List<MusicToastLayout.Bounds> lastInventoryBounds;
+    private ToastPreferences.Values lastInventoryPrefs;
+    private int lastInventoryWidth, lastInventoryHeight;
     public ToastPreferences.Size effectiveSize() { return layout.size(); }
     public boolean hasLayout() { return layout != null; }
     public boolean captureActive() { return captured != null; }
@@ -55,7 +58,7 @@ public final class MusicToastControls {
         captured = null;
         seekBar.cancelDrag();
     }
-    public void suspendInventory() { hide(); seekBar.cancelDrag(); lastInventoryLayout = null; }
+    public void suspendInventory() { hide(); seekBar.cancelDrag(); lastInventoryLayout = null; lastInventoryBounds = null; }
     private String lastTitle;
     private long titleSince;
     private final MusicProgressTracker progress = new MusicProgressTracker();
@@ -151,9 +154,17 @@ public final class MusicToastControls {
     public int placeInventory(GuiGraphics g, ToastPreferences.Values preferences,
             java.util.List<MusicToastLayout.Bounds> occupied) {
         // Inventory renderer supplies an identity matrix. Keep one stable hitbox per frame.
-        layout = MusicToastLayout.adaptive(preferences, occupied, g.guiWidth(), g.guiHeight());
-        if (!java.util.Objects.equals(lastInventoryLayout, layout)) seekBar.cancelDrag();
-        lastInventoryLayout = layout;
+        if (!preferences.equals(lastInventoryPrefs) || !occupied.equals(lastInventoryBounds)
+                || lastInventoryWidth != g.guiWidth() || lastInventoryHeight != g.guiHeight()) {
+            var next = MusicToastLayout.adaptive(preferences, occupied, g.guiWidth(), g.guiHeight());
+            if (!java.util.Objects.equals(lastInventoryLayout, next)) seekBar.cancelDrag();
+            lastInventoryLayout = next;
+            lastInventoryBounds = java.util.List.copyOf(occupied);
+            lastInventoryPrefs = preferences;
+            lastInventoryWidth = g.guiWidth();
+            lastInventoryHeight = g.guiHeight();
+        }
+        layout = lastInventoryLayout;
         if (layout == null) { frameResult = "inventory: no safe space"; return 0; }
         g.pose().translate(layout.x(), layout.y());
         frameResult = "inventory: " + layout.size() + " at " + layout.x() + "," + layout.y();

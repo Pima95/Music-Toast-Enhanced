@@ -29,7 +29,7 @@ public final class InventoryToastOverlay {
 
     private static boolean enabled(Minecraft client, Screen screen) {
         return client.screen == screen && client.player != null && screen instanceof AbstractContainerScreen<?>
-                && client.options.showNowPlayingToast().get() && client.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) > 0
+                && client.options.showNowPlayingToast().get() && client.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) > 0
                 && ToastPreferences.get(client.gameDirectory.toPath()).inventory();
     }
     private static boolean itemGesture(Minecraft client, AbstractContainerScreen<?> screen) {
@@ -50,7 +50,12 @@ public final class InventoryToastOverlay {
         int tabs = screen instanceof CreativeModeInventoryScreen ? 29 : 0;
         result.add(new MusicToastLayout.Bounds(x - 1, y - tabs - 1, w + 2, h + 2 * tabs + 2));
         for (var slot : screen.getMenu().slots) {
-            if (slot.isActive()) result.add(new MusicToastLayout.Bounds(x + slot.x - 1, y + slot.y - 1, 18, 18));
+            if (slot.isActive()) {
+                int sx = x + slot.x - 1, sy = y + slot.y - 1;
+                // The container background already protects every slot inside it.
+                if (sx < x - 1 || sy < y - tabs - 1 || sx + 18 > x + w + 1 || sy + 18 > y + h + tabs + 1)
+                    result.add(new MusicToastLayout.Bounds(sx, sy, 18, 18));
+            }
         }
         for (var child : screen.children()) {
             if (child instanceof RecipeBookComponent<?> book) {
@@ -126,7 +131,8 @@ public final class InventoryToastOverlay {
         ownsPress = false;
         if (screen == owner && controls != null) {
             if (enabled(Minecraft.getInstance(), screen)
-                    && !itemGesture(Minecraft.getInstance(), (AbstractContainerScreen<?>)screen))
+                    && !itemGesture(Minecraft.getInstance(), (AbstractContainerScreen<?>)screen)
+                    && occupied.equals(bounds(Minecraft.getInstance(), (AbstractContainerScreen<?>)screen)))
                 controls.release(x, y, button);
             else controls.cancelCapture();
         }
