@@ -38,5 +38,18 @@
   "options.musictoastenhanced.color.preset.cyan": "Ciano",
   "options.musictoastenhanced.color.preset.blue": "Blu",
   "options.musictoastenhanced.color.preset.purple": "Viola",
-  "options.musictoastenhanced.color.preset.pink": "Rosa"
+  "options.musictoastenhanced.color.preset.pink": "Rosa",
+  "options.musictoastenhanced.color.save": "Salva",
+  "options.musictoastenhanced.color.delete": "Elimina",
+  "options.musictoastenhanced.color.save.hint": "Salva il colore nella palette personale",
+  "options.musictoastenhanced.color.delete.hint": "Elimina il colore personale selezionato",
+  "options.musictoastenhanced.color.saved": "Colore salvato: %s",
+  "options.musictoastenhanced.packs": "Pacchetti musicali...",
+  "options.musictoastenhanced.packs.title": "Pacchetti musicali",
+  "options.musictoastenhanced.packs.available": "Pacchetti disponibili",
+  "options.musictoastenhanced.packs.builtin": "Pacchetto predefinito",
+  "options.musictoastenhanced.packs.empty": "Nessun pacchetto musicale personale",
+  "options.musictoastenhanced.packs.add_songs": "Aggiungi brani...",
+  "options.musictoastenhanced.packs.add_folder": "Aggiungi cartella...",
+  "options.musictoastenhanced.packs.pending": "Importazione e filtri audio non ancora attivi"
 }

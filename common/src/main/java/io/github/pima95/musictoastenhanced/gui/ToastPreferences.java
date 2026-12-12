@@ -8,6 +8,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.Properties;
 import java.util.Locale;
+import java.util.List;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
 
 /** Client-only preferences, independent of vanilla visibility. */
@@ -26,12 +27,21 @@ public final class ToastPreferences {
         public int height() { return height; }
         public Size next() { return values()[(ordinal() + 1) % values().length]; }
     }
-    public record Values(Corner corner, Size size, boolean inventory, int accent) {
+    public record Values(Corner corner, Size size, boolean inventory, int accent,
+            List<Integer> savedColors, boolean minecraftPackEnabled) {
+        public Values {
+            savedColors = AccentPalette.personalColors(savedColors);
+        }
         public Values(Corner corner, Size size) { this(corner, size, false, AccentPalette.DEFAULT); }
-        public Values withCorner(Corner next) { return new Values(next, size, inventory, accent); }
-        public Values withSize(Size next) { return new Values(corner, next, inventory, accent); }
-        public Values withInventory(boolean next) { return new Values(corner, size, next, accent); }
-        public Values withAccent(int next) { return new Values(corner, size, inventory, next & 0xFFFFFF); }
+        public Values(Corner corner, Size size, boolean inventory, int accent) {
+            this(corner, size, inventory, accent, List.of(), true);
+        }
+        public Values withCorner(Corner next) { return new Values(next, size, inventory, accent, savedColors, minecraftPackEnabled); }
+        public Values withSize(Size next) { return new Values(corner, next, inventory, accent, savedColors, minecraftPackEnabled); }
+        public Values withInventory(boolean next) { return new Values(corner, size, next, accent, savedColors, minecraftPackEnabled); }
+        public Values withAccent(int next) { return new Values(corner, size, inventory, next & 0xFFFFFF, savedColors, minecraftPackEnabled); }
+        public Values withSavedColors(List<Integer> next) { return new Values(corner, size, inventory, accent, next, minecraftPackEnabled); }
+        public Values withMinecraftPackEnabled(boolean next) { return new Values(corner, size, inventory, accent, savedColors, next); }
     }
     public static final Values DEFAULTS = new Values(Corner.TOP_LEFT, Size.LARGE);
     private static Path loadedPath;
@@ -42,7 +52,9 @@ public final class ToastPreferences {
         return new Values(parseEnum(Corner.class, p.getProperty("position"), DEFAULTS.corner()),
                 parseEnum(Size.class, p.getProperty("size"), DEFAULTS.size()),
                 Boolean.parseBoolean(p.getProperty("inventory", "false")),
-                AccentPalette.parse(p.getProperty("accent")));
+                AccentPalette.parse(p.getProperty("accent")),
+                AccentPalette.parsePersonalColors(p.getProperty("savedColors")),
+                !"false".equalsIgnoreCase(p.getProperty("minecraftPackEnabled", "true").trim()));
     }
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
         if (value == null) return fallback;
@@ -55,6 +67,8 @@ public final class ToastPreferences {
         p.setProperty("size", v.size().name());
         p.setProperty("inventory", Boolean.toString(v.inventory()));
         p.setProperty("accent", AccentPalette.hex(v.accent()));
+        p.setProperty("savedColors", AccentPalette.serializePersonalColors(v.savedColors()));
+        p.setProperty("minecraftPackEnabled", Boolean.toString(v.minecraftPackEnabled()));
         return p;
     }
     public static Values get(Path gameDirectory) {

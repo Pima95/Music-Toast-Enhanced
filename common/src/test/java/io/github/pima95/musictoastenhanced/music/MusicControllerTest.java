@@ -174,6 +174,17 @@ public final class MusicControllerTest {
         check(!io.github.pima95.musictoastenhanced.gui.AccentPalette.validHex("#C03FA"), "partial hex rejected for save");
         check(!io.github.pima95.musictoastenhanced.gui.AccentPalette.validHex("#C03FG9"), "nonhex rejected");
         check(io.github.pima95.musictoastenhanced.gui.AccentPalette.parse("#c03fa9") == 0xC03FA9, "exact typed color");
+        var favorites = io.github.pima95.musictoastenhanced.gui.AccentPalette.parsePersonalColors(
+                "#A9DB96,#D96565,#C03FA9,invalid,123456,c03fa9");
+        check(favorites.equals(java.util.List.of(0xC03FA9, 0x123456)), "personal colors exclude defaults, duplicates and invalid tokens");
+        var updated = chosen.withSavedColors(favorites).withMinecraftPackEnabled(false);
+        check(io.github.pima95.musictoastenhanced.gui.ToastPreferences.parse(
+                io.github.pima95.musictoastenhanced.gui.ToastPreferences.serialize(updated)).equals(updated), "palette and pack selection round trip");
+        check(updated.withAccent(0x000000).withInventory(false).savedColors().equals(favorites), "preferences preserve palette");
+        check(!updated.withSize(prefs.size()).minecraftPackEnabled(), "preferences preserve pack selection");
+        check(prefs.minecraftPackEnabled(), "Minecraft pack selected by default");
+        check(io.github.pima95.musictoastenhanced.gui.AccentPalette.personalColors(
+                java.util.stream.IntStream.range(0, 80).boxed().toList()).size() == 64, "personal palette limit");
         check(io.github.pima95.musictoastenhanced.gui.AccentPalette.withChannel(0x123456, 1, 255) == 0x12FF56, "RGB channel change");
     }
 

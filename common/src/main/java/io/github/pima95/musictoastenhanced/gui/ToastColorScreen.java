@@ -2,6 +2,8 @@
 package io.github.pima95.musictoastenhanced.gui;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -24,14 +26,15 @@ public final class ToastColorScreen extends Screen {
     private ColorSlider hueSlider;
     private ColorPlane plane;
     private EditBox hexField;
-    private Button done;
+    private Button done, saveColor, deleteColor, previousPage, nextPage;
+    private SavedColorButton[] savedButtons;
+    private int savedPage;
+    private int savedY;
+    private static final int SAVED_BUTTON_WIDTH = 18;
     private boolean syncingHex;
     private String hexDraft;
     private int presetY;
-    private static final int[] PRESETS = {
-        0xD96565, 0xE8A15B, 0xE7CD69, 0x60C7C4,
-        0x729BEB, 0xAD83DF, 0xDD80B5
-    };
+    private static final List<Integer> PRESETS = AccentPalette.PRESETS;
     private static final String[] PRESET_NAMES = {"red","orange","gold","cyan","blue","purple","pink"};
 
     public ToastColorScreen(Screen parent, Path directory) {
@@ -78,21 +81,25 @@ public final class ToastColorScreen extends Screen {
 
     private void validateHex() {
         boolean valid = AccentPalette.validHex(hexDraft);
-        if (hexField != null) hexField.setTextColor(valid ? 0xE0E0E0 : 0xFF7777);
+        if (hexField != null) hexField.setTextColor(valid ? 0xFFE0E0E0 : 0xFFFF7777);
         if (done != null) done.active = valid;
+        refreshSavedColors();
     }
     @Override protected void init() {
-        panelWidth = Math.min(300, width - 16);
+        // Drop references to widgets from the preceding init/resize.
+        hexField = null; done = null; saveColor = null; deleteColor = null;
+        savedButtons = null; previousPage = null; nextPage = null;
+        panelWidth = Math.min(300, width - 12);
         left = (width - panelWidth) / 2;
-        top = height < 180 ? 16 : 24;
+        top = height < 230 ? 16 : 24;
         int footer = height - 24;
         int rgbWidth = (panelWidth - 8) / 2;
-        int planeHeight = Math.max(20, Math.min(82, footer - top - 83));
+        int planeHeight = Math.max(20, Math.min(82, footer - top - 106));
         int planeWidth = panelWidth - rgbWidth - 8;
         plane = addRenderableWidget(new ColorPlane(left, top, planeWidth, planeHeight));
         hueSlider = addRenderableWidget(new ColorSlider(left, top + planeHeight + 3, planeWidth, 20, -1));
         channels = new ColorSlider[3];
-        int stride = height < 180 ? 20 : 22;
+        int stride = height < 230 ? 20 : 22;
         for (int i = 0; i < 3; i++)
             channels[i] = addRenderableWidget(new ColorSlider(left + planeWidth + 8, top + i * stride, rgbWidth, 20, i));
         previewY = Math.max(top + 2 * stride + 20, top + planeHeight + 25) + 3;
@@ -102,20 +109,51 @@ public final class ToastColorScreen extends Screen {
                 Component.translatable("options.musictoastenhanced.color.hex")));
         hexField.setMaxLength(7);
         hexField.setFilter(value -> value.matches("#?[0-9a-fA-F]{0,6}"));
-        hexField.setValue(hexDraft);
+        // Populate after the widget, limit, filter and responder are installed.
         hexField.setResponder(this::hexChanged);
+        syncingHex = true;
+        try {
+            if (hexDraft == null) hexDraft = AccentPalette.hex(rgb);
+            hexField.setValue(hexDraft);
+            hexField.moveCursorToStart(false);
+        } finally { syncingHex = false; }
         hexField.setTooltip(Tooltip.create(Component.translatable("options.musictoastenhanced.color.hex.hint")));
         presetY = previewY + 27;
         int resetWidth = Math.min(116, Math.max(80, panelWidth / 3));
         int available = panelWidth - resetWidth - 4;
-        for (int i = 0; i < PRESETS.length; i++) {
-            int x = left + available * i / PRESETS.length;
-            int next = left + available * (i + 1) / PRESETS.length;
-            addRenderableWidget(new PresetButton(x, presetY, next - x - 2, 20, PRESETS[i], PRESET_NAMES[i]));
+        for (int i = 0; i < PRESETS.size(); i++) {
+            int x = left + available * i / PRESETS.size();
+            int next = left + available * (i + 1) / PRESETS.size();
+            addRenderableWidget(new PresetButton(x, presetY, next - x - 2, 20, PRESETS.get(i), PRESET_NAMES[i]));
         }
         addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.reset"), b -> {
             rgb = AccentPalette.DEFAULT; updateHsv(false); sync();
         }).bounds(left + available + 4, presetY, resetWidth, 20).build());
+        savedY = presetY + 22;
+        int actionWidth = Math.min(68, Math.max(45, panelWidth / 5));
+        int navWidth = 16;
+        int paletteWidth = panelWidth - 2 * actionWidth - 2 * navWidth - 12;
+        int slots = Math.max(1, paletteWidth / (SAVED_BUTTON_WIDTH + 2));
+        int cursor = left;
+        previousPage = addRenderableWidget(Button.builder(Component.literal("<"), b -> {
+            savedPage--; refreshSavedColors();
+        }).bounds(cursor, savedY, navWidth, 20).build());
+        cursor += navWidth + 2;
+        savedButtons = new SavedColorButton[slots];
+        for (int i = 0; i < slots; i++) {
+            savedButtons[i] = addRenderableWidget(new SavedColorButton(cursor, savedY));
+            cursor += SAVED_BUTTON_WIDTH + 2;
+        }
+        nextPage = addRenderableWidget(Button.builder(Component.literal(">"), b -> {
+            savedPage++; refreshSavedColors();
+        }).bounds(cursor, savedY, navWidth, 20).build());
+        int actionsX = left + panelWidth - 2 * actionWidth - 2;
+        saveColor = addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.save"),
+                b -> savePersonalColor()).bounds(actionsX, savedY, actionWidth, 20).build());
+        deleteColor = addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.delete"),
+                b -> deletePersonalColor()).bounds(actionsX + actionWidth + 2, savedY, actionWidth, 20).build());
+        saveColor.setTooltip(Tooltip.create(Component.translatable("options.musictoastenhanced.color.save.hint")));
+        deleteColor.setTooltip(Tooltip.create(Component.translatable("options.musictoastenhanced.color.delete.hint")));
         int buttonWidth = (panelWidth - 4) / 2;
         done = addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> {
             if (!AccentPalette.validHex(hexDraft)) return;
@@ -126,6 +164,44 @@ public final class ToastColorScreen extends Screen {
                 .bounds(left + buttonWidth + 4, footer, buttonWidth, 20).build());
         validateHex();
     }
+    private void savePersonalColor() {
+        if (!AccentPalette.validHex(hexDraft) || AccentPalette.builtIn(rgb)) return;
+        var prefs = ToastPreferences.get(directory);
+        var colors = new ArrayList<>(prefs.savedColors());
+        if (colors.contains(rgb) || colors.size() >= AccentPalette.MAX_SAVED_COLORS) return;
+        colors.add(rgb);
+        ToastPreferences.set(directory, prefs.withSavedColors(colors));
+        savedPage = (colors.size() - 1) / savedButtons.length;
+        refreshSavedColors();
+    }
+
+    private void deletePersonalColor() {
+        if (!AccentPalette.validHex(hexDraft) || AccentPalette.builtIn(rgb)) return;
+        var prefs = ToastPreferences.get(directory);
+        var colors = new ArrayList<>(prefs.savedColors());
+        if (!colors.remove(Integer.valueOf(rgb))) return;
+        ToastPreferences.set(directory, prefs.withSavedColors(colors));
+        // Removing a favorite does not change the color being edited or applied.
+        refreshSavedColors();
+    }
+
+    private void refreshSavedColors() {
+        if (savedButtons == null || saveColor == null || deleteColor == null) return;
+        var colors = ToastPreferences.get(directory).savedColors();
+        int maxPage = Math.max(0, (colors.size() - 1) / savedButtons.length);
+        savedPage = Math.clamp(savedPage, 0, maxPage);
+        previousPage.active = savedPage > 0;
+        nextPage.active = savedPage < maxPage;
+        for (int i = 0; i < savedButtons.length; i++) {
+            int index = savedPage * savedButtons.length + i;
+            savedButtons[i].setColor(index < colors.size() ? colors.get(index) : null);
+        }
+        boolean valid = AccentPalette.validHex(hexDraft);
+        saveColor.active = valid && !AccentPalette.builtIn(rgb) && !colors.contains(rgb)
+                && colors.size() < AccentPalette.MAX_SAVED_COLORS;
+        deleteColor.active = valid && !AccentPalette.builtIn(rgb) && colors.contains(rgb);
+    }
+
     @Override public void onClose() {
         if (parent instanceof MusicToastOptionsScreen options) options.refreshColorLabel();
         if (minecraft != null) minecraft.setScreen(parent);
@@ -198,6 +274,31 @@ public final class ToastColorScreen extends Screen {
             g.renderOutline(x,y,w,h,edge);
             if (w >= 19) drawSwatch(g,x+(w-17)/2,y+(h-17)/2,color);
             else g.fill(x+2,y+2,x+w-2,y+h-2,0xFF000000|color);
+        }
+    }
+
+    private final class SavedColorButton extends AbstractButton {
+        private Integer color;
+        SavedColorButton(int x, int y) {
+            super(x, y, SAVED_BUTTON_WIDTH, 20, Component.empty());
+            setColor(null);
+        }
+        void setColor(Integer next) {
+            color = next;
+            active = next != null;
+            setMessage(next == null ? Component.empty() : Component.literal(AccentPalette.hex(next)));
+            setTooltip(next == null ? null : Tooltip.create(Component.translatable(
+                    "options.musictoastenhanced.color.saved", AccentPalette.hex(next))));
+        }
+        @Override public void onPress() { if (color != null) setRgb(color); }
+        @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
+        @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            int x = getX(), y = getY();
+            int edge = color != null && color == rgb ? 0xFFFFFFFF
+                    : color != null && (isHovered || isFocused()) ? 0xFFB0B0B0 : 0xFF626262;
+            g.fill(x, y, x + getWidth(), y + getHeight(), 0xFF252525);
+            g.renderOutline(x, y, getWidth(), getHeight(), edge);
+            if (color != null) drawSwatch(g, x, y + 1, color);
         }
     }
 

@@ -117,3 +117,7 @@ Maintainer confirmed all Phase 5C size/position combinations in game. Implement 
 ## Phase 5E — polish
 
 Requested refinements: Controls color label, textured swatch, editable synchronized HEX, seven color presets, unchanged default, and explicit inventory overflow hiding with safe gutter and optional modded opt-out. See TOAST_SETTINGS.md. Java 21 build and runtime testing pending.
+
+## Phase 5F — personal colors and music packs UI
+
+Implement persistent personal palette, guarded Save/Delete, opaque prefilled HEX field, and a native Music Packs screen with the Minecraft pack selected by default. Import file/folder actions and actual filtering/selection of playback sources are deferred at the maintainer's explicit request. See TOAST_SETTINGS.md. Both loader and runtime verification pending.

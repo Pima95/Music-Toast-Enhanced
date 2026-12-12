@@ -53,6 +53,11 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
             minecraft.setScreen(new ToastColorScreen(this, directory));
         }).width(150).build();
         list.addSmall(List.<AbstractWidget>of(inventory, colorButton));
+        Button packs = Button.builder(Component.translatable("options.musictoastenhanced.packs"), button -> {
+            options.save();
+            minecraft.setScreen(new MusicPacksScreen(this, directory));
+        }).width(150).build();
+        list.addSmall(List.<AbstractWidget>of(packs));
     }
 
     private static Component inventoryLabel(boolean enabled) {

@@ -38,5 +38,18 @@
   "options.musictoastenhanced.color.preset.cyan": "Cyan",
   "options.musictoastenhanced.color.preset.blue": "Blue",
   "options.musictoastenhanced.color.preset.purple": "Purple",
-  "options.musictoastenhanced.color.preset.pink": "Pink"
+  "options.musictoastenhanced.color.preset.pink": "Pink",
+  "options.musictoastenhanced.color.save": "Save",
+  "options.musictoastenhanced.color.delete": "Delete",
+  "options.musictoastenhanced.color.save.hint": "Save current color to your personal palette",
+  "options.musictoastenhanced.color.delete.hint": "Delete the selected saved color",
+  "options.musictoastenhanced.color.saved": "Saved color: %s",
+  "options.musictoastenhanced.packs": "Music packs...",
+  "options.musictoastenhanced.packs.title": "Music packs",
+  "options.musictoastenhanced.packs.available": "Available packs",
+  "options.musictoastenhanced.packs.builtin": "Built-in music pack",
+  "options.musictoastenhanced.packs.empty": "No custom music packs",
+  "options.musictoastenhanced.packs.add_songs": "Add songs...",
+  "options.musictoastenhanced.packs.add_folder": "Add folder...",
+  "options.musictoastenhanced.packs.pending": "Import and playback filters not yet available"
 }

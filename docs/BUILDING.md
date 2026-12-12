@@ -105,3 +105,7 @@ Enable Inventory Toast in Music Toast settings, open survival and creative inven
 ## Phase 5E test
 
 Try entering #C03FA9 and bare C03FA9 into the native HEX field, lower-case, Ctrl+A/paste, partial values (Done must disable), and switching between sliders, plane and preset buttons; all controls and preview should synchronize. Reset must give #A9DB96; Cancel/Escape should not save. Open inventories that nearly fill the screen (increase GUI scale or resize) and verify that the overlay disappears if even Small has no safe location, then returns automatically when enough room exists. Test full-screen opt-out for modded screens separately. Check previous pause behavior unchanged.
+
+## Phase 5F smoke test
+
+Open Controls color and confirm the current applied color is visible in the HEX field. Enter a new color, Save, select another color, then select the saved swatch and Delete. Save must reject built-ins and duplicates; Delete must be disabled for presets/default and unsaved or invalid values. Add enough colors to paginate; verify restart persistence and that saving/removing favorites does not apply the current accent until Done. Cancel should retain explicit palette actions but discard an uncommitted applied color. Open Music Packs, confirm Minecraft ON by default, toggle and save, reopen and restart; Cancel should discard a pending toggle. Add songs/folder are disabled for now, and actual playback must remain unchanged in this GUI-only increment.
