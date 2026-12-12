@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.bettermusictoast.gui;
 
+import java.util.ArrayList;
 import java.util.function.Consumer;
 import io.github.pima95.bettermusictoast.BetterMusicToast;
 import io.github.pima95.bettermusictoast.music.MusicCommands;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.PauseScreen;
 
 /** One native widget group per PauseScreen; drawn only when vanilla draws the music panel. */
@@ -68,20 +70,34 @@ public final class MusicToastControls {
                     + "), GUI=" + g.guiWidth() + "x" + g.guiHeight();
             return h;
         }
-        // Do not cover other native pause-menu buttons at small window sizes.
+        // The native pause title spans the full GUI as a widget but paints only
+        // centered text. Do not treat its invisible margins as occupied space.
+        var occupied = new ArrayList<MusicToastLayout.Bounds>();
         for (var child : screen.children()) {
             if (!(child instanceof AbstractWidget widget) || !widget.visible
                     || widget instanceof MusicControlButton) continue;
-            if (fit.x() < widget.getRight() && fit.x() + fit.width() > widget.getX()
-                    && fit.y() < widget.getBottom() && fit.y() + fit.height() > widget.getY()) {
-                frameResult = "would overlap native pause-menu widget at " + widget.getX() + "," + widget.getY();
-                return h;
+            if (widget instanceof StringWidget && widget.getX() == 0
+                    && widget.getWidth() == g.guiWidth()
+                    && widget.getMessage().equals(screen.getTitle())) {
+                occupied.add(MusicToastLayout.Bounds.centeredTitle(widget.getX(), widget.getY(),
+                        widget.getWidth(), widget.getHeight(),
+                        Minecraft.getInstance().font.width(widget.getMessage())));
+            } else {
+                // Keep all actual buttons (even disabled ones) and other visible widgets clear.
+                occupied.add(new MusicToastLayout.Bounds(widget.getX(), widget.getY(),
+                        widget.getWidth(), widget.getHeight()));
             }
+        }
+        fit = fit.avoid(occupied, g.guiWidth(), g.guiHeight());
+        if (fit == null) {
+            frameResult = "no collision-free location for extended toast: GUI=" + g.guiWidth() + "x" + g.guiHeight();
+            return h;
         }
         layout = fit;
         frameResult = "controls attached: toast=(" + fit.x() + "," + fit.y() + "," + fit.width() + "," + fit.height() + ")";
-        if (fit.shift() != 0 || snapX != 0 || snapY != 0) {
-            pose.translate(snapX, snapY + fit.shift());
+        int moveX = fit.x() - (x + tx), moveY = fit.y() - (y + ty);
+        if (moveX != 0 || moveY != 0 || snapX != 0 || snapY != 0) {
+            pose.translate(snapX + moveX, snapY + moveY);
             translated = true;
         }
         return fit.height();

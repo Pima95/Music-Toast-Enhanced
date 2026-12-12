@@ -105,6 +105,20 @@ public final class MusicControllerTest {
         check(bottom != null && bottom.shift() == -12 && bottom.y() + bottom.height() == 238, "bottom clearance");
         check(io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 0, 30, 32, 320, 240) == null, "too narrow");
         check(io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(10, 0, 160, 32, 320, 40) == null, "too short");
+        var title = io.github.pima95.bettermusictoast.gui.MusicToastLayout.Bounds.centeredTitle(0, 40, 400, 9, 60);
+        check(title.x() == 170 && title.width() == 61, "title bounds exclude invisible margins");
+        var anchored = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 0, 160, 30, 400, 240);
+        check(anchored.equals(anchored.avoid(List.of(title), 400, 240)), "full-width pause title must not hide toast");
+        var narrowTitle = io.github.pima95.bettermusictoast.gui.MusicToastLayout.Bounds.centeredTitle(0, 40, 320, 9, 60);
+        var moved = topLeft.avoid(List.of(narrowTitle), 320, 240);
+        check(moved != null && !moved.equals(topLeft), "actual title collision relocates toast");
+        check(!new io.github.pima95.bettermusictoast.gui.MusicToastLayout.Bounds(moved.x(), moved.y(), moved.width(), moved.height()).overlaps(narrowTitle), "relocated toast does not obscure title");
+        var blocked = new io.github.pima95.bettermusictoast.gui.MusicToastLayout.Bounds(0, 0, 320, 240);
+        check(topLeft.avoid(List.of(blocked), 320, 240) == null, "no safe space falls back to vanilla");
+        var menuButton = new io.github.pima95.bettermusictoast.gui.MusicToastLayout.Bounds(0, 40, 100, 20);
+        var safe = topLeft.avoid(List.of(menuButton), 320, 240);
+        check(safe != null && !new io.github.pima95.bettermusictoast.gui.MusicToastLayout.Bounds(safe.x(), safe.y(), safe.width(), safe.height()).overlaps(menuButton), "real buttons remain unobstructed");
+        check(safe.buttonX(1) + 7 == safe.x() + safe.width() / 2 && safe.buttonY() == safe.y() + safe.vanillaHeight() - 1, "relocated hitboxes aligned");
         System.out.println("MusicController, navigation, recent-track selection and toast layout regression checks passed");
     }
 

@@ -7,7 +7,7 @@ Approved on 2026-12-12. Initial target: Minecraft 1.21.6, Java 21, Fabric and Ne
 | Foundation | 0.1.0-dev | Multiloader scaffold, first local build, branding | Complete (initial build confirmed by maintainer) |
 | 1 | 0.2.0-dev | Music controller, resolved tracks, bounded history, observation logs | Initial implementation validated; both loader CI builds passed and maintainer reports working in-game |
 | 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | Initial implementation validated — both loader CI builds passed and maintainer reports working controls |
-| 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | In progress — initial GUI invisible in maintainer test; top-edge layout corrected, retest pending |
+| 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | In progress — initial GUI invisible in maintainer test; top-edge fix validated interception; false pause-title collision corrected, retest pending |
 | 4 | 0.5.0-dev | Playback progress, stream duration and position, pause synchronization | Planned |
 | 5 | 0.5.0-dev | Configurable keybindings on Fabric and NeoForge | Planned |
 | 6 | 1.0.0-beta.1 → 1.0.0 | Runtime compatibility, QA, packaging and first stable release | Planned |
@@ -68,3 +68,7 @@ Phase 2 CI run 48999043310 succeeded and the maintainer reports the last impleme
 ## Phase 3A — visibility correction
 
 Both loader builds for the first GUI revision passed (48999888118), but the maintainer observed an unchanged toast. The previous layout rejected y=0 despite this being a valid vanilla anchor (confirmed in nearby 1.21.8 rendering source; the exact 1.21.6 runtime coordinates still require confirmation). Allow the top boundary, use the actual shadowed vanilla sprite constant, rely on the native pause-screen visibility predicate, and snap unit-scale fractional translations to the GUI pixel grid. Preserve overlap and clipping guards. Log one changed outcome per screen ("Music toast UI: controls attached", or reason for omission); do not log idle frames without a song. Added regression checks for the top-left origin and boundary shift. No audio or branding changes. Runtime validation pending.
+
+## Phase 3A — pause-title collision correction
+
+The follow-up build passed both loaders (49000443842). Maintainer log reports a live creative-music track and `Music toast UI: would overlap native pause-menu widget at 0,40`, confirming sprite interception and identifying the collision guard. Nearby vanilla 1.21.8 PauseScreen source confirms a full-width centered StringWidget title at (0,40); the 1.21.6 runtime diagnostic matches it. Use the actual centered text bounds for the matching native title, including the text shadow, rather than its full-width invisible margins. Keep all other visible widget rectangles protected, including disabled buttons. If a genuine overlap remains, search for the nearest collision-free in-screen panel placement, translating the entire vanilla panel and aligning native control hitboxes; retain vanilla fallback if no space exists. Regression cases cover the false collision, real title/button collision, safe relocation and blocked screens. Audio and branding are unchanged. New build and runtime validation pending.
