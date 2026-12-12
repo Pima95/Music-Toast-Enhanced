@@ -92,7 +92,14 @@ public final class MusicControllerTest {
         nav.expectReplay(new Object(), pending);
         nav.reconcileReplay(null);
         check(nav.previousTarget("other:event") != null, "stale pending cleared");
-        System.out.println("MusicController, navigation and recent-track selection regression checks passed");
+        var layout = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(10, 10, 160, 32, 320, 240);
+        check(layout != null && layout.shift() == 0 && layout.height() == 50, "toast extension");
+        check(layout.buttonX(1) + 7 == 90 && layout.buttonY() == 41, "centered control row");
+        var bottom = io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(10, 200, 160, 32, 320, 240);
+        check(bottom != null && bottom.shift() == -12 && bottom.y() + bottom.height() == 238, "bottom clearance");
+        check(io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(0, 0, 30, 32, 320, 240) == null, "too narrow");
+        check(io.github.pima95.bettermusictoast.gui.MusicToastLayout.fit(10, 0, 160, 32, 320, 40) == null, "too short");
+        System.out.println("MusicController, navigation, recent-track selection and toast layout regression checks passed");
     }
 
     private static void check(boolean condition, String message) {

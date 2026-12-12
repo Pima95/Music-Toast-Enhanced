@@ -30,4 +30,4 @@ Start with 1.21.6, then 1.21.7, 1.21.8, 1.21.9, 1.21.10, 1.21.11 and subsequent 
 
 ## Acceptance checks
 
-Both loaders must compile and launch; compare vanilla UI on/off; skip, history and exact pause/resume; no effects on records or other sounds; no track overlap; menu and world transitions; singleplayer/multiplayer; resource reload; keybinding remapping; several GUI scales and languages. Dedicated servers must not require this mod. Phase 1 is in development; no finished feature or release is claimed. See the roadmap for verification status.
+Both loaders must compile and launch; compare vanilla UI on/off; skip, history and exact pause/resume; no effects on records or other sounds; no track overlap; menu and world transitions; singleplayer/multiplayer; resource reload; keybinding remapping; several GUI scales and languages. Dedicated servers must not require this mod. Phase 3 is in development; no complete release is claimed. See the roadmap for verification status.

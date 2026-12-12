@@ -95,6 +95,20 @@ public final class MusicCommands {
         return false;
     }
 
+    public record ControlState(boolean previous, boolean pause, boolean next, boolean paused) {}
+
+    /** Read-only snapshot for the native widgets; no audio operation is dispatched here. */
+    public static ControlState controls(Minecraft minecraft) {
+        MusicInfo info = context(minecraft);
+        MusicController controller = MusicController.getInstance();
+        SoundInstance instance = managed(minecraft.getMusicManager());
+        boolean pending = controller.hasPendingReplay();
+        return new ControlState(info != null && !pending && controller.previousTarget(event(info).toString()) != null,
+                MusicChannelController.available(minecraft, instance),
+                info != null && !pending,
+                MusicChannelController.paused(minecraft, instance));
+    }
+
     public static void togglePause(Minecraft minecraft) {
         MusicChannelController.toggle(minecraft, managed(minecraft.getMusicManager()));
     }

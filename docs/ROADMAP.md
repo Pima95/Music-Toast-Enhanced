@@ -6,8 +6,8 @@ Approved on 2026-12-12. Initial target: Minecraft 1.21.6, Java 21, Fabric and Ne
 | --- | --- | --- | --- |
 | Foundation | 0.1.0-dev | Multiloader scaffold, first local build, branding | Complete (initial build confirmed by maintainer) |
 | 1 | 0.2.0-dev | Music controller, resolved tracks, bounded history, observation logs | Initial implementation validated; both loader CI builds passed and maintainer reports working in-game |
-| 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | In progress — Next and repeat reduction validated by maintainer; Previous validated; forward restoration and pause/resume implemented, pending test |
-| 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | Planned |
+| 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | Initial implementation validated — both loader CI builds passed and maintainer reports working controls |
+| 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | In progress — initial native widgets, pending visual and runtime tests |
 | 4 | 0.5.0-dev | Playback progress, stream duration and position, pause synchronization | Planned |
 | 5 | 0.5.0-dev | Configurable keybindings on Fabric and NeoForge | Planned |
 | 6 | 1.0.0-beta.1 → 1.0.0 | Runtime compatibility, QA, packaging and first stable release | Planned |
@@ -55,3 +55,12 @@ Each phase requires both loader builds and runtime checks before it is marked co
 - Maintainer confirmed Previous works but requested restoring the original track when moving forward. The bounded 64-entry navigation timeline retains its forward entries after a backward replay. N replays the next compatible historical entry; only at the end of history does N choose a new track. Replays restart from the beginning, not an earlier timestamp. The separate chronological observation log remains bounded to 64 actual plays.
 - When an observed managed instance becomes inactive before a vanilla music tick, attempt the next historical entry immediately if the context still matches and the volume permits it. Global audio stop/reload resets the observed instance to suppress false completion. If the historical resource is unavailable, natural vanilla scheduling takes over; manual forward leaves current music unchanged. Engine inactivity is a completion heuristic, not a decoded end-of-stream callback.
 - Temporary O shortcut toggles pause on the current music channel via its audio executor. No stop/start or volume muting. A channel-local flag blocks vanilla global unpause for manually paused music and clears on stop/destroy. Vanilla can still end the track on context or device changes. Test in-game persistence, resume position, other sounds, and resource reload before marking the phase complete. No GUI changes.
+
+## Phase 3A — native pause-menu controls
+
+Phase 2 CI run 48999043310 succeeded and the maintainer reports the last implementation works. Detailed edge-case and per-loader gameplay coverage is still not recorded.
+
+- Extend the actual vanilla nine-slice NowPlayingToast sprite by 18 GUI pixels; keep the original song text and music-note icon. Anchor to the real background draw, shift upward only if the bottom would clip, and decline to extend if the resulting panel overlaps a native pause menu widget or would be outside the GUI. No separate player, no transient toast modification.
+- Register three native AbstractButton widgets on PauseScreen, draw them only with the vanilla static music panel. Disabled states reflect current compatible history, audio-channel availability, and situational music settings. Play/pause icon reflects the audio executor's acknowledged manual pause state for the exact channel handle. Localized tooltips and native focus/narration. Pixel glyphs are drawn as integer rectangles; approved branding remains unchanged.
+- P/O/N temporary shortcuts remain for comparison during initial GUI validation; remove when configurable bindings replace them. The progress bar is not yet rendered. The current controls occupy an 18-pixel extension; a later progress row can be inserted above them.
+- Runtime verification pending: actual vanilla sprite interception, screen placement and clicks, Tab/Enter, long titles, visibility setting, GUI scale, language, multiplayer and audio reload. The supported sprite-call variants fail closed to the unmodified vanilla panel if none is reached.

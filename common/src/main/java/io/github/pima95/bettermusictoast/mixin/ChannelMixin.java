@@ -20,6 +20,11 @@ public abstract class ChannelMixin implements MusicPauseChannel {
     @Unique private boolean bettermusictoast$manualPause;
 
     @Override
+    public boolean bettermusictoast$isManuallyPaused() {
+        return bettermusictoast$manualPause;
+    }
+
+    @Override
     public void bettermusictoast$togglePause() {
         if (bettermusictoast$manualPause) {
             bettermusictoast$manualPause = false;

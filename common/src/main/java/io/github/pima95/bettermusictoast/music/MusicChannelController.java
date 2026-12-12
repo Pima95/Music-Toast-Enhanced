@@ -14,18 +14,39 @@ import net.minecraft.sounds.SoundSource;
 final class MusicChannelController {
     private MusicChannelController() {}
 
-    static void toggle(Minecraft minecraft, SoundInstance instance) {
+    // Written on the audio executor, read on the client thread. Associate the result
+    // with its exact channel so a new track never inherits an earlier pause icon.
+    private record PauseSnapshot(ChannelAccess.ChannelHandle handle, boolean paused) {}
+    private static volatile PauseSnapshot snapshot;
+
+    private static ChannelAccess.ChannelHandle liveHandle(Minecraft minecraft, SoundInstance instance) {
         if (instance == null || instance.getSource() != SoundSource.MUSIC
-                || !minecraft.getSoundManager().isActive(instance)) {
-            BetterMusicToast.LOGGER.info("Music PAUSE ignored: no active music");
-            return;
-        }
+                || !minecraft.getSoundManager().isActive(instance)) return null;
         var engine = ((SoundManagerAccessor) minecraft.getSoundManager()).bettermusictoast$getSoundEngine();
-        ChannelAccess.ChannelHandle handle = ((SoundEngineAccessor) engine).bettermusictoast$getChannels().get(instance);
-        if (handle == null || handle.isStopped()) {
+        var handle = ((SoundEngineAccessor) engine).bettermusictoast$getChannels().get(instance);
+        return handle == null || handle.isStopped() ? null : handle;
+    }
+
+    static boolean available(Minecraft minecraft, SoundInstance instance) {
+        return liveHandle(minecraft, instance) != null;
+    }
+
+    static boolean paused(Minecraft minecraft, SoundInstance instance) {
+        var handle = liveHandle(minecraft, instance);
+        var state = snapshot;
+        return handle != null && state != null && state.handle() == handle && state.paused();
+    }
+
+    static void toggle(Minecraft minecraft, SoundInstance instance) {
+        var handle = liveHandle(minecraft, instance);
+        if (handle == null) {
             BetterMusicToast.LOGGER.info("Music PAUSE ignored: no live channel");
             return;
         }
-        handle.execute(channel -> ((MusicPauseChannel) channel).bettermusictoast$togglePause());
+        handle.execute(channel -> {
+            MusicPauseChannel pause = (MusicPauseChannel) channel;
+            pause.bettermusictoast$togglePause();
+            snapshot = pause.bettermusictoast$isManuallyPaused() ? new PauseSnapshot(handle, true) : null;
+        });
     }
 }

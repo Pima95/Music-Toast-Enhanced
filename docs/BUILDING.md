@@ -51,3 +51,10 @@ The P shortcut is temporary and restricted to PauseScreen. The new implementatio
 - Play A, B, C using N. P then N must restore C exactly; P twice then N twice must restore B then C. After P, allow the track to finish naturally; the next compatible historical track should restart automatically. Check Music FORWARD or Music AUTO_FORWARD dispatched in the log. At the end of history N uses the prior anti-repeat logic.
 - Press O in PauseScreen during active music. Confirm Music PAUSED, close the menu and verify music remains paused while other sounds work. Open the menu and press O again; confirm Music RESUMED and that the song continues at its prior position. Try N/P while paused, no active music, resource reload and biome transitions. Do not expect pause to survive a destroyed channel.
 - All three shortcuts are temporary; no toast UI yet. CI and runtime validation of this increment remain pending.
+
+## Phase 3A smoke test — native controls (0.4.0-dev)
+
+1. Build with Java 21 and launch either client. Enable the vanilla Now Playing toast. While a track plays, open the real pause menu; the existing panel should grow by 18 GUI pixels and contain Previous, Pause/Play and Next beneath the original title and icon.
+2. Click Next, Previous, then Next and verify the same historical song returns. Click Pause, confirm the icon becomes Play, close the menu and verify only music remains paused. Resume with Play. Check disabled Previous at the oldest compatible history entry and tooltip translations.
+3. Try Tab and Enter/Space, different GUI scales and window sizes, long names, Italian and English, and toggling vanilla toast visibility. If there is no safe room the original panel should remain unmodified. Gameplay transient toast must be unchanged. P/O/N are retained as development fallbacks during this increment.
+4. If the panel remains vanilla at normal GUI scale, report a screenshot and the loader; the precise static sprite invocation and render ordering require runtime validation. No progress bar in this increment.

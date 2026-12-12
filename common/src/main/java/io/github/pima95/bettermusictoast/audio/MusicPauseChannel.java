@@ -4,4 +4,5 @@ package io.github.pima95.bettermusictoast.audio;
 /** Implemented by the channel mixin; call only on the audio executor. */
 public interface MusicPauseChannel {
     void bettermusictoast$togglePause();
+    boolean bettermusictoast$isManuallyPaused();
 }

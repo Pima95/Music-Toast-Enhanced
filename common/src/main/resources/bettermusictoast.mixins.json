@@ -11,7 +11,9 @@
     "SoundManagerAccessor",
     "SoundEngineAccessor",
     "ChannelMixin",
-    "SoundEngineResetMixin"
+    "SoundEngineResetMixin",
+    "PauseScreenMixin",
+    "NowPlayingToastMixin"
   ],
   "injectors": {
     "defaultRequire": 1
