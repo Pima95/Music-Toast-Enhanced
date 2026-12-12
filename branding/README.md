@@ -7,4 +7,4 @@
 
 All artwork uses an indexed palette and transparent outer background. Preserve integer scaling and avoid antialiasing when editing or exporting. The extended logo is intended for the project README and distribution-page descriptions; the square icon is intended for mod lists and distribution-platform icons.
 
-The existing extended logo still contains the former name. Its artwork is retained until the lettering can be revised pixel-perfect; the square icon is already name-independent.
+The extended logo now reads Music Toast Enhanced. The existing pixel-art glyphs were reused and missing letters drawn on the same seven-pixel grid. Only the title region was changed; the icon, toast frame, progress and buttons remain pixel-identical.

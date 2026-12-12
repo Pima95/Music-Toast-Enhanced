@@ -1,7 +1,7 @@
 # Music Toast Enhanced
 
 <p align="center">
-  <img src="common/src/main/resources/assets/musictoastenhanced/icon.png" alt="Music Toast Enhanced" width="128">
+  <img src="branding/logo.png" alt="Music Toast Enhanced" width="720">
 </p>
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -18,7 +18,7 @@ See [the approved roadmap](docs/ROADMAP.md), [design](docs/DESIGN.md) and [build
 
 ## Project identity
 
-The public name, mod ID (`musictoastenhanced`), Java packages, resource namespace and build artifact names now use the Music Toast Enhanced identity. The repository has been renamed to Pima95/Music-Toast-Enhanced. Remove old development JARs before installing the renamed build. The extended logo is being updated.
+The public name, mod ID (`musictoastenhanced`), Java packages, resource namespace and build artifact names now use the Music Toast Enhanced identity. The repository has been renamed to Pima95/Music-Toast-Enhanced. Remove old development JARs before installing the renamed build. The extended logo has been updated with the new name.
 
 ## License
 
