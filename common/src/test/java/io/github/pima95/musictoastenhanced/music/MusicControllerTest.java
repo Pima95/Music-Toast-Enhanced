@@ -159,11 +159,21 @@ public final class MusicControllerTest {
         check(small != null && small.size().name().equals("SMALL"), "adaptive small");
         var covered = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(0, 0, 400, 240);
         check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.adaptive(chosen, java.util.List.of(covered), 400, 240) == null, "inventory hidden if blocked");
+        var almostFull = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(0, 31, 400, 209);
+        check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.inventoryPlacement(chosen, java.util.List.of(almostFull), 400, 240) == null, "inventory hides if only unsafe narrow gap fits");
+        var room = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(0, 34, 400, 206);
+        var safeSmall = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.inventoryPlacement(chosen, java.util.List.of(room), 400, 240);
+        check(safeSmall != null && safeSmall.size().name().equals("SMALL"), "inventory fits small with gutter");
         check(chosen.size() == prefs.size(), "effective size never persists");
         int green = io.github.pima95.musictoastenhanced.gui.AccentPalette.DEFAULT;
         check(io.github.pima95.musictoastenhanced.gui.AccentPalette.shade(green, 0xFF55794F) == 0xFF55794F, "default pixel unchanged");
         check(io.github.pima95.musictoastenhanced.gui.AccentPalette.shade(0x3498DB, 0xFFA9DB96) == 0xFF3498DB, "base accent exact");
         check(io.github.pima95.musictoastenhanced.gui.AccentPalette.parse("not a color") == green, "invalid accent default");
+        check(io.github.pima95.musictoastenhanced.gui.AccentPalette.validHex("#c03fa9"), "lowercase hex accepted");
+        check(io.github.pima95.musictoastenhanced.gui.AccentPalette.validHex("C03FA9"), "bare hex accepted");
+        check(!io.github.pima95.musictoastenhanced.gui.AccentPalette.validHex("#C03FA"), "partial hex rejected for save");
+        check(!io.github.pima95.musictoastenhanced.gui.AccentPalette.validHex("#C03FG9"), "nonhex rejected");
+        check(io.github.pima95.musictoastenhanced.gui.AccentPalette.parse("#c03fa9") == 0xC03FA9, "exact typed color");
         check(io.github.pima95.musictoastenhanced.gui.AccentPalette.withChannel(0x123456, 1, 255) == 0x12FF56, "RGB channel change");
     }
 

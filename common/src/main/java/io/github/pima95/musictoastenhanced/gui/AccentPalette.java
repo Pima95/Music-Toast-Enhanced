@@ -9,8 +9,11 @@ public final class AccentPalette {
     public static final int DEFAULT = 0xA9DB96;
     private AccentPalette() {}
     public static String hex(int rgb) { return String.format(Locale.ROOT, "#%06X", rgb & 0xFFFFFF); }
+    public static boolean validHex(String value) {
+        return value != null && value.matches("#?[0-9a-fA-F]{6}");
+    }
     public static int parse(String value) {
-        if (value == null || !value.matches("#?[0-9a-fA-F]{6}")) return DEFAULT;
+        if (!validHex(value)) return DEFAULT;
         return Integer.parseInt(value.replace("#", ""), 16);
     }
     public static int channel(int rgb, int index) { return (rgb >> (16 - 8 * index)) & 255; }

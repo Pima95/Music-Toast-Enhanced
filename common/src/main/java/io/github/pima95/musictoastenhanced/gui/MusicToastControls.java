@@ -156,7 +156,7 @@ public final class MusicToastControls {
         // Inventory renderer supplies an identity matrix. Keep one stable hitbox per frame.
         if (!preferences.equals(lastInventoryPrefs) || !occupied.equals(lastInventoryBounds)
                 || lastInventoryWidth != g.guiWidth() || lastInventoryHeight != g.guiHeight()) {
-            var next = MusicToastLayout.adaptive(preferences, occupied, g.guiWidth(), g.guiHeight());
+            var next = MusicToastLayout.inventoryPlacement(preferences, occupied, g.guiWidth(), g.guiHeight());
             if (!java.util.Objects.equals(lastInventoryLayout, next)) seekBar.cancelDrag();
             lastInventoryLayout = next;
             lastInventoryBounds = java.util.List.copyOf(occupied);

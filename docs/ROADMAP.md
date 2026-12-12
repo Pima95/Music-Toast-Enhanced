@@ -113,3 +113,7 @@ The maintainer validated the Java 21 build and native submenu. Implement four-co
 ## Phase 5D — adaptive inventory display and RGB accent
 
 Maintainer confirmed all Phase 5C size/position combinations in game. Implement inventory display (default OFF) and persistent RGB accent (default #A9DB96) in the native submenu. The overlay uses real container geometry and item-safe separate mouse capture, preserves stored size, and supports optional modded extra exclusions. The color picker uses native widgets and a live saturation/brightness plane; Done saves, Cancel/Escape discards. The accent changes active outlines, hover tint, progress and seek thumb while preserving default pixels and neutral/disabled states. See TOAST_SETTINGS.md for limits. Both loader and runtime verification pending.
+
+## Phase 5E — polish
+
+Requested refinements: Controls color label, textured swatch, editable synchronized HEX, seven color presets, unchanged default, and explicit inventory overflow hiding with safe gutter and optional modded opt-out. See TOAST_SETTINGS.md. Java 21 build and runtime testing pending.

@@ -8,4 +8,7 @@ import java.util.List;
  */
 public interface InventoryToastExclusions {
     List<MusicToastLayout.Bounds> musictoastenhanced$additionalOccupiedBounds();
+
+    /** Full-screen or opaque custom GUI can opt out without changing the saved preference. */
+    default boolean musictoastenhanced$hideToast() { return false; }
 }

@@ -51,6 +51,18 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
         }
         return null;
     }
+    /** Inventory safety: reserve a real two-pixel gutter around every occupied region.
+     * Returning null means hide the entire overlay, never draw a vanilla-sized fallback.
+     */
+    public static MusicToastLayout inventoryPlacement(ToastPreferences.Values prefs, List<Bounds> occupied,
+            int screenWidth, int screenHeight) {
+        if (screenWidth < ToastPreferences.Size.SMALL.width()
+                || screenHeight < ToastPreferences.Size.SMALL.height() + 2) return null;
+        var protectedBounds = occupied.stream().filter(b -> b.width() > 0 && b.height() > 0)
+                .map(b -> new Bounds(b.x() - 2, b.y() - 2, b.width() + 4, b.height() + 4)).toList();
+        return adaptive(prefs, protectedBounds, screenWidth, screenHeight);
+    }
+
     public boolean contains(double mouseX, double mouseY) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height();
     }

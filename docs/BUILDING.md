@@ -101,3 +101,7 @@ Open Options → Music & Sounds → Music Toast. Cycle Position and Size, return
 ## Phase 5D smoke test
 
 Enable Inventory Toast in Music Toast settings, open survival and creative inventories, chest, large chest, furnace, crafting table and modded containers. Check all corners, smaller GUI windows, recipe book opened/closed, effect panels, item pickup, quick craft, drag, drop, double-click and music clicks/seeking. No inventory slot operation should follow a captured music gesture. The overlay hides while holding an item and when no safe slot exists; saved size remains unchanged. Test a modded overlay separately: custom-drawn regions need explicit exclusion integration if not exposed as slots or widgets. In Color, use the plane and hue/RGB sliders, reset and save/cancel, restart and verify persistence. Verify exact default color and the same accent in pause/inventory. No changes to the transient vanilla notification or audio/history.
+
+## Phase 5E test
+
+Try entering #C03FA9 and bare C03FA9 into the native HEX field, lower-case, Ctrl+A/paste, partial values (Done must disable), and switching between sliders, plane and preset buttons; all controls and preview should synchronize. Reset must give #A9DB96; Cancel/Escape should not save. Open inventories that nearly fill the screen (increase GUI scale or resize) and verify that the overlay disappears if even Small has no safe location, then returns automatically when enough room exists. Test full-screen opt-out for modded screens separately. Check previous pause behavior unchanged.
