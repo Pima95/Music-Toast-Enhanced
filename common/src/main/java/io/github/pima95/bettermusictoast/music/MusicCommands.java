@@ -15,60 +15,87 @@ import net.minecraft.sounds.SoundSource;
 public final class MusicCommands {
     private MusicCommands() {}
 
-    /**
-     * Ask the vanilla manager to stop and start background music immediately.
-     * Preserve the situational music pool and volume restrictions.
-     * Prefer less recently selected tracks within the same vanilla event.
-     */
+    private static MusicInfo context(Minecraft minecraft) {
+        if (minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0.0F) return null;
+        MusicInfo info = minecraft.getSituationalMusic();
+        return info != null && info.music() != null && info.volume() > 0.0F ? info : null;
+    }
+
+    private static ResourceLocation event(MusicInfo info) {
+        return info.music().event().value().location();
+    }
+
+    private static SoundInstance managed(MusicManager manager) {
+        return ((MusicManagerAccessor) manager).bettermusictoast$getCurrentMusic();
+    }
+
     public static void next(Minecraft minecraft) {
-        if (minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0.0F) {
-            BetterMusicToast.LOGGER.info("Music NEXT ignored: music or master volume is zero");
-            return;
-        }
-        MusicInfo context = minecraft.getSituationalMusic();
-        if (context == null || context.music() == null || context.volume() <= 0.0F) {
-            BetterMusicToast.LOGGER.info("Music NEXT ignored: no playable situational music");
-            return;
-        }
+        MusicInfo info = context(minecraft);
+        if (info == null) return;
         MusicManager manager = minecraft.getMusicManager();
-        String previous = MusicController.getInstance().currentTrack()
-                .map(MusicTrack::soundId).orElse("<idle>");
-        BetterMusicToast.LOGGER.info("Music NEXT requested: previous={}", previous);
-        MusicController.getInstance().cancelReplay();
+        MusicController controller = MusicController.getInstance();
+        controller.reconcileReplay(managed(manager));
+        if (controller.hasPendingReplay()) return;
+        var target = controller.forwardTarget(event(info).toString());
+        if (target != null) {
+            replay(minecraft, info, target, "FORWARD");
+            return;
+        }
+        BetterMusicToast.LOGGER.info("Music NEXT requested: new vanilla selection");
         manager.stopPlaying();
-        // Do not wait for MusicManager.tick, which may be delayed while the game is paused.
-        MusicSelection.duringNext(() -> manager.startPlaying(context));
+        MusicSelection.duringNext(() -> manager.startPlaying(info));
         BetterMusicToast.LOGGER.info("Music NEXT dispatched: vanilla startPlaying invoked");
     }
 
-    /** Replay the exact previously observed resource, only in the current vanilla event. */
     public static void previous(Minecraft minecraft) {
-        if (minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0.0F) return;
-        MusicInfo context = minecraft.getSituationalMusic();
-        if (context == null || context.music() == null || context.volume() <= 0.0F) return;
-        ResourceLocation eventId = context.music().event().value().location();
+        MusicInfo info = context(minecraft);
+        if (info == null) return;
         MusicController controller = MusicController.getInstance();
-        MusicManager manager = minecraft.getMusicManager();
-        MusicManagerAccessor accessor = (MusicManagerAccessor) manager;
-        controller.reconcileReplay(accessor.bettermusictoast$getCurrentMusic());
-        MusicNavigation.Target target = controller.previousTarget(eventId.toString());
+        controller.reconcileReplay(managed(minecraft.getMusicManager()));
+        var target = controller.previousTarget(event(info).toString());
         if (target == null) {
-            BetterMusicToast.LOGGER.info("Music PREVIOUS ignored: no earlier track for {}", eventId);
+            BetterMusicToast.LOGGER.info("Music PREVIOUS ignored: no earlier track for {}", event(info));
             return;
         }
-        Sound sound = MusicSelection.findPrevious(minecraft.getSoundManager(), eventId, target.track());
+        replay(minecraft, info, target, "PREVIOUS");
+    }
+
+    /**
+     * Called before vanilla's music tick, only for the same previously observed
+     * instance after the engine reports it inactive. Context changes and audio
+     * resets must not be interpreted as natural completion.
+     */
+    public static boolean advanceAfterEnd(Minecraft minecraft, SoundInstance ended) {
+        MusicController controller = MusicController.getInstance();
+        if (!controller.isObserved(ended) || controller.hasPendingReplay()
+                || minecraft.getSoundManager().isActive(ended)) return false;
+        MusicInfo info = context(minecraft);
+        if (info == null || !event(info).equals(ended.getLocation())) return false;
+        var target = controller.forwardTarget(event(info).toString());
+        return target != null && replay(minecraft, info, target, "AUTO_FORWARD");
+    }
+
+    private static boolean replay(Minecraft minecraft, MusicInfo info, MusicNavigation.Target target, String action) {
+        ResourceLocation eventId = event(info);
+        Sound sound = MusicSelection.findHistorical(minecraft.getSoundManager(), eventId, target.track());
         if (sound == null) {
-            BetterMusicToast.LOGGER.info("Music PREVIOUS ignored: historical resource not resolved: {}", target.track().soundId());
-            return;
+            BetterMusicToast.LOGGER.info("Music {} ignored: historical resource not resolved: {}", action, target.track().soundId());
+            return false;
         }
+        MusicManager manager = minecraft.getMusicManager();
         manager.stopPlaying();
-        MusicSelection.duringPrevious(eventId.toString(), sound, () -> manager.startPlaying(context));
-        SoundInstance instance = accessor.bettermusictoast$getCurrentMusic();
+        MusicSelection.duringHistorical(eventId.toString(), sound, () -> manager.startPlaying(info));
+        SoundInstance instance = managed(manager);
         if (instance != null && instance.getSound() == sound) {
-            controller.expectReplay(instance, target);
-            BetterMusicToast.LOGGER.info("Music PREVIOUS dispatched: {}", target.track().soundId());
-        } else {
-            BetterMusicToast.LOGGER.warn("Music PREVIOUS not dispatched: vanilla did not retain the selected resource");
+            MusicController.getInstance().expectReplay(instance, target);
+            BetterMusicToast.LOGGER.info("Music {} dispatched: {}", action, target.track().soundId());
+            return true;
         }
+        BetterMusicToast.LOGGER.warn("Music {} not dispatched: vanilla did not retain the selected resource", action);
+        return false;
+    }
+
+    public static void togglePause(Minecraft minecraft) {
+        MusicChannelController.toggle(minecraft, managed(minecraft.getMusicManager()));
     }
 }

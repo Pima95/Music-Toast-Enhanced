@@ -6,7 +6,7 @@ Approved on 2026-12-12. Initial target: Minecraft 1.21.6, Java 21, Fabric and Ne
 | --- | --- | --- | --- |
 | Foundation | 0.1.0-dev | Multiloader scaffold, first local build, branding | Complete (initial build confirmed by maintainer) |
 | 1 | 0.2.0-dev | Music controller, resolved tracks, bounded history, observation logs | Initial implementation validated; both loader CI builds passed and maintainer reports working in-game |
-| 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | In progress — Next and repeat reduction validated by maintainer; Previous implemented, pending test |
+| 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | In progress — Next and repeat reduction validated by maintainer; Previous validated; forward restoration and pause/resume implemented, pending test |
 | 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | Planned |
 | 4 | 0.5.0-dev | Playback progress, stream duration and position, pause synchronization | Planned |
 | 5 | 0.5.0-dev | Configurable keybindings on Fabric and NeoForge | Planned |
@@ -45,7 +45,13 @@ Each phase requires both loader builds and runtime checks before it is marked co
 
 ## Phase 2B — Previous
 
-- Previous replays the exact observed sound ID and resource path within the current vanilla music event. It starts at the beginning, not the previous playback position. A separate bounded navigation timeline supports repeated back navigation without appending replays to that timeline; the chronological observation history still records each real playback. Next and ordinary new tracks branch the navigation timeline.
+- Previous replays the exact observed sound ID and resource path within the current vanilla music event. It starts at the beginning, not the previous playback position. A separate bounded navigation timeline supports repeated back navigation without appending replays to that timeline; the chronological observation history still records each real playback. Next restores the existing forward timeline first; only new selections branch the timeline.
 - While idle, Previous selects the most recent matching history entry; while active, it selects an earlier matching entry. No compatible entry means no action. History is session-local and can contain tracks from different contexts; Previous never overrides the current context.
 - Resolve against the live weighted event before stopping the current track. Up to 256 draws may fail to locate a rare or removed resource; in that case keep the current music unchanged. The exact selected Sound is scoped to the synchronous vanilla start call, not cached across commands or resource reloads. No intentionally empty resources are replayed.
 - Development shortcut P (or Ctrl+Alt+P) in PauseScreen. N remains Next. Pending replay navigation is committed only when the corresponding instance is observed by the controller. Full compile and in-game validation pending. Pause/resume is the next increment.
+
+## Phase 2C — bidirectional history and pause/resume
+
+- Maintainer confirmed Previous works but requested restoring the original track when moving forward. The bounded 64-entry navigation timeline retains its forward entries after a backward replay. N replays the next compatible historical entry; only at the end of history does N choose a new track. Replays restart from the beginning, not an earlier timestamp. The separate chronological observation log remains bounded to 64 actual plays.
+- When an observed managed instance becomes inactive before a vanilla music tick, attempt the next historical entry immediately if the context still matches and the volume permits it. Global audio stop/reload resets the observed instance to suppress false completion. If the historical resource is unavailable, natural vanilla scheduling takes over; manual forward leaves current music unchanged. Engine inactivity is a completion heuristic, not a decoded end-of-stream callback.
+- Temporary O shortcut toggles pause on the current music channel via its audio executor. No stop/start or volume muting. A channel-local flag blocks vanilla global unpause for manually paused music and clears on stop/destroy. Vanilla can still end the track on context or device changes. Test in-game persistence, resume position, other sounds, and resource reload before marking the phase complete. No GUI changes.

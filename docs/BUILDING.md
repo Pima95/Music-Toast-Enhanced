@@ -40,8 +40,14 @@ This temporary shortcut will be replaced by native toast controls and configurab
 
 1. In one biome, listen to A, press N to play B, then N again to play C. Wait for each Music STARTED/CHANGED observation.
 2. In the pause menu press P (or Ctrl+Alt+P). Confirm B restarts from the beginning, then press P again after observation to confirm A. Compare exact sound IDs in logs.
-3. At the oldest entry P should do nothing. N after going back selects fresh music with the existing anti-repeat rules.
+3. At the oldest entry P should do nothing. N after going back restores the next historical track; new selection occurs at the end of history.
 4. Check P with empty history, during idle music, after changing biomes, after resource reload, and with music volume zero. An unavailable historical resource or incompatible context must leave current music unchanged. Other sounds and records must be unaffected.
 5. Logs: Music PREVIOUS key detected, Music PREVIOUS selected, Music PREVIOUS dispatched, then the observed transition. An ignored command logs the reason when no compatible entry or exact resource is found.
 
 The P shortcut is temporary and restricted to PauseScreen. The new implementation has regression cases in musicHistoryTest; full loader build and gameplay validation are pending.
+
+## Phase 2C smoke test — forward and pause
+
+- Play A, B, C using N. P then N must restore C exactly; P twice then N twice must restore B then C. After P, allow the track to finish naturally; the next compatible historical track should restart automatically. Check Music FORWARD or Music AUTO_FORWARD dispatched in the log. At the end of history N uses the prior anti-repeat logic.
+- Press O in PauseScreen during active music. Confirm Music PAUSED, close the menu and verify music remains paused while other sounds work. Open the menu and press O again; confirm Music RESUMED and that the song continues at its prior position. Try N/P while paused, no active music, resource reload and biome transitions. Do not expect pause to survive a destroyed channel.
+- All three shortcuts are temporary; no toast UI yet. CI and runtime validation of this increment remain pending.

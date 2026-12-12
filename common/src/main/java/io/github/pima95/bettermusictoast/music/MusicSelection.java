@@ -43,7 +43,7 @@ public final class MusicSelection {
     /** Resolve an exact historical resource against the current event before stopping music.
      * Bounded sampling handles weighted and nested events without caching stale sound objects.
      */
-    static Sound findPrevious(SoundManager manager, ResourceLocation eventId, MusicTrack target) {
+    static Sound findHistorical(SoundManager manager, ResourceLocation eventId, MusicTrack target) {
         WeighedSoundEvents event = manager.getSoundEvent(eventId);
         if (event == null || event.getWeight() <= 0) return null;
         RandomSource random = RandomSource.create();
@@ -55,7 +55,7 @@ public final class MusicSelection {
         return null;
     }
 
-    static void duringPrevious(String event, Sound sound, Runnable start) {
+    static void duringHistorical(String event, Sound sound, Runnable start) {
         if (NEXT.get() != null) throw new IllegalStateException("Nested music command");
         Scope scope = new Scope();
         scope.forcedEvent = event;
@@ -84,7 +84,7 @@ public final class MusicSelection {
             if (!eventId.equals(scope.forcedEvent)) return original;
             scope.instance = instance;
             scope.selected = scope.forcedSound;
-            BetterMusicToast.LOGGER.info("Music PREVIOUS selected: event={}, sound={}",
+            BetterMusicToast.LOGGER.info("Music HISTORY selected: event={}, sound={}",
                     eventId, scope.selected.getLocation());
             return scope.selected;
         }

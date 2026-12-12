@@ -31,6 +31,14 @@ final class MusicNavigation {
         return null;
     }
 
+    Target forward(String event) {
+        for (int i = cursor + 1; i < entries.size(); i++) {
+            MusicTrack track = entries.get(i);
+            if (track.eventId().equals(event)) return new Target(i, track);
+        }
+        return null;
+    }
+
     boolean move(Target target, MusicTrack observed) {
         if (target == null || target.index() < 0 || target.index() >= entries.size()
                 || !entries.get(target.index()).equals(target.track())

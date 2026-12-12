@@ -3,6 +3,7 @@ package io.github.pima95.bettermusictoast.mixin;
 
 import io.github.pima95.bettermusictoast.BetterMusicToast;
 import io.github.pima95.bettermusictoast.music.MusicController;
+import io.github.pima95.bettermusictoast.music.MusicCommands;
 import io.github.pima95.bettermusictoast.music.MusicTrack;
 import io.github.pima95.bettermusictoast.music.MusicSelection;
 import net.minecraft.client.Minecraft;
@@ -23,6 +24,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MusicManagerMixin {
     @Shadow @Final private Minecraft minecraft;
     @Shadow private SoundInstance currentMusic;
+
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void bettermusictoast$advanceHistory(CallbackInfo ci) {
+        if (currentMusic != null) MusicCommands.advanceAfterEnd(minecraft, currentMusic);
+    }
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void bettermusictoast$observeMusic(CallbackInfo ci) {

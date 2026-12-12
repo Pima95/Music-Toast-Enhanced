@@ -54,6 +54,24 @@ public final class MusicController {
         return navigation.previous(event, current != null);
     }
 
+    MusicNavigation.Target forwardTarget(String event) {
+        return replayInstance == null ? navigation.forward(event) : null;
+    }
+
+    boolean hasPendingReplay() {
+        return replayInstance != null;
+    }
+
+    public boolean isObserved(Object instance) {
+        return instance != null && instance == activeInstance && current != null;
+    }
+
+    /** Do not interpret a global audio reset as the natural end of a song. */
+    public void audioReset() {
+        cancelReplay();
+        observe(null, null);
+    }
+
     void expectReplay(Object instance, MusicNavigation.Target target) {
         replayInstance = instance;
         replayTarget = target;
