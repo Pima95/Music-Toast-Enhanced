@@ -1,0 +1,31 @@
+# Better Music Toast — official development roadmap
+
+Approved on 2026-12-12. Initial target: Minecraft 1.21.6, Java 21, Fabric and NeoForge. Both loaders share common sources and assets; no Architectury. The square icon and extended logo are approved.
+
+| Stage | Target version | Scope | Status |
+| --- | --- | --- | --- |
+| Foundation | 0.1.0-dev | Multiloader scaffold, first local build, branding | Complete (initial build confirmed by maintainer) |
+| 1 | 0.2.0-dev | Music controller, resolved tracks, bounded history, observation logs | In progress — initial implementation |
+| 2 | 0.3.0-dev | Previous, pause/resume at the same position, next via vanilla context | Planned |
+| 3 | 0.4.0-dev | Native pause-menu toast integration, pixel-art buttons, focus, tooltips | Planned |
+| 4 | 0.5.0-dev | Playback progress, stream duration and position, pause synchronization | Planned |
+| 5 | 0.5.0-dev | Configurable keybindings on Fabric and NeoForge | Planned |
+| 6 | 1.0.0-beta.1 → 1.0.0 | Runtime compatibility, QA, packaging and first stable release | Planned |
+
+## Phase gates
+
+1. **Observation:** record the actual resolved resource selected by vanilla; no duplicate observations per tick; bounded session history; identify starts, changes and ends; do not change playback. Compile and launch both clients and inspect logs for at least two tracks, a transition, a repeated resource, and a resource reload.
+2. **Controls:** previous replays a previously observed resource, next preserves vanilla context-dependent selection, pause affects only the active music channel and resumes at the same playback position. Handle music scheduling, reload and world transitions without affecting other sounds.
+3. **UI:** extend the existing vanilla pause-menu music display; no independent player. Preserve transient gameplay notifications and visibility settings. Verify long titles, localization, GUI scale, hover, keyboard focus and disabled states. Branding is a visual reference, not a replacement for the vanilla panel.
+4. **Progress:** measure actual playback position and duration, including streaming resources, with an explicit unknown-duration fallback. No seek control is part of the approved first-release scope.
+5. **Bindings:** configurable client keybindings for all three actions, no server requirement. Test remapping and prevent conflicting or repeated actions.
+6. **Release:** both loaders compile and launch; verify singleplayer/multiplayer, transitions, reload, sound isolation, no overlap, multiple GUI scales and languages. Tag beta before stable. Port to later Minecraft versions only after the initial target is tested.
+
+Each phase requires both loader builds and runtime checks before it is marked complete. Keep version changes in gradle.properties. Record limitations and test results instead of claiming unverified compatibility.
+
+## Current implementation decisions
+
+- Phase 1 is passive: observe MusicManager.currentMusic after its tick, check the sound engine's active state, and record the selected Sound's identifier and resource path. This is engine-observed activity, not confirmation of audible hardware output.
+- Store up to 64 chronological playback entries in memory per client session. A new sound instance is a new entry even if the same resource repeats; repeated observations of the same active instance and resource do not append. No persistent history or world-specific filtering in this phase.
+- Phase 1 does not implement any playback commands, progress calculation, or UI modifications. Phase 2 must address actual channel lifetime and intentional pause semantics before enabling controls.
+- Verification: dependency-free controller regression checks are attached to the Gradle check lifecycle for both loaders. Full loader compilation and client runtime validation remain pending until checked.

@@ -15,7 +15,9 @@
 
 Both Fabric and NeoForge are first-class targets starting at Minecraft 1.21.6. Compile the same common sources and assets directly into both loader-specific JARs. Official Mojang mappings are shared; loader-specific entrypoints and keybinding registration stay in their own modules. Fabric API is currently included for client events and keybindings; no Architectury API dependency.
 
-Implementation order:
+The six approved development phases and version gates are recorded in [ROADMAP.md](ROADMAP.md), which supersedes the earlier implementation order below where they differ.
+
+Technical sequence:
 1. Inspect the 1.21.6 pause screen, music notification and music manager mappings.
 2. Implement a shared music controller with bounded playback history, tracking actual resolved sounds (not just music-event IDs).
 3. Implement scoped pause/resume of the active music channel only. Do not pause other game sounds or use global sound-engine pause. Keep vanilla scheduling from treating intentional pause as track completion; handle world transitions and resource reload.
@@ -28,4 +30,4 @@ Start with 1.21.6, then 1.21.7, 1.21.8, 1.21.9, 1.21.10, 1.21.11 and subsequent 
 
 ## Acceptance checks
 
-Both loaders must compile and launch; compare vanilla UI on/off; skip, history and exact pause/resume; no effects on records or other sounds; no track overlap; menu and world transitions; singleplayer/multiplayer; resource reload; keybinding remapping; several GUI scales and languages. Dedicated servers must not require this mod. No implementation or release is claimed by this scaffold.
+Both loaders must compile and launch; compare vanilla UI on/off; skip, history and exact pause/resume; no effects on records or other sounds; no track overlap; menu and world transitions; singleplayer/multiplayer; resource reload; keybinding remapping; several GUI scales and languages. Dedicated servers must not require this mod. Phase 1 is in development; no finished feature or release is claimed. See the roadmap for verification status.

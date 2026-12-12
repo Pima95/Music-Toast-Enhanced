@@ -19,6 +19,27 @@ subprojects {
     }
     sourceSets.main.java.srcDir(rootProject.file('common/src/main/java'))
     sourceSets.main.resources.srcDir(rootProject.file('common/src/main/resources'))
+    // Dependency-free regression checks, isolated from the default JUnit test discovery.
+    sourceSets {
+        musicChecks {
+            java.srcDir(rootProject.file('common/src/test/java'))
+            compileClasspath += sourceSets.main.output
+            runtimeClasspath += sourceSets.main.output
+        }
+    }
+    tasks.register('musicHistoryTest', JavaExec) {
+        group = 'verification'
+        description = 'Run shared music controller regression checks'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'io.github.pima95.bettermusictoast.music.MusicControllerTest'
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+    tasks.named('check') {
+        dependsOn tasks.named('musicHistoryTest')
+    }
     tasks.withType(Jar).configureEach {
         from(rootProject.file('LICENSE'))
     }
