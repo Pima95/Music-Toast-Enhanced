@@ -4,6 +4,10 @@ package io.github.pima95.bettermusictoast.mixin;
 import io.github.pima95.bettermusictoast.gui.MusicToastControls;
 import io.github.pima95.bettermusictoast.gui.MusicToastHost;
 import io.github.pima95.bettermusictoast.gui.MusicToastLayout;
+import io.github.pima95.bettermusictoast.music.TrackTitle;
+import net.minecraft.client.resources.sounds.SoundManager;
+import net.minecraft.locale.Language;
+import org.spongepowered.asm.mixin.Unique;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -46,7 +50,7 @@ public abstract class NowPlayingToastMixin {
             if (height > header) {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, 0, 0, width, height);
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE, 7, 7, 16, 16, musicNoteColor);
-                controls.drawTitle(graphics, font, getNowPlayingString(currentSong), 30, 11, width - 37, TEXT_COLOR);
+                controls.drawTitle(graphics, font, bettermusictoast$title(client, currentSong), 30, 11, width - 37, TEXT_COLOR);
                 drawn = true;
             }
         } finally {
@@ -54,5 +58,23 @@ public abstract class NowPlayingToastMixin {
         }
         controls.finishToast(graphics, client);
         if (drawn) ci.cancel();
+    }
+
+    @Unique
+    private static Component bettermusictoast$title(Minecraft client, String vanillaKey) {
+        var instance = ((MusicManagerAccessor) client.getMusicManager()).bettermusictoast$getCurrentMusic();
+        if (instance == null || instance.getSound() == null
+                || instance.getSound() == SoundManager.EMPTY_SOUND
+                || instance.getSound() == SoundManager.INTENTIONALLY_EMPTY_SOUND) {
+            return getNowPlayingString(vanillaKey);
+        }
+        // Use the actually resolved resource ID, not the event or an assumed Minecraft namespace.
+        var id = instance.getSound().getLocation();
+        String key = id.toShortLanguageKey().replace('/', '.');
+        String custom = TrackTitle.overrideKey(id.getNamespace(), id.getPath());
+        Language language = Language.getInstance();
+        if (language.has(custom)) return Component.translatable(custom);
+        if (language.has(key)) return Component.translatable(key);
+        return Component.literal(TrackTitle.readable(id.getNamespace(), id.getPath()));
     }
 }

@@ -90,10 +90,17 @@ final class MusicSeekBar extends AbstractWidget {
                     int preview = SeekMath.pixel(SeekMath.fraction(mouseX, start, end), start, end);
                     if (preview > point) g.fill(point, centerY - half, preview, centerY + half + 1, 0xFF879185);
                 }
-                // Clipped-corner 7x7 pixel-art thumb, appearing at the played endpoint.
-                g.fill(point - 2, centerY - 3, point + 3, centerY + 4, 0xFFD1EDBA);
-                g.fill(point - 3, centerY - 2, point + 4, centerY + 3, 0xFFD1EDBA);
-                g.fill(point - 2, centerY + 2, point + 3, centerY + 3, 0xFF6D9C62);
+                // Original 7x7 silhouette; one-pixel bevel, highlights and shaded face.
+                // Draw horizontal runs so this detail adds very few GUI submissions.
+                g.fill(point - 2, centerY - 3, point + 3, centerY + 4, 0xFF55794F);
+                g.fill(point - 3, centerY - 2, point + 4, centerY + 3, 0xFF55794F);
+                g.fill(point - 2, centerY - 2, point + 3, centerY + 3, 0xFF92C07D);
+                g.fill(point - 2, centerY - 1, point + 2, centerY + 2, 0xFFB4DB9C);
+                g.fill(point - 1, centerY - 2, point + 2, centerY - 1, 0xFFE1F3C9);
+                g.fill(point - 2, centerY - 1, point - 1, centerY + 1, 0xFFD1EDBA);
+                g.fill(point + 2, centerY, point + 3, centerY + 2, 0xFF79A76A);
+                g.fill(point - 1, centerY + 2, point + 2, centerY + 3, 0xFF79A76A);
+                g.fill(point - 1, centerY - 3, point + 2, centerY - 2, 0xFFA9DB96);
             }
         }
     }

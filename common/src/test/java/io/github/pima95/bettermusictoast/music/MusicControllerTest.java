@@ -134,6 +134,9 @@ public final class MusicControllerTest {
         check(io.github.pima95.bettermusictoast.gui.SeekMath.target(0.5, 300) == 150, "seek seconds");
         check(io.github.pima95.bettermusictoast.gui.SeekMath.target(1, 300) == 299.9, "seek near EOS");
         check(Double.isNaN(io.github.pima95.bettermusictoast.gui.SeekMath.target(0.5, Double.NaN)), "unknown duration disables seek");
+        check(TrackTitle.readable("minecraft", "music/game/aria_math").equals("Aria Math"), "vanilla fallback");
+        check(TrackTitle.readable("example", "music/forest-night_2.ogg").equals("Forest Night 2 (example)"), "mod title fallback");
+        check(TrackTitle.overrideKey("example", "music/forest/night").equals("bettermusictoast.track.example.music.forest.night"), "pack title override key");
         testOggDuration();
         System.out.println("MusicController, history, toast layout, marquee and Ogg duration regression checks passed");
     }

@@ -12,6 +12,9 @@ public final class BetterMusicToast {
     private BetterMusicToast() {}
 
     public static void initializeClient() {
-        LOGGER.info("Better Music Toast client initialized");
+        LOGGER.info("Better Music Toast client initialized (Java {}, {})", Runtime.version(), System.getProperty("java.vendor"));
+        if (Runtime.version().feature() != 21) {
+            LOGGER.warn("Minecraft 1.21.6 development target is Java 21; unexpected Java version can cause native LWJGL incompatibilities");
+        }
     }
 }
