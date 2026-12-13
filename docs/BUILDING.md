@@ -189,3 +189,7 @@ Paste a direct HTTPS OGG URL, press Add, move the pointer away and verify Add no
 ## Phase 7C
 
 Reported: imported C_melodic is present but Playable 0/1. Container-duration checks alone did not exercise the Minecraft Vorbis reader. Retry rejected normalized Vorbis through bounded FFmpeg PCM conversion, verify actual PCM format/data and preserve the original source. No need to re-download already imported tracks. CodecSmokeTest now checks the saved imported OGG second conversion and PCM fallback on the packaged decoder. The exact runtime failure remains unconfirmed without latest.log; in-game playback still needs testing. Original vanilla pack.png now uploads unmodified, drawn at 32 GUI pixels with full source dimensions; no custom art.
+
+## Phase 7D
+
+Maintainer confirmed direct-link playback works in game. The 7C CI failed on the bundled experimental Vorbis encoder's `l != csub` assertion during re-encoding an already imported OGG, not compilation. CodecSmokeTest now permits only this known assertion and still requires successful PCM decoding of that OGG and the original format checks. Select a linked entry in either list by clicking its text, then Delete import and confirm; test cancellation, saved selection, manual entries disabled, playlist with extra contents refused, and chain badges in both lists. The chain is hidden during icon hover/focus so transfer arrows stay clear.

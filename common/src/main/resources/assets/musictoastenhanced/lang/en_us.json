@@ -79,5 +79,13 @@
   "options.musictoastenhanced.packs.url.error.http": "Import failed: HTTP %s.",
   "options.musictoastenhanced.packs.url.error.decode": "Import failed: audio could not be decoded.",
   "options.musictoastenhanced.packs.url.error.storage": "Import failed: storage or file access.",
-  "options.musictoastenhanced.packs.url.error.invalid": "Import failed: invalid content."
+  "options.musictoastenhanced.packs.url.error.invalid": "Import failed: invalid content.",
+  "options.musictoastenhanced.packs.delete_import": "Delete import",
+  "options.musictoastenhanced.packs.delete_import.hint": "Select a song or playlist imported from a link.",
+  "options.musictoastenhanced.packs.delete_import.confirm_title": "Delete imported files?",
+  "options.musictoastenhanced.packs.delete_import.confirm_body": "Permanently delete %s from the tracks folder? Check the name: older imports are recognized by their generated filename.",
+  "options.musictoastenhanced.packs.delete_import.success": "Import deleted.",
+  "options.musictoastenhanced.packs.delete_import.failed": "Delete failed: check file access or added contents.",
+  "options.musictoastenhanced.packs.imported_count": "Linked playlist · %s tracks",
+  "options.musictoastenhanced.packs.imported_single": "Linked track"
 }

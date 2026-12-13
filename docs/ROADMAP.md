@@ -181,3 +181,7 @@ Frequent remains Minecraft's native frequency (up to ten minutes between songs);
 ## Phase 7A — explicit direct-media import and local media hardening
 
 Implement HTTPS file and static M3U/M3U8 import with offline conversion and new disabled catalog entries. No YouTube extraction, Spotify, HLS or live radio yet. Read vanilla pack.png for the Minecraft icon. Apply bounded explicit-format conversion to all local files and archives, cap catalog entries and cached media, and add URL policy regressions. Security review and real network/platform tests remain release gates.
+
+## Phase 7D — linked item management
+
+Pixel chain badge and linked track/playlist description, native Delete import button in the right footer row, selection from either list, confirmation, bounded local removal and saved-selection cleanup. Existing MTE imports recognized by generated naming convention. User confirmed 7C playback works; correct codec regression to exercise the known Vorbis assertion and PCM recovery.

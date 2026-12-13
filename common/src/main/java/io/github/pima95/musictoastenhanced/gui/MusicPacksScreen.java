@@ -19,6 +19,8 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import io.github.pima95.musictoastenhanced.music.ImportedMedia;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -52,7 +54,8 @@ public final class MusicPacksScreen extends Screen {
     private final Map<String, ResourceLocation> icons = new HashMap<>();
     private int vanillaIconWidth = 32, vanillaIconHeight = 32;
     private PackList available, selected;
-    private Button openFolder, refreshButton, addUrlButton;
+    private Button openFolder, refreshButton, addUrlButton, deleteButton;
+    private String deleteTarget;
     private EditBox urlField;
     private String urlDraft = "";
     private Component importStatus = Component.empty();
@@ -94,6 +97,12 @@ public final class MusicPacksScreen extends Screen {
         updateAddUrl();
         addUrlButton.setTooltip(Tooltip.create(Component.translatable(KEY + ".add_url.hint")));
 
+        deleteButton = addRenderableWidget(Button.builder(Component.translatable(KEY + ".delete_import"),
+                button -> confirmDelete(deleteTarget))
+                .bounds(left + columnWidth + 8, urlY, columnWidth, 20).build());
+        deleteButton.setTooltip(Tooltip.create(Component.translatable(KEY + ".delete_import.hint")));
+        updateDelete();
+
         openFolder = addRenderableWidget(Button.builder(Component.translatable(KEY + ".open_tracks"), b -> {
             try { Util.getPlatform().openPath(LocalTrackLibrary.directory(directory)); }
             catch (java.io.IOException | RuntimeException e) {
@@ -114,6 +123,46 @@ public final class MusicPacksScreen extends Screen {
         }).bounds(left, footer, columnWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.cancel"), b -> onClose())
                 .bounds(left + columnWidth + 8, footer, columnWidth, 20).build());
+    }
+
+    private void updateDelete() {
+        if (deleteButton != null)
+            deleteButton.active = deleteTarget != null && catalog.containsKey(deleteTarget)
+                    && ImportedMedia.isImported(deleteTarget)
+                    && !io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy();
+    }
+
+    private void confirmDelete(String id) {
+        if (minecraft == null || !ImportedMedia.isImported(id) || !catalog.containsKey(id)
+                || io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy()) return;
+        var client = minecraft;
+        Component item = Component.literal(catalog.get(id).title());
+        client.setScreen(new ConfirmScreen(confirmed -> {
+            if (confirmed) {
+                try {
+                    if (io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy())
+                        throw new java.io.IOException("Import in progress");
+                    ImportedMedia.delete(directory, id);
+                    order.remove(id);
+                    var prefs = ToastPreferences.get(directory);
+                    var saved = new ArrayList<>(prefs.musicPackOrder());
+                    if (saved.remove(id)) {
+                        ToastPreferences.set(directory, prefs.withMusicPacks(saved));
+                        io.github.pima95.musictoastenhanced.music.LocalPlayback.refresh(client);
+                    }
+                    importFailed = false;
+                    importStatus = Component.translatable(KEY + ".delete_import.success");
+                } catch (java.io.IOException | RuntimeException e) {
+                    importFailed = true;
+                    importStatus = Component.translatable(KEY + ".delete_import.failed");
+                    MusicToastEnhanced.LOGGER.warn("Could not remove imported music safely", e);
+                }
+                scan();
+            }
+            deleteTarget = null;
+            client.setScreen(this);
+        }, Component.translatable(KEY + ".delete_import.confirm_title"),
+                Component.translatable(KEY + ".delete_import.confirm_body", item)));
     }
 
     private void updateAddUrl() {
@@ -158,7 +207,7 @@ public final class MusicPacksScreen extends Screen {
     @Override public boolean mouseClicked(double x, double y, int button) {
         boolean result = super.mouseClicked(x, y, button);
         // Screen assigns focus after the click callback, so clear it here, not in onPress.
-        if (button == 0 && (getFocused() == openFolder || getFocused() == refreshButton || getFocused() == addUrlButton)) {
+        if (button == 0 && (getFocused() == openFolder || getFocused() == refreshButton || getFocused() == addUrlButton || getFocused() == deleteButton)) {
             setFocused(null);
         }
         return result;
@@ -248,6 +297,7 @@ public final class MusicPacksScreen extends Screen {
     private void refreshLists() {
         double availableScroll = available.scrollAmount();
         double selectedScroll = selected.scrollAmount();
+        deleteTarget = null;
         available.setSelected(null);
         selected.setSelected(null);
         var all = new ArrayList<String>();
@@ -259,6 +309,7 @@ public final class MusicPacksScreen extends Screen {
         // Retain independent scroll positions, clamped to the new list lengths.
         available.setScrollAmount(availableScroll);
         selected.setScrollAmount(selectedScroll);
+        updateDelete();
     }
 
     private void transfer(String id, boolean fromSelected) {
@@ -289,6 +340,11 @@ public final class MusicPacksScreen extends Screen {
         }
         importWasBusy = busy;
         updateAddUrl();
+        if (getFocused() == available && available.getSelected() != null)
+            deleteTarget = available.getSelected().id;
+        else if (getFocused() == selected && selected.getSelected() != null)
+            deleteTarget = selected.getSelected().id;
+        updateDelete();
         super.render(g, mouseX, mouseY, delta);
         g.drawCenteredString(font, title, width / 2, 8, 0xFFFFFFFF);
         g.drawCenteredString(font, Component.translatable("pack.available.title"),
@@ -320,6 +376,27 @@ public final class MusicPacksScreen extends Screen {
         @Override public int getRowWidth() { return Math.max(1, getWidth() - 2 * (SCROLLBAR_WIDTH + 2)); }
     }
 
+    /** Pixel-aligned chain badge; no generated image or external texture. */
+    private static void drawLinkBadge(GuiGraphics g, int x, int y) {
+        String[] pixels = {
+                ".....####.",
+                "....#....#",
+                "...#.....#",
+                "...#...##.",
+                "....#.#...",
+                "...#.#....",
+                ".##...#...",
+                "#.....#...",
+                "#....#....",
+                ".####....."
+        };
+        g.fill(x, y, x + 12, y + 12, 0xFF202830);
+        for (int row = 0; row < pixels.length; row++)
+            for (int col = 0; col < pixels[row].length(); col++)
+                if (pixels[row].charAt(col) == '#')
+                    g.fill(x + col + 1, y + row + 1, x + col + 2, y + row + 2, 0xFF9DE8FF);
+    }
+
     private final class PackEntry extends ObjectSelectionList.Entry<PackEntry> {
         private final String id;
         private final boolean enabled;
@@ -345,6 +422,9 @@ public final class MusicPacksScreen extends Screen {
                     return Component.translatable(KEY + ".preparing");
                 }
             }
+            if (ImportedMedia.isImported(id))
+                return pack().folder() ? Component.translatable(KEY + ".imported_count", pack().tracks().size())
+                        : Component.translatable(KEY + ".imported_single");
             return pack().folder() ? Component.translatable(KEY + ".count", pack().tracks().size())
                     : Component.translatable(KEY + ".single");
         }
@@ -387,6 +467,9 @@ public final class MusicPacksScreen extends Screen {
                             ? MOVE_DOWN_HIGHLIGHTED : MOVE_DOWN, x, y, 32, 32);
                 }
             }
+            // Keep the transfer/reorder arrows unobstructed while hovering.
+            if (ImportedMedia.isImported(id) && !iconHover && !isFocused())
+                drawLinkBadge(g, x + 20, y + 20);
             int textWidth = Math.max(0, rowWidth - 36);
             g.enableScissor(x + 35, y, x + 35 + textWidth, y + 32);
             try {
@@ -404,13 +487,23 @@ public final class MusicPacksScreen extends Screen {
         @Override public boolean mouseClicked(double x, double y, int button) {
             if (button != 0) return false;
             boolean overIcon = x >= iconX && x < iconX + 32 && y >= iconY && y < iconY + 32;
-            if (!overIcon) return super.mouseClicked(x, y, button);
+            if (!overIcon) {
+                deleteTarget = id;
+                if (enabled) selected.setSelected(this);
+                else available.setSelected(this);
+                updateDelete();
+                return true;
+            }
             if (!enabled || x < iconX + 16) transfer(id, enabled);
             else move(id, y < iconY + 16 ? -1 : 1);
             return true;
         }
 
         @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
+            if (key == GLFW.GLFW_KEY_DELETE && ImportedMedia.isImported(id)) {
+                confirmDelete(id);
+                return true;
+            }
             if (key != GLFW.GLFW_KEY_ENTER && key != GLFW.GLFW_KEY_KP_ENTER && key != GLFW.GLFW_KEY_SPACE)
                 return false;
             transfer(id, enabled);

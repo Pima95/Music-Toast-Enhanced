@@ -8,6 +8,45 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testImportedDeletion() {
+        java.nio.file.Path game = null;
+        try {
+            game = java.nio.file.Files.createTempDirectory("mte-delete-test");
+            var root = LocalTrackLibrary.directory(game);
+            var file = root.resolve("MTE-song-1234abcd.ogg");
+            java.nio.file.Files.writeString(file, "fixture");
+            check(ImportedMedia.isImported("file:" + file.getFileName()), "legacy imported single");
+            check(!ImportedMedia.isImported("file:manual.ogg"), "manual audio");
+            check(!ImportedMedia.isImported("folder:../MTE-song-1234abcd"), "no arbitrary path");
+            check(!ImportedMedia.isImported("zip:MTE-song-1234abcd.zip"), "no archives");
+            ImportedMedia.delete(game, "file:" + file.getFileName());
+            check(!java.nio.file.Files.exists(file), "remove imported single");
+            var folder = java.nio.file.Files.createDirectory(root.resolve("MTE-album-abcd1234"));
+            var member = java.nio.file.Files.writeString(folder.resolve("01 - song.ogg"), "fixture");
+            var extra = java.nio.file.Files.writeString(folder.resolve("personal.txt"), "preserve");
+            try {
+                ImportedMedia.delete(game, "folder:" + folder.getFileName());
+                throw new AssertionError("manual content was not protected");
+            } catch (java.io.IOException expected) {}
+            check(java.nio.file.Files.exists(extra) && java.nio.file.Files.exists(member), "preflight protects entire mixed folder");
+            java.nio.file.Files.delete(extra);
+            ImportedMedia.delete(game, "folder:" + folder.getFileName());
+            check(!java.nio.file.Files.exists(folder), "remove imported playlist");
+            var manual = java.nio.file.Files.writeString(root.resolve("manual.ogg"), "preserve");
+            try {
+                ImportedMedia.delete(game, "file:manual.ogg");
+                throw new AssertionError("manual audio deleted");
+            } catch (java.io.IOException expected) {}
+            check(java.nio.file.Files.exists(manual), "manual track preserved");
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+        finally {
+            if (game != null) try (var files = java.nio.file.Files.walk(game)) {
+                for (var file : files.sorted(java.util.Comparator.reverseOrder()).toList())
+                    java.nio.file.Files.deleteIfExists(file);
+            } catch (java.io.IOException e) { throw new AssertionError(e); }
+        }
+    }
+
     private static void testHttpFraming() {
         try {
             var uri = SafeMediaUrl.parse("https://media.example.org/track.ogg");
@@ -152,6 +191,7 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
+        testImportedDeletion();
         testImportPolicy();
         testHttpFraming();
         testLocalStartPolicy();
