@@ -54,7 +54,7 @@
   "options.musictoastenhanced.packs.pending": "Custom music import is not yet available",
   "gui.musictoastenhanced.idle": "No song playing",
   "options.musictoastenhanced.packs.open_tracks": "Open tracks folder",
-  "options.musictoastenhanced.packs.open_tracks.hint": "Place OGG files or folders in tracks, then refresh",
+  "options.musictoastenhanced.packs.open_tracks.hint": "Place audio files, folders or ZIP packs in tracks, then refresh",
   "options.musictoastenhanced.packs.refresh": "Refresh",
   "options.musictoastenhanced.packs.count": "%s tracks",
   "options.musictoastenhanced.packs.single": "Single track",

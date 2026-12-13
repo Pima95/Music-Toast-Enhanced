@@ -54,7 +54,7 @@
   "options.musictoastenhanced.packs.pending": "L'importazione di musica personale non è ancora disponibile",
   "gui.musictoastenhanced.idle": "Nessun brano in riproduzione",
   "options.musictoastenhanced.packs.open_tracks": "Apri cartella tracks",
-  "options.musictoastenhanced.packs.open_tracks.hint": "Inserisci file OGG o cartelle in tracks, poi aggiorna",
+  "options.musictoastenhanced.packs.open_tracks.hint": "Inserisci file audio, cartelle o pacchetti ZIP in tracks, poi aggiorna",
   "options.musictoastenhanced.packs.refresh": "Aggiorna",
   "options.musictoastenhanced.packs.count": "%s brani",
   "options.musictoastenhanced.packs.single": "Brano singolo",

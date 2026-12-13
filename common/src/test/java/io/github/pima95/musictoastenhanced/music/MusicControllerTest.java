@@ -151,7 +151,7 @@ public final class MusicControllerTest {
             var root = LocalTrackLibrary.directory(game);
             check(java.nio.file.Files.isDirectory(root), "tracks directory created");
             java.nio.file.Files.writeString(root.resolve("Single, è.OGG"), "catalog only");
-            java.nio.file.Files.writeString(root.resolve("ignore.mp3"), "unsupported");
+            java.nio.file.Files.writeString(root.resolve("ignore.txt"), "unsupported");
             var pack = java.nio.file.Files.createDirectory(root.resolve("Pack"));
             java.nio.file.Files.writeString(pack.resolve("B.ogg"), "catalog only");
             java.nio.file.Files.writeString(pack.resolve("a.ogg"), "catalog only");
@@ -161,7 +161,7 @@ public final class MusicControllerTest {
             var packs = LocalTrackLibrary.scan(game);
             check(packs.size() == 2, "one folder pack and one single");
             check(packs.getFirst().id().equals("folder:Pack") && packs.getFirst().tracks().size() == 2, "folder contents");
-            check(packs.getFirst().tracks().getFirst().getFileName().toString().equals("a.ogg"), "deterministic order");
+            check(packs.getFirst().tracks().getFirst().name().equals("a.ogg"), "deterministic order");
             var ids = List.of(packs.getLast().id(), LocalTrackLibrary.MINECRAFT, packs.getFirst().id());
             check(LocalTrackLibrary.parseSelection(LocalTrackLibrary.serializeSelection(ids)).equals(ids), "ordered unicode IDs");
             var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS.withMusicPacks(ids);
@@ -171,6 +171,31 @@ public final class MusicControllerTest {
             check(!prefs.withMusicPacks(List.of(ids.getFirst())).minecraftPackEnabled(), "vanilla gating preserved");
             check(LocalTrackLibrary.normalizeSelection(List.of("folder:../bad", "file:a/b", ids.getFirst(), ids.getFirst()))
                     .equals(List.of(ids.getFirst())), "unsafe IDs and duplicates excluded");
+            for (String ext : List.of("wav", "mp3", "mp4", "mov", "m4a", "flac", "aac", "opus"))
+                java.nio.file.Files.writeString(root.resolve("demo." + ext), "catalog");
+            var img = new java.awt.image.BufferedImage(16, 8, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            img.setRGB(0, 0, 0xFFFF0000);
+            var png = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(img, "png", png);
+            try (var zip = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(root.resolve("Album.zip")))) {
+                for (String name : List.of("music/a.mp3", "music/b.WAV", "../bad.mp3", "notes.txt", "art/My_ITEM.PNG")) {
+                    zip.putNextEntry(new java.util.zip.ZipEntry(name));
+                    zip.write(name.endsWith("PNG") ? png.toByteArray() : name.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    zip.closeEntry();
+                }
+            }
+            java.nio.file.Files.writeString(root.resolve("broken.zip"), "not a zip");
+            var expanded = LocalTrackLibrary.scan(game);
+            check(expanded.size() == 11, "multiple formats and one ZIP pack");
+            var album = expanded.stream().filter(LocalTrackLibrary.Pack::archive).findFirst().orElseThrow();
+            check(album.tracks().size() == 2, "ZIP audio only; unsafe member ignored");
+            check(album.icon().name().equals("My_ITEM.PNG"), "case-insensitive icon detection");
+            try (var in = album.tracks().getFirst().open()) {
+                check(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).equals("music/a.mp3"), "read ZIP member in place");
+            }
+            int[] thumb = io.github.pima95.musictoastenhanced.gui.PackIconImage.decode(album.icon().readIcon());
+            check(thumb[0] == 0 && thumb[8 * 32] == 0xFFFF0000, "transparent aspect-preserving thumbnail");
+            check(LocalTrackLibrary.parseSelection(LocalTrackLibrary.serializeSelection(List.of(album.id()))).equals(List.of(album.id())), "ZIP ID persists");
         } catch (java.io.IOException e) {
             throw new AssertionError("local library test failed", e);
         } finally {

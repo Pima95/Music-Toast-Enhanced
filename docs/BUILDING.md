@@ -121,3 +121,7 @@ With an inventory panel visible, click Next/Previous repeatedly: only the persis
 ## Phase 6A smoke test
 
 Start the client and confirm `tracks` exists in the active game directory. Open Music Packs, use Open tracks folder, add one OGG at the root and a folder with two OGG files, then Refresh. Verify names, counts, transfer arrows, order, Done/Cancel and restart persistence. Ignore empty folders, MP3 and nested subfolders. Rename/remove a selected folder and refresh; its missing entry should remain removable. Local entries are catalog-only and must not start audio yet. Regression tests exercise temporary directories and preference round trips.
+
+## Phase 6B smoke test
+
+Place WAV/MP3/MP4/MOV/FLAC files and a ZIP with nested audio and `my_item.png` in tracks; Refresh. Check individual entries, ZIP track count, custom icon, hover arrows, order, Done/Cancel and restart. Try invalid ZIP/image, missing logo, upper-case extensions and remove/re-add ZIP. No playback yet. Catalog regression checks include ZIP member stream reading, path traversal rejection, icon scaling, and format recognition.

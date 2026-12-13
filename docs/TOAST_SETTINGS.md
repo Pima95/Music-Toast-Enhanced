@@ -38,3 +38,7 @@ Done commits the built-in pack selection; Cancel/Escape does not. When no pack i
 ## Phase 6A — local catalog
 
 Music Packs reads `tracks` on opening and Refresh. Single .ogg files and ordinary folders containing direct .ogg files appear in Available until selected. Selected entries can be reordered; Done saves the exact order, Cancel discards. File contents are not changed. Missing selected items remain visible until explicitly removed. Local playback and decoding are not active yet; the existing Minecraft selection continues to govern managed vanilla music. No ZIP extraction or recursive traversal.
+
+## Phase 6B — media formats and ZIP icons
+
+The catalog accepts .ogg, .oga, .opus, .wav, .mp3, .mp4, .mov, .m4a, .aac, .flac, .aiff, .aif, .wma, .webm and .mka; extension recognition is not codec validation. ZIP archives are selectable packs, including audio in nested directories. A case-insensitive `item` substring in the image basename (PNG/JPG/JPEG/BMP/GIF) identifies an optional icon in a folder/ZIP. Root images take priority, then shortest path depth and lexical order. Icons are shown at 32×32, preserving aspect ratio, with fallback on invalid/oversized images. ZIPs are never extracted. Playback, conversion and video-audio demuxing remain pending.

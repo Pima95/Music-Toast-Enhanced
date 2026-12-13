@@ -8,6 +8,11 @@ import java.util.LinkedHashMap;
 import io.github.pima95.musictoastenhanced.music.LocalTrackLibrary;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
 import net.minecraft.Util;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ObjectSelectionList;
@@ -42,6 +47,8 @@ public final class MusicPacksScreen extends Screen {
     private final List<String> order;
     private final LinkedHashMap<String, LocalTrackLibrary.Pack> catalog = new LinkedHashMap<>();
     private boolean scanError;
+    private static final AtomicLong ICON_SEQUENCE = new AtomicLong();
+    private final Map<String, ResourceLocation> icons = new HashMap<>();
     private PackList available, selected;
 
     public MusicPacksScreen(Screen parent, Path directory) {
@@ -59,6 +66,7 @@ public final class MusicPacksScreen extends Screen {
         int listHeight = Math.max(0, footer - 30 - 34);
         available = addRenderableWidget(new PackList(columnWidth, listHeight, left, false));
         selected = addRenderableWidget(new PackList(columnWidth, listHeight, left + columnWidth + 8, true));
+        loadIcons();
         refreshLists();
 
         Button open = addRenderableWidget(Button.builder(Component.translatable(KEY + ".open_tracks"), b -> {
@@ -71,6 +79,7 @@ public final class MusicPacksScreen extends Screen {
         open.setTooltip(Tooltip.create(Component.translatable(KEY + ".open_tracks.hint")));
         addRenderableWidget(Button.builder(Component.translatable(KEY + ".refresh"), b -> {
             scan();
+            loadIcons();
             refreshLists();
         }).bounds(left + columnWidth + 8, footer - 24, columnWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> {
@@ -92,6 +101,43 @@ public final class MusicPacksScreen extends Screen {
             scanError = true;
             MusicToastEnhanced.LOGGER.warn("Could not scan local tracks directory", e);
         }
+    }
+
+    private void releaseIcons() {
+        if (minecraft != null) for (var id : icons.values()) minecraft.getTextureManager().release(id);
+        icons.clear();
+    }
+
+    private void loadIcons() {
+        releaseIcons();
+        if (minecraft == null) return;
+        for (var pack : catalog.values()) {
+            if (pack.icon() == null) continue;
+            try {
+                int[] pixels = PackIconImage.decode(pack.icon().readIcon());
+                var id = ResourceLocation.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID,
+                        "local_pack_icon/" + ICON_SEQUENCE.incrementAndGet());
+                NativeImage image = new NativeImage(PackIconImage.SIDE, PackIconImage.SIDE, false);
+                DynamicTexture texture = null;
+                try {
+                    for (int y = 0; y < PackIconImage.SIDE; y++) for (int x = 0; x < PackIconImage.SIDE; x++)
+                        image.setPixel(x, y, pixels[y * PackIconImage.SIDE + x]);
+                    texture = new DynamicTexture(() -> id.toString(), image);
+                    minecraft.getTextureManager().register(id, texture);
+                    icons.put(pack.id(), id);
+                } catch (RuntimeException e) {
+                    if (texture != null) texture.close(); else image.close();
+                    throw e;
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                MusicToastEnhanced.LOGGER.warn("Could not load music pack icon: {}", pack.id(), e);
+            }
+        }
+    }
+
+    @Override public void removed() {
+        releaseIcons();
+        super.removed();
     }
 
     private boolean exists(String id) {
@@ -178,6 +224,10 @@ public final class MusicPacksScreen extends Screen {
                 int mouseX, int mouseY, boolean hovered, float delta) {
             iconX = x;
             iconY = y;
+            ResourceLocation icon = icons.get(id);
+            if (icon != null) {
+                g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
+            } else {
             g.pose().pushMatrix();
             try {
                 g.pose().translate(x, y);
@@ -185,6 +235,7 @@ public final class MusicPacksScreen extends Screen {
                 g.renderItem(!builtin() && pack() != null && pack().folder()
                         ? new ItemStack(Items.JUKEBOX) : ICON, 0, 0);
             } finally { g.pose().popMatrix(); }
+            }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
                 g.fill(x, y, x + 32, y + 32, 0xA0000000);
