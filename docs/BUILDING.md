@@ -161,3 +161,7 @@ Run `./gradlew :fabric:bundledCodecTest :neoforge:bundledCodecTest`. This explic
 ### Packaged decoder platform checks
 
 The corrected MP3 fixture passed Base64 and SHA-256 validation in CI, but the Linux decoder process could not start because the runner lacked libpulse.so.0. Linux build jobs install the ordinary audio/graphics shared libraries required by the upstream binary, not a system FFmpeg executable. A separate Windows job runs both loaders' bundled-only codec tests without installing FFmpeg. The Linux native archives are dynamically linked and require compatible OS runtime libraries; they are not fully static standalone binaries. Clean-machine playback and remaining platform checks are still release gates.
+
+## Phase 6I smoke test
+
+Select a folder with at least four distinct tracks and disable Minecraft temporarily. Press Next through a full cycle and verify every track plays once before repeating, including the cycle boundary; repeat using selected ZIP and standalone tracks, then test Previous/Forward and Minecraft alternation. Refresh an unchanged selection and confirm no forced restart. Test medium/small in pause and inventory with a long title: note animation, gray idle note, no overlapping controls, and small hover hides/restores both note and title. Verify mute still hides all toast types. The next design phase is URL import.

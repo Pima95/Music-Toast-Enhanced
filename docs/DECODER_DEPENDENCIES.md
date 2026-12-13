@@ -17,3 +17,7 @@ The Windows bundled-codec test on commit 43d6ca7 and Linux CI both failed before
 ## Follow-up verification
 
 Commit de1a715 passed fixture validation on Linux but failed when launching the packaged executable because libpulse.so.0 was absent on the CI runner. Install its OS-level runtime dependencies in Linux CI and verify the packaged executable independently on Windows for both loaders. This does not install an external FFmpeg or bypass the codec test. A Linux desktop may need compatible OS runtime libraries. No new required Minecraft mod dependency has been selected.
+
+## Maintainer decision
+
+Do not use WATERMeDIA or another media mod as a mandatory dependency. Keep the multimedia decoder integrated into Music Toast Enhanced; public redistribution and platform validation remain release gates. Future link support should reuse the existing local pipeline where practical.

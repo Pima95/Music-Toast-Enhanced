@@ -38,7 +38,7 @@ public final class LocalPlayback {
     private static List<String> order = List.of();
     private static volatile long generation;
     private static boolean initialized;
-    private static ResourceLocation lastLocal;
+    private static final ShuffleCycle<ResourceLocation> SHUFFLE = new ShuffleCycle<>(new Random());
     private static boolean lastWasLocal;
     private static MusicInfo pinnedInfo;
     private static SoundInstance pinnedInstance;
@@ -60,6 +60,7 @@ public final class LocalPlayback {
                 && wanted.stream().anyMatch(id -> !LocalTrackLibrary.MINECRAFT.equals(id));
         if (!preparing) {
             ready = List.of();
+            SHUFFLE.retain(List.of());
             return;
         }
         var dir = client.gameDirectory.toPath();
@@ -112,6 +113,7 @@ public final class LocalPlayback {
                     // Publish a complete playlist once, never a partial prefix that can repeat
                     // while a later file is being decoded.
                     ready = snapshot;
+                    SHUFFLE.retain(snapshot.stream().map(t -> t.sound().getPath()).toList());
                     statuses = finalReport;
                     preparing = false;
                     MusicToastEnhanced.LOGGER.info("Local music library ready: {} playable tracks, selected={}",
@@ -162,17 +164,15 @@ public final class LocalPlayback {
     public static Track choose(boolean vanillaEnabled) {
         var tracks = ready;
         if (tracks.isEmpty() || (vanillaEnabled && lastWasLocal)) return null;
-        int previous = -1;
-        for (int i = 0; i < tracks.size(); i++)
-            if (tracks.get(i).sound().getPath().equals(lastLocal)) { previous = i; break; }
-        return tracks.get((previous + 1) % tracks.size());
+        var selected = SHUFFLE.choose(tracks.stream().map(t -> t.sound().getPath()).toList());
+        return tracks.stream().filter(t -> t.sound().getPath().equals(selected)).findFirst().orElse(null);
     }
 
     public static void started(SoundInstance instance, MusicInfo info) {
         var local = track(instance);
         lastWasLocal = local != null;
         if (local != null) {
-            lastLocal = local.sound().getPath();
+            SHUFFLE.started(local.sound().getPath());
             pinnedInfo = info;
             pinnedInstance = instance;
         } else {

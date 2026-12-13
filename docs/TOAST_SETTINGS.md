@@ -66,3 +66,7 @@ For development on Windows, run :fabric:setupFfmpeg or :neoforge:setupFfmpeg onc
 ## Phase 6H — user-facing polish
 
 Both transient and interactive music toast renderers suppress drawing at effective music volume zero, without altering saved preferences. Music Packs exposes Open tracks folder and Refresh only; normal logs and failure tooltip remain. Supported desktop development builds use their embedded FFmpeg platform archive before system installations; explicit path override is retained. Link import is planned separately after bundled playback validation.
+
+## Phase 6I
+
+Personal playback uses a shuffled cycle across enabled local sources, with no repeats before each track has been played once except explicit history replay. The catalog order remains saved; it no longer dictates local playback order. Vanilla alternation and history are retained. The medium and small toast use the same animated note color and sprite as large (gray when idle). On compact hover, title and note disappear together to expose controls. Header geometry uses the effective size, including adaptive inventory overlays.

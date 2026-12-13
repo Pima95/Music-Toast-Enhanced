@@ -172,8 +172,11 @@ public final class MusicToastControls {
     }
 
     public boolean showsTitle() {
-        return layout != null && (layout.size() != ToastPreferences.Size.SMALL || !layout.showsButtons(mouseX, mouseY));
+        return layout != null && layout.showsHeader(mouseX, mouseY);
     }
+
+    /** Geometry for the shared note/title header in every effective size. */
+    public MusicToastLayout headerLayout() { return layout; }
 
     /** Draw the actual vanilla localized title through a bounded, moving viewport. */
     public void drawTitle(GuiGraphics g, Font font, Component title, int x, int y, int width, int color) {

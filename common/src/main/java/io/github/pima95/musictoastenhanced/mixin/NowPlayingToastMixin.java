@@ -106,12 +106,12 @@ public abstract class NowPlayingToastMixin {
                 var size = controls.effectiveSize();
                 int width = size.width();
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, 0, 0, width, height);
-                if (size == ToastPreferences.Size.LARGE) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE, 7, 7, 16, 16, idle ? 0xFF909090 : musicNoteColor);
-                    controls.drawTitle(graphics, font, title, 30, 11, width - 37, TEXT_COLOR);
-                } else if (controls.showsTitle()) {
-                    controls.drawTitle(graphics, font, title, 8,
-                            size == ToastPreferences.Size.MEDIUM ? 10 : 11, width - 16, TEXT_COLOR);
+                if (controls.showsTitle()) {
+                    var header = controls.headerLayout();
+                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE,
+                            header.noteX(), header.noteY(), 16, 16, idle ? 0xFF909090 : musicNoteColor);
+                    controls.drawTitle(graphics, font, title, header.titleX(), header.titleY(),
+                            header.titleWidth(), TEXT_COLOR);
                 }
                 drawn = true;
             }

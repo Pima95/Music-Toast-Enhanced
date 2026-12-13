@@ -8,7 +8,49 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testShuffleAndHeaders() {
+        var shuffle = new ShuffleCycle<String>(new java.util.Random(42));
+        var tracks = List.of("folder/a", "folder/b", "zip/c", "single/d");
+        String previous = null;
+        boolean changedOrder = false;
+        for (int cycle = 0; cycle < 12; cycle++) {
+            var order = new java.util.ArrayList<String>();
+            for (int i = 0; i < tracks.size(); i++) {
+                String choice = shuffle.choose(tracks);
+                check(choice != null && !choice.equals(previous), "shuffle avoids immediate repeat");
+                check(!order.contains(choice), "each local track once per cycle");
+                shuffle.started(choice);
+                order.add(choice);
+                previous = choice;
+            }
+            changedOrder |= !order.equals(tracks);
+            check(new java.util.HashSet<>(order).equals(new java.util.HashSet<>(tracks)), "all selected local sources played");
+        }
+        check(changedOrder, "not fixed catalog order");
+        check(shuffle.choose(List.of("one")).equals("one"), "one-track library");
+        shuffle.started("one");
+        check(shuffle.choose(List.of("one")).equals("one"), "single track repeats");
+        check(shuffle.choose(List.of()) == null, "empty library");
+        var revised = new ShuffleCycle<String>(new java.util.Random(7));
+        String first = revised.choose(tracks);
+        revised.started(first);
+        revised.retain(tracks);
+        check(!revised.choose(tracks).equals(first), "unchanged refresh retains shuffle progress");
+        check(revised.choose(List.of("new")).equals("new"), "removed tracks cannot be chosen");
+        var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS;
+        for (var size : io.github.pima95.musictoastenhanced.gui.ToastPreferences.Size.values()) {
+            var layout = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.atCorner(prefs.withSize(size), 500, 300);
+            check(layout.showsHeader(-1, -1), "note and title visible outside hover");
+            boolean small = size == io.github.pima95.musictoastenhanced.gui.ToastPreferences.Size.SMALL;
+            check(layout.showsHeader(layout.x() + 1, layout.y() + 1) != small, "compact header hidden on hover only");
+            check(layout.noteX() + 16 <= layout.titleX(), "note clear of title");
+            check(layout.titleX() + layout.titleWidth() <= layout.width() - 7, "title clipped inside panel");
+            if (!small) check(layout.y() + layout.noteY() + 16 <= layout.buttonY(), "note clear of controls");
+        }
+    }
+
     public static void main(String[] args) {
+        testShuffleAndHeaders();
         var c = new MusicController(3);
         var first = new Object();
         var second = new Object();

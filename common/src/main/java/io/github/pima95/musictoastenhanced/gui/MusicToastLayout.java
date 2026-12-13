@@ -71,6 +71,16 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
         return size != ToastPreferences.Size.SMALL || contains(mouseX, mouseY);
     }
 
+    /** Title and note share the same visibility rule, including compact hover mode. */
+    public boolean showsHeader(double mouseX, double mouseY) {
+        return size != ToastPreferences.Size.SMALL || !showsButtons(mouseX, mouseY);
+    }
+    public int noteX() { return 7; }
+    public int noteY() { return size == ToastPreferences.Size.MEDIUM ? 6 : 7; }
+    public int titleX() { return 30; }
+    public int titleY() { return size == ToastPreferences.Size.MEDIUM ? 10 : 11; }
+    public int titleWidth() { return width - titleX() - 7; }
+
     /** Exclusive right/bottom coordinates; only visible occupied pixels belong here. */
     public record Bounds(int x, int y, int width, int height) {
         public boolean overlaps(Bounds other) {
