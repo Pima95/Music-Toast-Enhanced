@@ -52,5 +52,12 @@
   "options.musictoastenhanced.packs.add_songs": "Aggiungi brani...",
   "options.musictoastenhanced.packs.add_folder": "Aggiungi cartella...",
   "options.musictoastenhanced.packs.pending": "L'importazione di musica personale non è ancora disponibile",
-  "gui.musictoastenhanced.idle": "Nessun brano in riproduzione"
+  "gui.musictoastenhanced.idle": "Nessun brano in riproduzione",
+  "options.musictoastenhanced.packs.open_tracks": "Apri cartella tracks",
+  "options.musictoastenhanced.packs.open_tracks.hint": "Inserisci file OGG o cartelle in tracks, poi aggiorna",
+  "options.musictoastenhanced.packs.refresh": "Aggiorna",
+  "options.musictoastenhanced.packs.count": "%s brani",
+  "options.musictoastenhanced.packs.single": "Brano singolo",
+  "options.musictoastenhanced.packs.missing": "Non trovato in tracks",
+  "options.musictoastenhanced.packs.scan_error": "Impossibile leggere la cartella tracks"
 }

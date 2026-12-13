@@ -15,6 +15,8 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.sounds.SoundSource;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import io.github.pima95.musictoastenhanced.music.LocalTrackLibrary;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -25,6 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MusicManagerMixin {
     @Shadow @Final private Minecraft minecraft;
     @Shadow private SoundInstance currentMusic;
+    @Unique private boolean musictoastenhanced$tracksDirectoryInitialized;
 
     // Do not stop a track when deselecting a pack. Block all new manager starts
     // (natural transitions, context changes and explicit calls), not other sounds.
@@ -35,6 +38,13 @@ public abstract class MusicManagerMixin {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void musictoastenhanced$advanceHistory(CallbackInfo ci) {
+        if (!musictoastenhanced$tracksDirectoryInitialized) {
+            musictoastenhanced$tracksDirectoryInitialized = true;
+            try { LocalTrackLibrary.directory(minecraft.gameDirectory.toPath()); }
+            catch (java.io.IOException | SecurityException e) {
+                MusicToastEnhanced.LOGGER.warn("Could not initialize local tracks directory", e);
+            }
+        }
         if (currentMusic != null) MusicCommands.advanceAfterEnd(minecraft, currentMusic);
     }
 

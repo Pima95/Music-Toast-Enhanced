@@ -3,6 +3,11 @@ package io.github.pima95.musictoastenhanced.gui;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import io.github.pima95.musictoastenhanced.music.LocalTrackLibrary;
+import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ObjectSelectionList;
@@ -16,7 +21,7 @@ import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 /** Resource-pack-style native lists backed exclusively by music preferences.
- * No resource-pack changes, filesystem scanning or importing. */
+ * Reads local files without copying or registering audio resources. */
 public final class MusicPacksScreen extends Screen {
     private static final String KEY = "options.musictoastenhanced.packs";
     private static final ResourceLocation SELECT = sprite("select");
@@ -25,6 +30,8 @@ public final class MusicPacksScreen extends Screen {
     private static final ResourceLocation UNSELECT_HIGHLIGHTED = sprite("unselect_highlighted");
     private static final ResourceLocation MOVE_UP = sprite("move_up");
     private static final ResourceLocation MOVE_DOWN = sprite("move_down");
+    private static final ResourceLocation MOVE_UP_HIGHLIGHTED = sprite("move_up_highlighted");
+    private static final ResourceLocation MOVE_DOWN_HIGHLIGHTED = sprite("move_down_highlighted");
 
     private static ResourceLocation sprite(String name) {
         return ResourceLocation.withDefaultNamespace("transferable_list/" + name);
@@ -32,14 +39,17 @@ public final class MusicPacksScreen extends Screen {
     private static final ItemStack ICON = new ItemStack(Items.MUSIC_DISC_CAT);
     private final Screen parent;
     private final Path directory;
-    private boolean minecraftEnabled;
+    private final List<String> order;
+    private final LinkedHashMap<String, LocalTrackLibrary.Pack> catalog = new LinkedHashMap<>();
+    private boolean scanError;
     private PackList available, selected;
 
     public MusicPacksScreen(Screen parent, Path directory) {
         super(Component.translatable(KEY + ".title"));
         this.parent = parent;
         this.directory = directory;
-        minecraftEnabled = ToastPreferences.get(directory).minecraftPackEnabled();
+        order = new ArrayList<>(ToastPreferences.get(directory).musicPackOrder());
+        scan();
     }
 
     @Override protected void init() {
@@ -51,32 +61,68 @@ public final class MusicPacksScreen extends Screen {
         selected = addRenderableWidget(new PackList(columnWidth, listHeight, left + columnWidth + 8, true));
         refreshLists();
 
-        Button addSongs = addRenderableWidget(Button.builder(Component.translatable(KEY + ".add_songs"), b -> {})
-                .bounds(left, footer - 24, columnWidth, 20).build());
-        Button addFolder = addRenderableWidget(Button.builder(Component.translatable(KEY + ".add_folder"), b -> {})
-                .bounds(left + columnWidth + 8, footer - 24, columnWidth, 20).build());
-        addSongs.active = false;
-        addFolder.active = false;
-        addSongs.setTooltip(Tooltip.create(Component.translatable(KEY + ".pending")));
-        addFolder.setTooltip(Tooltip.create(Component.translatable(KEY + ".pending")));
+        Button open = addRenderableWidget(Button.builder(Component.translatable(KEY + ".open_tracks"), b -> {
+            try { Util.getPlatform().openPath(LocalTrackLibrary.directory(directory)); }
+            catch (java.io.IOException | RuntimeException e) {
+                MusicToastEnhanced.LOGGER.warn("Could not open tracks directory", e);
+                scanError = true;
+            }
+        }).bounds(left, footer - 24, columnWidth, 20).build());
+        open.setTooltip(Tooltip.create(Component.translatable(KEY + ".open_tracks.hint")));
+        addRenderableWidget(Button.builder(Component.translatable(KEY + ".refresh"), b -> {
+            scan();
+            refreshLists();
+        }).bounds(left + columnWidth + 8, footer - 24, columnWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> {
-            ToastPreferences.set(directory, ToastPreferences.get(directory).withMinecraftPackEnabled(minecraftEnabled));
+            ToastPreferences.set(directory, ToastPreferences.get(directory).withMusicPacks(order));
             onClose();
         }).bounds(left, footer, columnWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.cancel"), b -> onClose())
                 .bounds(left + columnWidth + 8, footer, columnWidth, 20).build());
     }
 
+    private void scan() {
+        try {
+            var packs = LocalTrackLibrary.scan(directory);
+            catalog.clear();
+            for (var pack : packs) catalog.put(pack.id(), pack);
+            scanError = false;
+        } catch (java.io.IOException | SecurityException e) {
+            // Keep the last successful catalog and the saved selection on read failure.
+            scanError = true;
+            MusicToastEnhanced.LOGGER.warn("Could not scan local tracks directory", e);
+        }
+    }
+
+    private boolean exists(String id) {
+        return LocalTrackLibrary.MINECRAFT.equals(id) || catalog.containsKey(id);
+    }
+
     private void refreshLists() {
         available.setSelected(null);
         selected.setSelected(null);
-        available.replaceEntries(minecraftEnabled ? List.of() : List.of(new PackEntry(false)));
-        selected.replaceEntries(minecraftEnabled ? List.of(new PackEntry(true)) : List.of());
+        var all = new ArrayList<String>();
+        all.add(LocalTrackLibrary.MINECRAFT);
+        all.addAll(catalog.keySet());
+        available.replaceEntries(all.stream().filter(id -> !order.contains(id)).map(id -> new PackEntry(id, false)).toList());
+        // Retain unavailable selected IDs: a temporarily missing disk/folder does not erase the preference.
+        selected.replaceEntries(order.stream().map(id -> new PackEntry(id, true)).toList());
     }
 
-    private void transfer(boolean fromSelected) {
-        if (minecraftEnabled != fromSelected) return;
-        minecraftEnabled = !fromSelected;
+    private void transfer(String id, boolean fromSelected) {
+        if (fromSelected) order.remove(id);
+        else if (exists(id) && !order.contains(id)) order.add(id);
+        refreshLists();
+    }
+
+    private boolean canMove(String id, int step) {
+        int i = order.indexOf(id);
+        return i >= 0 && i + step >= 0 && i + step < order.size();
+    }
+
+    private void move(String id, int step) {
+        if (!canMove(id, step)) return;
+        java.util.Collections.swap(order, order.indexOf(id), order.indexOf(id) + step);
         refreshLists();
     }
 
@@ -91,7 +137,8 @@ public final class MusicPacksScreen extends Screen {
                 available.getX() + available.getWidth() / 2, 23, 0xFFFFFFFF);
         g.drawCenteredString(font, Component.translatable("pack.selected.title"),
                 selected.getX() + selected.getWidth() / 2, 23, 0xFFFFFFFF);
-
+        if (scanError) g.drawCenteredString(font, Component.translatable(KEY + ".scan_error"),
+                width / 2, height - 64, 0xFFFF7777);
     }
 
     private final class PackList extends ObjectSelectionList<PackEntry> {
@@ -104,12 +151,27 @@ public final class MusicPacksScreen extends Screen {
     }
 
     private final class PackEntry extends ObjectSelectionList.Entry<PackEntry> {
+        private final String id;
         private final boolean enabled;
         private int iconX, iconY;
-        PackEntry(boolean enabled) { this.enabled = enabled; }
+        PackEntry(String id, boolean enabled) { this.id = id; this.enabled = enabled; }
+
+        private boolean builtin() { return LocalTrackLibrary.MINECRAFT.equals(id); }
+        private LocalTrackLibrary.Pack pack() { return catalog.get(id); }
+        private Component name() {
+            if (builtin()) return Component.literal("Minecraft");
+            if (pack() != null) return Component.literal(pack().title());
+            return Component.literal(id.substring(id.indexOf(':') + 1));
+        }
+        private Component description() {
+            if (builtin()) return Component.translatable(KEY + ".builtin");
+            if (pack() == null) return Component.translatable(KEY + ".missing");
+            return pack().folder() ? Component.translatable(KEY + ".count", pack().tracks().size())
+                    : Component.translatable(KEY + ".single");
+        }
 
         @Override public Component getNarration() {
-            return Component.literal("Minecraft").append(" — ").append(Component.translatable(KEY + ".builtin"));
+            return name().copy().append(" — ").append(description());
         }
 
         @Override public void render(GuiGraphics g, int index, int y, int x, int rowWidth, int rowHeight,
@@ -120,7 +182,8 @@ public final class MusicPacksScreen extends Screen {
             try {
                 g.pose().translate(x, y);
                 g.pose().scale(2, 2);
-                g.renderItem(ICON, 0, 0);
+                g.renderItem(!builtin() && pack() != null && pack().folder()
+                        ? new ItemStack(Items.JUKEBOX) : ICON, 0, 0);
             } finally { g.pose().popMatrix(); }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
@@ -129,18 +192,19 @@ public final class MusicPacksScreen extends Screen {
                 g.blitSprite(RenderPipelines.GUI_TEXTURED,
                         enabled ? (transferHover ? UNSELECT_HIGHLIGHTED : UNSELECT)
                                 : (transferHover ? SELECT_HIGHLIGHTED : SELECT), x, y, 32, 32);
-                // Native order arrows occupy the right half of selected packs.
-                // With only one entry they are decorative/inactive, never transfer it.
                 if (enabled) {
-                    g.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_UP, x, y, 32, 32);
-                    g.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_DOWN, x, y, 32, 32);
+                    boolean right = iconHover && mouseX >= x + 16;
+                    g.blitSprite(RenderPipelines.GUI_TEXTURED, right && mouseY < y + 16 && canMove(id, -1)
+                            ? MOVE_UP_HIGHLIGHTED : MOVE_UP, x, y, 32, 32);
+                    g.blitSprite(RenderPipelines.GUI_TEXTURED, right && mouseY >= y + 16 && canMove(id, 1)
+                            ? MOVE_DOWN_HIGHLIGHTED : MOVE_DOWN, x, y, 32, 32);
                 }
             }
             int textWidth = Math.max(0, rowWidth - 36);
             g.enableScissor(x + 35, y, x + 35 + textWidth, y + 32);
             try {
-                g.drawString(font, Component.literal("Minecraft"), x + 35, y + 1, 0xFFFFFFFF);
-                g.drawString(font, Component.translatable(KEY + ".builtin"), x + 35, y + 13, 0xFFD0D0D0);
+                g.drawString(font, name(), x + 35, y + 1, exists(id) ? 0xFFFFFFFF : 0xFFFF7777);
+                g.drawString(font, description(), x + 35, y + 13, 0xFFD0D0D0);
             } finally { g.disableScissor(); }
         }
 
@@ -148,15 +212,15 @@ public final class MusicPacksScreen extends Screen {
             if (button != 0) return false;
             boolean overIcon = x >= iconX && x < iconX + 32 && y >= iconY && y < iconY + 32;
             if (!overIcon) return super.mouseClicked(x, y, button);
-            if (!enabled || x < iconX + 16) transfer(enabled);
-            // Up/down are intentionally inactive until more packs exist.
+            if (!enabled || x < iconX + 16) transfer(id, enabled);
+            else move(id, y < iconY + 16 ? -1 : 1);
             return true;
         }
 
         @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
             if (key != GLFW.GLFW_KEY_ENTER && key != GLFW.GLFW_KEY_KP_ENTER && key != GLFW.GLFW_KEY_SPACE)
                 return false;
-            transfer(enabled);
+            transfer(id, enabled);
             return true;
         }
     }

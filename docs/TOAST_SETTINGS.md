@@ -34,3 +34,7 @@ Keep the enhanced pause and enabled inventory panels visible between tracks, sho
 ## Phase 5H — pack selection and inventory notification deduplication
 
 Done commits the built-in pack selection; Cancel/Escape does not. When no pack is selected, no new MusicManager track can start (including Next/Previous and automatic forward). A live track can finish normally and still supports pause/seek. This gates the entire managed background music source until custom sources are added; independently managed audio, jukeboxes and effects are untouched. Re-selecting Minecraft restores ordinary scheduling. No frequency or volume settings changed. Hide the transient Now Playing notification only while the enhanced inventory panel is visible. Native list arrows use transferable_list sprites and inactive reorder controls appear on the selected item. Import buttons remain disabled.
+
+## Phase 6A — local catalog
+
+Music Packs reads `tracks` on opening and Refresh. Single .ogg files and ordinary folders containing direct .ogg files appear in Available until selected. Selected entries can be reordered; Done saves the exact order, Cancel discards. File contents are not changed. Missing selected items remain visible until explicitly removed. Local playback and decoding are not active yet; the existing Minecraft selection continues to govern managed vanilla music. No ZIP extraction or recursive traversal.

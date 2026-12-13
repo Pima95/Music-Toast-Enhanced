@@ -139,8 +139,46 @@ public final class MusicControllerTest {
         check(TrackTitle.overrideKey("example", "music/forest/night").equals("musictoastenhanced.track.example.music.forest.night"), "pack title override key");
         testToastPreferences();
         testInventoryAndColor();
+        testLocalTrackLibrary();
         testOggDuration();
         System.out.println("MusicController, history, toast layout, marquee and Ogg duration regression checks passed");
+    }
+
+    private static void testLocalTrackLibrary() {
+        java.nio.file.Path game = null;
+        try {
+            game = java.nio.file.Files.createTempDirectory("mte-tracks-test");
+            var root = LocalTrackLibrary.directory(game);
+            check(java.nio.file.Files.isDirectory(root), "tracks directory created");
+            java.nio.file.Files.writeString(root.resolve("Single, è.OGG"), "catalog only");
+            java.nio.file.Files.writeString(root.resolve("ignore.mp3"), "unsupported");
+            var pack = java.nio.file.Files.createDirectory(root.resolve("Pack"));
+            java.nio.file.Files.writeString(pack.resolve("B.ogg"), "catalog only");
+            java.nio.file.Files.writeString(pack.resolve("a.ogg"), "catalog only");
+            java.nio.file.Files.createDirectory(root.resolve("Empty"));
+            var nested = java.nio.file.Files.createDirectory(pack.resolve("nested"));
+            java.nio.file.Files.writeString(nested.resolve("ignored.ogg"), "nested");
+            var packs = LocalTrackLibrary.scan(game);
+            check(packs.size() == 2, "one folder pack and one single");
+            check(packs.getFirst().id().equals("folder:Pack") && packs.getFirst().tracks().size() == 2, "folder contents");
+            check(packs.getFirst().tracks().getFirst().getFileName().toString().equals("a.ogg"), "deterministic order");
+            var ids = List.of(packs.getLast().id(), LocalTrackLibrary.MINECRAFT, packs.getFirst().id());
+            check(LocalTrackLibrary.parseSelection(LocalTrackLibrary.serializeSelection(ids)).equals(ids), "ordered unicode IDs");
+            var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS.withMusicPacks(ids);
+            check(io.github.pima95.musictoastenhanced.gui.ToastPreferences.parse(
+                    io.github.pima95.musictoastenhanced.gui.ToastPreferences.serialize(prefs)).equals(prefs), "selected local packs persist");
+            check(prefs.withAccent(0x123456).musicPackOrder().equals(ids), "accent preserves pack order");
+            check(!prefs.withMusicPacks(List.of(ids.getFirst())).minecraftPackEnabled(), "vanilla gating preserved");
+            check(LocalTrackLibrary.normalizeSelection(List.of("folder:../bad", "file:a/b", ids.getFirst(), ids.getFirst()))
+                    .equals(List.of(ids.getFirst())), "unsafe IDs and duplicates excluded");
+        } catch (java.io.IOException e) {
+            throw new AssertionError("local library test failed", e);
+        } finally {
+            if (game != null) try (var paths = java.nio.file.Files.walk(game)) {
+                for (var file : paths.sorted(java.util.Comparator.reverseOrder()).toList())
+                    java.nio.file.Files.deleteIfExists(file);
+            } catch (java.io.IOException e) { throw new AssertionError(e); }
+        }
     }
 
     private static void testInventoryAndColor() {

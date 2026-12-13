@@ -52,5 +52,12 @@
   "options.musictoastenhanced.packs.add_songs": "Add songs...",
   "options.musictoastenhanced.packs.add_folder": "Add folder...",
   "options.musictoastenhanced.packs.pending": "Custom music import is not yet available",
-  "gui.musictoastenhanced.idle": "No song playing"
+  "gui.musictoastenhanced.idle": "No song playing",
+  "options.musictoastenhanced.packs.open_tracks": "Open tracks folder",
+  "options.musictoastenhanced.packs.open_tracks.hint": "Place OGG files or folders in tracks, then refresh",
+  "options.musictoastenhanced.packs.refresh": "Refresh",
+  "options.musictoastenhanced.packs.count": "%s tracks",
+  "options.musictoastenhanced.packs.single": "Single track",
+  "options.musictoastenhanced.packs.missing": "Not found in tracks",
+  "options.musictoastenhanced.packs.scan_error": "Could not read tracks folder"
 }

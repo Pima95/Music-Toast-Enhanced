@@ -117,3 +117,7 @@ With Default/Frequent frequency, wait for a song to finish; check the pause toas
 ## Phase 5H smoke test
 
 With an inventory panel visible, click Next/Previous repeatedly: only the persistent panel should render, including at the top-right corner. Close inventory or make the panel unable to fit and verify ordinary notifications still work; achievements and recipe toasts remain unchanged. Check Available/Selected headings in English/Italian, hover the record icon, click transfer arrows and verify the two reorder areas do not move the single pack. Deselect Minecraft and press Done during a track: it must continue normally, but Next/Previous must disable and no new song may start at natural end, context change or under Constant frequency. Pause/seek remain available for the current song. Repeat when already idle and after restart, test Cancel and re-enable, and confirm jukeboxes/effects unchanged. Import remains disabled.
+
+## Phase 6A smoke test
+
+Start the client and confirm `tracks` exists in the active game directory. Open Music Packs, use Open tracks folder, add one OGG at the root and a folder with two OGG files, then Refresh. Verify names, counts, transfer arrows, order, Done/Cancel and restart persistence. Ignore empty folders, MP3 and nested subfolders. Rename/remove a selected folder and refresh; its missing entry should remain removable. Local entries are catalog-only and must not start audio yet. Regression tests exercise temporary directories and preference round trips.
