@@ -157,3 +157,7 @@ This explicit task invokes Install-FFmpeg.ps1 for the correct loader's run direc
 ## Phase 6H — packaged decoder verification
 
 Run `./gradlew :fabric:bundledCodecTest :neoforge:bundledCodecTest`. This explicitly refuses external FFmpeg and verifies real MP3, AAC MP4, AAC MOV and ZIP MOV conversion and duration. Build checks run this test on supported hosts. The standalone shell test remains an external decoder test. Test final JAR in a fresh game instance without external FFmpeg: root MP3 and ZIP MOV, play/seek/next. Verify music and master mute, unmute, pause and inventory including vanilla notifications. Confirm only Open tracks folder and Refresh appear. Manual setup is a developer fallback. Public release requires DECODER_LICENSES.md review and corresponding source distribution.
+
+### Packaged decoder platform checks
+
+The corrected MP3 fixture passed Base64 and SHA-256 validation in CI, but the Linux decoder process could not start because the runner lacked libpulse.so.0. Linux build jobs install the ordinary audio/graphics shared libraries required by the upstream binary, not a system FFmpeg executable. A separate Windows job runs both loaders' bundled-only codec tests without installing FFmpeg. The Linux native archives are dynamically linked and require compatible OS runtime libraries; they are not fully static standalone binaries. Clean-machine playback and remaining platform checks are still release gates.
