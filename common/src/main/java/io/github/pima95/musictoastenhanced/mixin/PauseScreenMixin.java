@@ -44,6 +44,11 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
     private void musictoastenhanced$renderPauseToast(GuiGraphics graphics, Font font) {
         musictoastenhanced$renderedToast = true;
         var controls = musictoastenhanced$controls;
+        if (minecraft != null && (!minecraft.options.showNowPlayingToast().get()
+                || minecraft.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0)) {
+            if (controls != null) controls.suspendInventory();
+            return;
+        }
         if (controls == null) {
             NowPlayingToast.renderToast(graphics, font);
             return;

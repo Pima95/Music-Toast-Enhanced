@@ -22,12 +22,30 @@ subprojects {
         mavenCentral()
         maven { url = 'https://maven.fabricmc.net/' }
     }
+    // Package pinned FFmpeg platform archives as data, not Java modules.
+    def decoderVersion = '8.1.2-1.5.14'
+    def decoderArchives = configurations.create('portableFfmpeg') {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
+    dependencies {
+        ['windows-x86_64', 'linux-x86_64', 'linux-arm64',
+         'macosx-x86_64', 'macosx-arm64'].each { platform ->
+            add('portableFfmpeg', "org.bytedeco:ffmpeg:${decoderVersion}:${platform}")
+        }
+    }
+    tasks.named('processResources') {
+        from(decoderArchives) { into 'mte-decoder' }
+        from(rootProject.file('docs/DECODER_LICENSES.md')) { into 'mte-decoder' }
+    }
     sourceSets.main.java.srcDir(rootProject.file('common/src/main/java'))
     sourceSets.main.resources.srcDir(rootProject.file('common/src/main/resources'))
     // Dependency-free regression checks, isolated from the default JUnit test discovery.
     sourceSets {
         musicChecks {
             java.srcDir(rootProject.file('common/src/test/java'))
+            java.srcDir(rootProject.file('tools'))
             compileClasspath += sourceSets.main.output
             runtimeClasspath += sourceSets.main.output
         }
@@ -42,8 +60,23 @@ subprojects {
             languageVersion = JavaLanguageVersion.of(21)
         }
     }
+    tasks.register('bundledCodecTest', JavaExec) {
+        group = 'verification'
+        description = 'Decode real MP3/MP4/MOV using only packaged FFmpeg'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'CodecSmokeTest'
+        systemProperty 'musictoastenhanced.requireBundled', 'true'
+        onlyIf {
+            def os = System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT)
+            def arch = System.getProperty('os.arch').toLowerCase(java.util.Locale.ROOT)
+            def x64 = arch in ['amd64', 'x86_64']
+            def arm64 = arch in ['aarch64', 'arm64']
+            (os.contains('win') && x64) || ((os.contains('linux') || os.contains('mac')) && (x64 || arm64))
+        }
+    }
     tasks.named('check') {
-        dependsOn tasks.named('musicHistoryTest')
+        dependsOn tasks.named('musicHistoryTest'), tasks.named('bundledCodecTest')
     }
     // Explicit, opt-in Windows setup for the actual development instance.
     // Never install software as a side effect of building or launching Minecraft.

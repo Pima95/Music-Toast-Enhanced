@@ -36,14 +36,18 @@ public final class FfmpegDecoder {
             // No shell, no network protocols, only first audio stream, no video output.
             String executable = executable(gameDirectory);
             diagnostics = Files.createTempFile("mte-ffmpeg-", ".log");
-            process = new ProcessBuilder(executable, "-nostdin", "-loglevel", "error", "-y",
+            boolean bundled = BundledFfmpeg.owns(executable);
+            ProcessBuilder builder = new ProcessBuilder(executable, "-nostdin", "-loglevel", "error", "-y",
                     "-hwaccel", "none", "-threads", "1",
                     "-protocol_whitelist", "file,pipe", "-i", input.toAbsolutePath().toString(),
                     "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "44100",
-                    "-c:a", "libvorbis", "-q:a", "5", "-threads", "1", "-f", "ogg",
+                    "-c:a", bundled ? "vorbis" : "libvorbis", "-strict", bundled ? "-2" : "normal",
+                    "-q:a", "5", "-threads", "1", "-f", "ogg",
                     "-fs", Long.toString(LIMIT), output.toAbsolutePath().toString())
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(diagnostics.toFile()).start();
+                    .redirectError(diagnostics.toFile());
+            BundledFfmpeg.configure(builder, executable);
+            process = builder.start();
             if (!process.waitFor(120, TimeUnit.SECONDS)) throw new IOException("FFmpeg conversion timed out");
             if (process.exitValue() != 0 || Files.size(output) <= 44 || Files.size(output) >= LIMIT - 65536) {
                 String detail;
@@ -62,7 +66,7 @@ public final class FfmpegDecoder {
             throw new IOException("Media preparation interrupted", e);
         } catch (IOException e) {
             throw new IOException("Cannot decode " + source.name() + ": " + e.getMessage()
-                    + " (FFmpeg is required for unsupported codecs)", e);
+                    + " (media decoder failure)", e);
         } finally {
             if (process != null && process.isAlive()) {
                 process.destroyForcibly();
@@ -76,6 +80,11 @@ public final class FfmpegDecoder {
     }
 
     public static String executable(Path gameDirectory) throws IOException {
+        if (Boolean.getBoolean("musictoastenhanced.requireBundled")) {
+            Path bundled = BundledFfmpeg.resolve();
+            if (bundled == null) throw new IOException("Packaged decoder missing for " + BundledFfmpeg.platform());
+            return bundled.toString();
+        }
         String explicit = System.getProperty("musictoastenhanced.ffmpeg");
         if (explicit != null && !explicit.isBlank()) {
             Path configured;
@@ -84,6 +93,8 @@ public final class FfmpegDecoder {
             if (!Files.isRegularFile(configured)) throw new IOException("Configured FFmpeg not found: " + configured);
             return configured.toString();
         }
+        Path bundled = BundledFfmpeg.resolve();
+        if (bundled != null) return bundled.toString();
         boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
         String name = windows ? "ffmpeg.exe" : "ffmpeg";
         // Optional portable copy, never downloaded or executed from tracks/ZIP contents.
@@ -118,7 +129,7 @@ public final class FfmpegDecoder {
                     return candidate.toString();
             } catch (InvalidPathException | SecurityException ignored) { }
         }
-        throw new IOException("FFmpeg not found. Install FFmpeg (with libvorbis) or put it in "
+        throw new IOException("No compatible packaged decoder. Optional external FFmpeg path: "
                 + gameDirectory.toAbsolutePath().normalize().resolve("tools").resolve(name));
     }
 

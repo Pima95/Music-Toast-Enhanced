@@ -50,7 +50,7 @@ public final class MusicPacksScreen extends Screen {
     private static final AtomicLong ICON_SEQUENCE = new AtomicLong();
     private final Map<String, ResourceLocation> icons = new HashMap<>();
     private PackList available, selected;
-    private Button openFolder, refreshButton, logsButton;
+    private Button openFolder, refreshButton;
 
     public MusicPacksScreen(Screen parent, Path directory) {
         super(Component.translatable(KEY + ".title"));
@@ -70,32 +70,19 @@ public final class MusicPacksScreen extends Screen {
         loadIcons();
         refreshLists();
 
-        int actionsWidth = columnWidth * 2 + 8;
-        int actionWidth = (actionsWidth - 8) / 3;
         openFolder = addRenderableWidget(Button.builder(Component.translatable(KEY + ".open_tracks"), b -> {
             try { Util.getPlatform().openPath(LocalTrackLibrary.directory(directory)); }
             catch (java.io.IOException | RuntimeException e) {
                 MusicToastEnhanced.LOGGER.warn("Could not open tracks directory", e);
                 scanError = true;
             }
-        }).bounds(left, footer - 24, actionWidth, 20).build());
+        }).bounds(left, footer - 24, columnWidth, 20).build());
         openFolder.setTooltip(Tooltip.create(Component.translatable(KEY + ".open_tracks.hint")));
         refreshButton = addRenderableWidget(Button.builder(Component.translatable(KEY + ".refresh"), b -> {
             scan();
             loadIcons();
             refreshLists();
-        }).bounds(left + actionWidth + 4, footer - 24, actionWidth, 20).build());
-        logsButton = addRenderableWidget(Button.builder(Component.translatable(KEY + ".open_logs"), b -> {
-            try {
-                var logs = directory.resolve("logs");
-                java.nio.file.Files.createDirectories(logs);
-                Util.getPlatform().openPath(logs);
-            } catch (java.io.IOException | RuntimeException e) {
-                MusicToastEnhanced.LOGGER.warn("Could not open Minecraft logs directory", e);
-            }
-        }).bounds(left + 2 * (actionWidth + 4), footer - 24,
-                actionsWidth - 2 * (actionWidth + 4), 20).build());
-        logsButton.setTooltip(Tooltip.create(Component.translatable(KEY + ".open_logs.hint")));
+        }).bounds(left + columnWidth + 8, footer - 24, columnWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> {
             ToastPreferences.set(directory, ToastPreferences.get(directory).withMusicPacks(order));
             if (minecraft != null) io.github.pima95.musictoastenhanced.music.LocalPlayback.refresh(minecraft);
@@ -108,7 +95,7 @@ public final class MusicPacksScreen extends Screen {
     @Override public boolean mouseClicked(double x, double y, int button) {
         boolean result = super.mouseClicked(x, y, button);
         // Screen assigns focus after the click callback, so clear it here, not in onPress.
-        if (button == 0 && (getFocused() == openFolder || getFocused() == refreshButton || getFocused() == logsButton)) {
+        if (button == 0 && (getFocused() == openFolder || getFocused() == refreshButton)) {
             setFocused(null);
         }
         return result;

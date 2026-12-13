@@ -61,7 +61,5 @@
   "options.musictoastenhanced.packs.missing": "Non trovato in tracks",
   "options.musictoastenhanced.packs.scan_error": "Impossibile leggere la cartella tracks",
   "options.musictoastenhanced.packs.preparing": "Preparazione audio...",
-  "options.musictoastenhanced.packs.playable": "Riproducibili: %s/%s",
-  "options.musictoastenhanced.packs.open_logs": "Apri log",
-  "options.musictoastenhanced.packs.open_logs.hint": "Apri i log dell'istanza; invia latest.log dopo un errore"
+  "options.musictoastenhanced.packs.playable": "Riproducibili: %s/%s"
 }

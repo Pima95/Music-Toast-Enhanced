@@ -157,3 +157,7 @@ Separate the converter from Minecraft to test real encoded fixtures. Resolve a t
 ## Phase 6G — instance-specific decoder setup
 
 User's runtime log confirms FFmpeg is not found, while local OGG preparation and playback succeed. Add explicit loader-specific setupFfmpeg Gradle tasks, manual executable override, and real Windows fixture conversion checks before reporting installation success. No changes to native audio scheduling, rendering or format selection. No silent downloads or installation on game launch. Verify on the user's Windows machine.
+
+## Phase 6H — portable desktop decoder and UI polish
+
+Local MP3/MP4/MOV playback validated with external FFmpeg. Package pinned upstream LGPL native archives as opaque resources for Windows x64, Linux x64/arm64 and macOS x64/arm64. Extract the selected CLI and shared libraries to private session temp storage on demand. Convert with CPU-only native Vorbis encoder. No first-run network download or system installation. Explicit external override remains. Bundled-only fixture test runs from Gradle check; clean-machine in-game tests and decoder license/source distribution review are release gates. Hide enhanced and scrolling toast at effective MUSIC volume zero. Remove Open logs and its translations, retain normal logging and failure tooltip. Next design phase: import music via authorized direct links, not yet implemented.

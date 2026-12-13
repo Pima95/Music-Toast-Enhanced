@@ -61,7 +61,5 @@
   "options.musictoastenhanced.packs.missing": "Not found in tracks",
   "options.musictoastenhanced.packs.scan_error": "Could not read tracks folder",
   "options.musictoastenhanced.packs.preparing": "Preparing audio...",
-  "options.musictoastenhanced.packs.playable": "Playable: %s/%s (see log)",
-  "options.musictoastenhanced.packs.open_logs": "Open logs",
-  "options.musictoastenhanced.packs.open_logs.hint": "Open this instance's logs folder; send latest.log after a failed track"
+  "options.musictoastenhanced.packs.playable": "Playable: %s/%s"
 }

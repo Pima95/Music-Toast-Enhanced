@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+package io.github.pima95.musictoastenhanced.audio;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.Locale;
+import java.util.zip.ZipInputStream;
+
+/** Extract the packaged CLI and companion libraries, never loading JNI into the game.
+ * No runtime downloads or system installation. */
+public final class BundledFfmpeg {
+    public static final String VERSION = "8.1.2-1.5.14";
+    private static Path executable;
+    private static final long LIMIT = 512L * 1024 * 1024;
+    private BundledFfmpeg() {}
+
+    public static String platform() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+        boolean x64 = arch.equals("amd64") || arch.equals("x86_64");
+        boolean arm = arch.equals("aarch64") || arch.equals("arm64");
+        if (os.contains("win") && x64) return "windows-x86_64";
+        if (os.contains("linux") && (x64 || arm)) return "linux-" + (x64 ? "x86_64" : "arm64");
+        if (os.contains("mac") && (x64 || arm)) return "macosx-" + (x64 ? "x86_64" : "arm64");
+        return null;
+    }
+
+    public static synchronized Path resolve() throws IOException {
+        if (executable != null) return executable;
+        String platform = platform();
+        if (platform == null) return null;
+        InputStream resource = BundledFfmpeg.class.getResourceAsStream(
+                "/mte-decoder/ffmpeg-" + VERSION + "-" + platform + ".jar");
+        if (resource == null) return null;
+        String prefix = "org/bytedeco/ffmpeg/" + platform + "/";
+        String executableName = platform.startsWith("windows") ? "ffmpeg.exe" : "ffmpeg";
+        Path directory = Files.createTempDirectory("mte-decoder-");
+        directory.toFile().deleteOnExit();
+        Path cli = directory.resolve(executableName);
+        boolean success = false;
+        long total = 0;
+        try (var zip = new ZipInputStream(new BufferedInputStream(resource))) {
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if (entry.isDirectory() || !entry.getName().startsWith(prefix)) continue;
+                String name = entry.getName().substring(prefix.length());
+                if (!name.matches("[A-Za-z0-9._+-]+")) continue;
+                boolean nativeFile = name.equals(executableName) || name.endsWith(".dll")
+                        || name.endsWith(".dylib") || name.matches(".+\\.so(?:\\.[0-9]+)*");
+                if (!nativeFile) continue;
+                Path out = directory.resolve(name);
+                if (Files.exists(out)) throw new IOException("Duplicate decoder resource: " + name);
+                out.toFile().deleteOnExit();
+                try (var stream = Files.newOutputStream(out, StandardOpenOption.CREATE_NEW)) {
+                    byte[] buf = new byte[65536];
+                    for (int n; (n = zip.read(buf)) >= 0;) {
+                        total += n;
+                        if (total > LIMIT) throw new IOException("Packaged decoder exceeds size limit");
+                        stream.write(buf, 0, n);
+                    }
+                }
+            }
+            if (!Files.isRegularFile(cli) || Files.size(cli) == 0)
+                throw new IOException("Packaged FFmpeg CLI missing for " + platform);
+            if (!platform.startsWith("windows") && !cli.toFile().setExecutable(true, true))
+                throw new IOException("Cannot make packaged decoder executable");
+            executable = cli;
+            success = true;
+            return cli;
+        } finally {
+            if (!success) {
+                try (var files = Files.list(directory)) {
+                    for (Path file : files.toList()) Files.deleteIfExists(file);
+                }
+                Files.deleteIfExists(directory);
+            }
+        }
+    }
+
+    public static synchronized boolean owns(String path) {
+        return executable != null && executable.toString().equals(path);
+    }
+
+    public static void configure(ProcessBuilder process, String path) {
+        if (!owns(path)) return;
+        String dir = Path.of(path).getParent().toString();
+        process.directory(Path.of(dir).toFile());
+        String platform = platform();
+        String key = platform.startsWith("windows") ? "PATH"
+                : platform.startsWith("macosx") ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH";
+        var env = process.environment();
+        String old = env.get(key);
+        env.put(key, dir + (old == null || old.isEmpty() ? "" : File.pathSeparator + old));
+    }
+}

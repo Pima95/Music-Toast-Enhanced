@@ -62,3 +62,7 @@ Hover the failure description of a selected pack to see its first decoder error;
 ## Phase 6G — required decoder setup
 
 For development on Windows, run :fabric:setupFfmpeg or :neoforge:setupFfmpeg once. This explicit action places a tested ffmpeg.exe in the actual loader run/tools directory. MP3, MP4 and MOV remain dependent on an available decoder. The mod never installs executables automatically.
+
+## Phase 6H — user-facing polish
+
+Both transient and interactive music toast renderers suppress drawing at effective music volume zero, without altering saved preferences. Music Packs exposes Open tracks folder and Refresh only; normal logs and failure tooltip remain. Supported desktop development builds use their embedded FFmpeg platform archive before system installations; explicit path override is retained. Link import is planned separately after bundled playback validation.

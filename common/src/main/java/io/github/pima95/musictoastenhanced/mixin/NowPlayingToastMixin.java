@@ -39,7 +39,13 @@ public abstract class NowPlayingToastMixin {
     // persistent inventory panel calls the static renderToast directly.
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void musictoastenhanced$hideDuplicateInventoryToast(GuiGraphics graphics, Font font, long time, CallbackInfo ci) {
-        if (InventoryToastOverlay.replacesTransientToast(Minecraft.getInstance())) ci.cancel();
+        Minecraft client = Minecraft.getInstance();
+        if (!musictoastenhanced$visible(client) || InventoryToastOverlay.replacesTransientToast(client)) ci.cancel();
+    }
+
+    @Unique private static boolean musictoastenhanced$visible(Minecraft client) {
+        return client.options.showNowPlayingToast().get()
+                && client.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) > 0;
     }
 
     @Unique private static String musictoastenhanced$lastKey;
@@ -69,6 +75,11 @@ public abstract class NowPlayingToastMixin {
     @Inject(method = "renderToast", at = @At("HEAD"), cancellable = true)
     private static void musictoastenhanced$renderFixed(GuiGraphics graphics, Font font, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
+        // Cancel the vanilla fallback too, not just the custom renderer.
+        if (!musictoastenhanced$visible(client)) {
+            ci.cancel();
+            return;
+        }
         MusicToastControls inventory = InventoryToastOverlay.active(client.screen);
         boolean inInventory = inventory != null;
         PauseScreen screen = client.screen instanceof PauseScreen pause ? pause : null;
@@ -80,9 +91,6 @@ public abstract class NowPlayingToastMixin {
             if (controls == null || !controls.renderingPauseToast()) return;
         }
 
-        // Scope the idle state to enhanced panels; never alter transient vanilla notifications.
-        if (!client.options.showNowPlayingToast().get()
-                || client.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0) return;
         var instance = ((MusicManagerAccessor) client.getMusicManager()).musictoastenhanced$getCurrentMusic();
         boolean idle = instance == null || !client.getSoundManager().isActive(instance);
         Component title = idle ? Component.translatable("gui.musictoastenhanced.idle")
