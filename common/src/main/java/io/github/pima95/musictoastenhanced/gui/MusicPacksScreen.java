@@ -180,6 +180,8 @@ public final class MusicPacksScreen extends Screen {
     }
 
     private void refreshLists() {
+        double availableScroll = available.scrollAmount();
+        double selectedScroll = selected.scrollAmount();
         available.setSelected(null);
         selected.setSelected(null);
         var all = new ArrayList<String>();
@@ -188,6 +190,9 @@ public final class MusicPacksScreen extends Screen {
         available.replaceEntries(all.stream().filter(id -> !order.contains(id)).map(id -> new PackEntry(id, false)).toList());
         // Retain unavailable selected IDs: a temporarily missing disk/folder does not erase the preference.
         selected.replaceEntries(order.stream().map(id -> new PackEntry(id, true)).toList());
+        // Retain independent scroll positions, clamped to the new list lengths.
+        available.setScrollAmount(availableScroll);
+        selected.setScrollAmount(selectedScroll);
     }
 
     private void transfer(String id, boolean fromSelected) {
@@ -228,7 +233,14 @@ public final class MusicPacksScreen extends Screen {
             setX(x);
             centerListVertically = false;
         }
-        @Override public int getRowWidth() { return Math.max(1, getWidth() - 8); }
+        // Like vanilla TransferableSelectionList, the scrollbar belongs to this
+        // narrow column, not to the default full-width selection-list geometry.
+        // Keep the entire scrollbar inside the widget's mouse hit rectangle.
+        @Override protected int scrollBarX() { return getX() + getWidth() - SCROLLBAR_WIDTH; }
+
+        // Entries are centered by AbstractSelectionList; reserve a real gutter
+        // on both sides so text/selection highlights cannot cover the scrollbar.
+        @Override public int getRowWidth() { return Math.max(1, getWidth() - 2 * (SCROLLBAR_WIDTH + 2)); }
     }
 
     private final class PackEntry extends ObjectSelectionList.Entry<PackEntry> {

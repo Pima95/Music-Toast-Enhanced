@@ -52,7 +52,6 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
             options.save();
             minecraft.setScreen(new ToastColorScreen(this, directory));
         }).width(150).build();
-        list.addSmall(List.<AbstractWidget>of(inventory, colorButton));
         Button packs = Button.builder(Component.translatable("options.musictoastenhanced.packs"), button -> {
             options.save();
             minecraft.setScreen(new MusicPacksScreen(this, directory));
@@ -64,7 +63,8 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
         }).width(150).build();
         shuffle.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
                 Component.translatable("options.musictoastenhanced.shuffle.hint")));
-        list.addSmall(List.<AbstractWidget>of(packs, shuffle));
+        list.addSmall(List.<AbstractWidget>of(inventory, shuffle));
+        list.addSmall(List.<AbstractWidget>of(colorButton, packs));
     }
 
     private static Component shuffleLabel(boolean enabled) {

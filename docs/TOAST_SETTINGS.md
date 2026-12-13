@@ -74,3 +74,7 @@ Personal playback uses a shuffled cycle across enabled local sources, with no re
 ## Phase 6J
 
 Shuffle: On/Off in Music Toast settings, saved independently of pack selection. On uses the existing random personal cycle and vanilla alternation. Off follows the selected list from top to bottom, including Minecraft as one slot per cycle and alphabetical tracks inside packs. Up/down arrows affect ordered playback. Previous/Forward keeps exact history. URL editor under Available is an editable GUI preview only; Add remains disabled until link import is implemented.
+
+## Phase 6K
+
+Inventory and Shuffle share a row. Color and Music Packs share the following row. Both pack columns align their native scrollbar with the inside right edge, reserve a row gutter and retain independent scroll positions when entries change. The URL editor remains a prototype.

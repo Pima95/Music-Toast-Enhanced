@@ -169,3 +169,7 @@ Select a folder with at least four distinct tracks and disable Minecraft tempora
 ## Phase 6J smoke test
 
 Switch Shuffle off, move a folder, a standalone track and Minecraft in Selected, Done, then use Next at the history tip: verify current track continues and new selections follow the updated order. Switch Shuffle on and verify random cycles. Restart and confirm saved mode and other settings persist. In Music Packs type/paste a URL, resize, refresh and check that the left footer row does not overlap list entries or existing buttons. Add is disabled; no network or disk import should happen. Verify English/Italian labels and keyboard focus.
+
+## Phase 6K smoke test
+
+Fill both Music Packs columns with more entries than fit on screen. Check the scrollbar at each column's right edge, drag each thumb with the left mouse button, release outside the column, wheel-scroll each list independently, transfer/reorder entries and refresh. Check short lists hide the scrollbar and resized windows keep the hit area aligned. Confirm Inventory/Shuffle are adjacent. URL Add remains disabled; no network request. See URL_IMPORT_DESIGN.md for the proposed link scope.

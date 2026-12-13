@@ -169,3 +169,7 @@ The maintainer reports bundled playback and the mute/menu changes working. Shuff
 ## Phase 6J — playback mode and URL UI prototype
 
 Add persisted Shuffle toggle in toast settings, default On for existing installations. On retains random local cycle and native alternation; Off follows selected pack order, including a single Minecraft slot if enabled, and stable alphabetical entry order within folders/ZIPs. Current playback/history remain intact, reordering affects the next new selection. Add native editable URL field and adjacent disabled Add button below Available; no import, requests, remote metadata, saved URL or playback until backend design is approved. No other multimedia mod dependencies.
+
+## Phase 6K — settings arrangement, native scrollbar geometry and URL design
+
+Place Inventory and Shuffle on the same row, Color and Music Packs on the next. Match the vanilla TransferableSelectionList approach by overriding scrollBarX for each narrow list and reserving row gutters. Keep native scrollbar rendering, mouse drag and wheel handling; preserve separate scroll positions after transfer/reorder/refresh. Proposed online source: YouTube single video and playlist links, with disc and jukebox icons respectively. Metadata enumeration is distinct from playback authorization; do not implement audio extraction or a hidden background YouTube player. Spotify excluded. See URL_IMPORT_DESIGN.md. No network backend added in this phase.
