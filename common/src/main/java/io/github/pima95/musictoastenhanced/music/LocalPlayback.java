@@ -40,6 +40,7 @@ public final class LocalPlayback {
     private static boolean initialized;
     private static final ShuffleCycle<ResourceLocation> SHUFFLE = new ShuffleCycle<>(new Random());
     private static boolean lastWasLocal;
+    private static String lastSequential;
     private static MusicInfo pinnedInfo;
     private static SoundInstance pinnedInstance;
     private LocalPlayback() {}
@@ -160,17 +161,28 @@ public final class LocalPlayback {
                 && t.sound().getLocation().toString().equals(target.soundId())).map(Track::sound).findFirst().orElse(null);
     }
 
-    /** Prefer a personal track first, alternate with native music if both are enabled. */
-    public static Track choose(boolean vanillaEnabled) {
+    /** Shuffle preserves native/local alternation. Ordered mode follows the selected list. */
+    public static Track choose(boolean vanillaEnabled, boolean shuffle) {
         var tracks = ready;
-        if (tracks.isEmpty() || (vanillaEnabled && lastWasLocal)) return null;
-        var selected = SHUFFLE.choose(tracks.stream().map(t -> t.sound().getPath()).toList());
-        return tracks.stream().filter(t -> t.sound().getPath().equals(selected)).findFirst().orElse(null);
+        if (tracks.isEmpty()) return null;
+        if (shuffle) {
+            if (vanillaEnabled && lastWasLocal) return null;
+            var selected = SHUFFLE.choose(tracks.stream().map(t -> t.sound().getPath()).toList());
+            return tracks.stream().filter(t -> t.sound().getPath().equals(selected)).findFirst().orElse(null);
+        }
+        Map<String, List<String>> byPack = new LinkedHashMap<>();
+        for (Track track : tracks)
+            byPack.computeIfAbsent(track.pack(), ignored -> new ArrayList<>()).add(track.sound().getPath().toString());
+        String nativeSlot = LocalTrackLibrary.MINECRAFT;
+        var sequence = PlaybackSequence.ordered(order, byPack, nativeSlot, nativeSlot, vanillaEnabled);
+        String selected = PlaybackSequence.next(sequence, lastSequential);
+        return tracks.stream().filter(t -> t.sound().getPath().toString().equals(selected)).findFirst().orElse(null);
     }
 
     public static void started(SoundInstance instance, MusicInfo info) {
         var local = track(instance);
         lastWasLocal = local != null;
+        lastSequential = local == null ? LocalTrackLibrary.MINECRAFT : local.sound().getPath().toString();
         if (local != null) {
             SHUFFLE.started(local.sound().getPath());
             pinnedInfo = info;

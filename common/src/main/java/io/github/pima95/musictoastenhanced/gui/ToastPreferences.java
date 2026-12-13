@@ -30,7 +30,7 @@ public final class ToastPreferences {
         public Size next() { return values()[(ordinal() + 1) % values().length]; }
     }
     public record Values(Corner corner, Size size, boolean inventory, int accent,
-            List<Integer> savedColors, boolean minecraftPackEnabled, List<String> musicPackOrder) {
+            List<Integer> savedColors, boolean minecraftPackEnabled, List<String> musicPackOrder, boolean shuffle) {
         public Values {
             savedColors = AccentPalette.personalColors(savedColors);
             var order = new ArrayList<>(LocalTrackLibrary.normalizeSelection(musicPackOrder));
@@ -40,6 +40,10 @@ public final class ToastPreferences {
             musicPackOrder = List.copyOf(order);
         }
         public Values(Corner corner, Size size, boolean inventory, int accent,
+                List<Integer> savedColors, boolean minecraftPackEnabled, List<String> musicPackOrder) {
+            this(corner, size, inventory, accent, savedColors, minecraftPackEnabled, musicPackOrder, true);
+        }
+        public Values(Corner corner, Size size, boolean inventory, int accent,
                 List<Integer> savedColors, boolean minecraftPackEnabled) {
             this(corner, size, inventory, accent, savedColors, minecraftPackEnabled, List.of());
         }
@@ -47,16 +51,19 @@ public final class ToastPreferences {
         public Values(Corner corner, Size size, boolean inventory, int accent) {
             this(corner, size, inventory, accent, List.of(), true);
         }
-        public Values withCorner(Corner next) { return new Values(next, size, inventory, accent, savedColors, minecraftPackEnabled, musicPackOrder); }
-        public Values withSize(Size next) { return new Values(corner, next, inventory, accent, savedColors, minecraftPackEnabled, musicPackOrder); }
-        public Values withInventory(boolean next) { return new Values(corner, size, next, accent, savedColors, minecraftPackEnabled, musicPackOrder); }
-        public Values withAccent(int next) { return new Values(corner, size, inventory, next & 0xFFFFFF, savedColors, minecraftPackEnabled, musicPackOrder); }
-        public Values withSavedColors(List<Integer> next) { return new Values(corner, size, inventory, accent, next, minecraftPackEnabled, musicPackOrder); }
-        public Values withMinecraftPackEnabled(boolean next) { return new Values(corner, size, inventory, accent, savedColors, next, musicPackOrder); }
+        public Values withCorner(Corner next) { return new Values(next, size, inventory, accent, savedColors, minecraftPackEnabled, musicPackOrder, shuffle); }
+        public Values withSize(Size next) { return new Values(corner, next, inventory, accent, savedColors, minecraftPackEnabled, musicPackOrder, shuffle); }
+        public Values withInventory(boolean next) { return new Values(corner, size, next, accent, savedColors, minecraftPackEnabled, musicPackOrder, shuffle); }
+        public Values withAccent(int next) { return new Values(corner, size, inventory, next & 0xFFFFFF, savedColors, minecraftPackEnabled, musicPackOrder, shuffle); }
+        public Values withSavedColors(List<Integer> next) { return new Values(corner, size, inventory, accent, next, minecraftPackEnabled, musicPackOrder, shuffle); }
+        public Values withMinecraftPackEnabled(boolean next) { return new Values(corner, size, inventory, accent, savedColors, next, musicPackOrder, shuffle); }
+        public Values withShuffle(boolean next) {
+            return new Values(corner, size, inventory, accent, savedColors, minecraftPackEnabled, musicPackOrder, next);
+        }
         public Values withMusicPacks(List<String> order) {
             var normalized = LocalTrackLibrary.normalizeSelection(order);
             return new Values(corner, size, inventory, accent, savedColors,
-                    normalized.contains(LocalTrackLibrary.MINECRAFT), normalized);
+                    normalized.contains(LocalTrackLibrary.MINECRAFT), normalized, shuffle);
         }
     }
     public static final Values DEFAULTS = new Values(Corner.TOP_LEFT, Size.LARGE);
@@ -71,7 +78,8 @@ public final class ToastPreferences {
                 AccentPalette.parse(p.getProperty("accent")),
                 AccentPalette.parsePersonalColors(p.getProperty("savedColors")),
                 !"false".equalsIgnoreCase(p.getProperty("minecraftPackEnabled", "true").trim()),
-                LocalTrackLibrary.parseSelection(p.getProperty("musicPackOrder")));
+                LocalTrackLibrary.parseSelection(p.getProperty("musicPackOrder")),
+                !"false".equalsIgnoreCase(p.getProperty("shuffle", "true").trim()));
     }
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
         if (value == null) return fallback;
@@ -87,6 +95,7 @@ public final class ToastPreferences {
         p.setProperty("savedColors", AccentPalette.serializePersonalColors(v.savedColors()));
         p.setProperty("minecraftPackEnabled", Boolean.toString(v.minecraftPackEnabled()));
         p.setProperty("musicPackOrder", LocalTrackLibrary.serializeSelection(v.musicPackOrder()));
+        p.setProperty("shuffle", Boolean.toString(v.shuffle()));
         return p;
     }
     public static Values get(Path gameDirectory) {

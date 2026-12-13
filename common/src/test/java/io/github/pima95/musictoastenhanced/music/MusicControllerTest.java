@@ -8,6 +8,30 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testPlaybackOrder() {
+        var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS;
+        check(prefs.shuffle(), "legacy config defaults to shuffle");
+        var orderedPrefs = prefs.withShuffle(false).withMusicPacks(List.of("folder:album", LocalTrackLibrary.MINECRAFT, "file:solo.ogg"));
+        check(!orderedPrefs.shuffle(), "pack update preserves ordered mode");
+        check(!orderedPrefs.withAccent(0x123456).withSize(io.github.pima95.musictoastenhanced.gui.ToastPreferences.Size.SMALL)
+                .withInventory(true).withSavedColors(List.of(0x123456)).withMinecraftPackEnabled(false).shuffle(), "other settings preserve mode");
+        check(io.github.pima95.musictoastenhanced.gui.ToastPreferences.parse(
+                io.github.pima95.musictoastenhanced.gui.ToastPreferences.serialize(orderedPrefs)).equals(orderedPrefs), "mode persists");
+        var tracks = java.util.Map.of("folder:album", List.of("a", "b"), "file:solo.ogg", List.of("c"));
+        var sequence = PlaybackSequence.ordered(orderedPrefs.musicPackOrder(), tracks, LocalTrackLibrary.MINECRAFT, "native", true);
+        check(sequence.equals(List.of("a", "b", "native", "c")), "ordered packs and native slot");
+        check(PlaybackSequence.next(sequence, null).equals("a"), "start at first");
+        check(PlaybackSequence.next(sequence, "a").equals("b"), "folder order");
+        check(PlaybackSequence.next(sequence, "b").equals("native"), "native slot");
+        check(PlaybackSequence.next(sequence, "c").equals("a"), "wrap to beginning");
+        var revised = PlaybackSequence.ordered(List.of("file:solo.ogg", "folder:album", LocalTrackLibrary.MINECRAFT), tracks,
+                LocalTrackLibrary.MINECRAFT, "native", false);
+        check(revised.equals(List.of("c", "a", "b")), "reorder and native disabled");
+        check(PlaybackSequence.next(revised, "b").equals("c"), "follow revised order");
+        check(PlaybackSequence.next(revised, "missing").equals("c"), "removed previous track");
+        check(PlaybackSequence.next(List.<String>of(), "a") == null, "empty sequence");
+    }
+
     private static void testShuffleAndHeaders() {
         var shuffle = new ShuffleCycle<String>(new java.util.Random(42));
         var tracks = List.of("folder/a", "folder/b", "zip/c", "single/d");
@@ -50,6 +74,7 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
+        testPlaybackOrder();
         testShuffleAndHeaders();
         var c = new MusicController(3);
         var first = new Object();

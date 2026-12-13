@@ -61,5 +61,11 @@
   "options.musictoastenhanced.packs.missing": "Not found in tracks",
   "options.musictoastenhanced.packs.scan_error": "Could not read tracks folder",
   "options.musictoastenhanced.packs.preparing": "Preparing audio...",
-  "options.musictoastenhanced.packs.playable": "Playable: %s/%s"
+  "options.musictoastenhanced.packs.playable": "Playable: %s/%s",
+  "options.musictoastenhanced.shuffle": "Shuffle: %s",
+  "options.musictoastenhanced.shuffle.hint": "On: random playback. Off: follow the selected pack order.",
+  "options.musictoastenhanced.packs.url": "Music URL",
+  "options.musictoastenhanced.packs.url.hint": "Paste URL...",
+  "options.musictoastenhanced.packs.add_url": "Add",
+  "options.musictoastenhanced.packs.add_url.pending": "URL import is not available yet."
 }

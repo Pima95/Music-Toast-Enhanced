@@ -57,7 +57,19 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
             options.save();
             minecraft.setScreen(new MusicPacksScreen(this, directory));
         }).width(150).build();
-        list.addSmall(List.<AbstractWidget>of(packs));
+        Button shuffle = Button.builder(shuffleLabel(prefs.shuffle()), button -> {
+            var current = ToastPreferences.get(directory);
+            ToastPreferences.set(directory, current.withShuffle(!current.shuffle()));
+            button.setMessage(shuffleLabel(!current.shuffle()));
+        }).width(150).build();
+        shuffle.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                Component.translatable("options.musictoastenhanced.shuffle.hint")));
+        list.addSmall(List.<AbstractWidget>of(packs, shuffle));
+    }
+
+    private static Component shuffleLabel(boolean enabled) {
+        return Component.translatable("options.musictoastenhanced.shuffle",
+                Component.translatable(enabled ? "options.on" : "options.off"));
     }
 
     private static Component inventoryLabel(boolean enabled) {

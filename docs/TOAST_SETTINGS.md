@@ -70,3 +70,7 @@ Both transient and interactive music toast renderers suppress drawing at effecti
 ## Phase 6I
 
 Personal playback uses a shuffled cycle across enabled local sources, with no repeats before each track has been played once except explicit history replay. The catalog order remains saved; it no longer dictates local playback order. Vanilla alternation and history are retained. The medium and small toast use the same animated note color and sprite as large (gray when idle). On compact hover, title and note disappear together to expose controls. Header geometry uses the effective size, including adaptive inventory overlays.
+
+## Phase 6J
+
+Shuffle: On/Off in Music Toast settings, saved independently of pack selection. On uses the existing random personal cycle and vanilla alternation. Off follows the selected list from top to bottom, including Minecraft as one slot per cycle and alphabetical tracks inside packs. Up/down arrows affect ordered playback. Previous/Forward keeps exact history. URL editor under Available is an editable GUI preview only; Add remains disabled until link import is implemented.

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -50,7 +51,9 @@ public final class MusicPacksScreen extends Screen {
     private static final AtomicLong ICON_SEQUENCE = new AtomicLong();
     private final Map<String, ResourceLocation> icons = new HashMap<>();
     private PackList available, selected;
-    private Button openFolder, refreshButton;
+    private Button openFolder, refreshButton, addUrlButton;
+    private EditBox urlField;
+    private String urlDraft = "";
 
     public MusicPacksScreen(Screen parent, Path directory) {
         super(Component.translatable(KEY + ".title"));
@@ -64,11 +67,28 @@ public final class MusicPacksScreen extends Screen {
         int columnWidth = Math.min(200, (width - 20) / 2);
         int left = (width - columnWidth * 2 - 8) / 2;
         int footer = height - 28;
-        int listHeight = Math.max(0, footer - 30 - 34);
+        // Reserve a footer row for the URL editor beneath Available, above existing buttons.
+        int listHeight = Math.max(0, footer - 60 - 34);
         available = addRenderableWidget(new PackList(columnWidth, listHeight, left, false));
         selected = addRenderableWidget(new PackList(columnWidth, listHeight, left + columnWidth + 8, true));
         loadIcons();
         refreshLists();
+
+        int urlY = footer - 48;
+        int addWidth = Math.min(64, Math.max(40, columnWidth / 3));
+        urlField = addRenderableWidget(new EditBox(font, left, urlY,
+                Math.max(1, columnWidth - addWidth - 4), 20,
+                Component.translatable(KEY + ".url")));
+        urlField.setMaxLength(2048);
+        urlField.setHint(Component.translatable(KEY + ".url.hint"));
+        urlField.setResponder(value -> urlDraft = value);
+        urlField.setValue(urlDraft);
+        urlField.moveCursorToStart(false);
+        addUrlButton = addRenderableWidget(Button.builder(Component.translatable(KEY + ".add_url"), button -> {
+            // UI prototype only. No network request, import, persistence or playback.
+        }).bounds(left + columnWidth - addWidth, urlY, addWidth, 20).build());
+        addUrlButton.active = false;
+        addUrlButton.setTooltip(Tooltip.create(Component.translatable(KEY + ".add_url.pending")));
 
         openFolder = addRenderableWidget(Button.builder(Component.translatable(KEY + ".open_tracks"), b -> {
             try { Util.getPlatform().openPath(LocalTrackLibrary.directory(directory)); }
@@ -199,7 +219,7 @@ public final class MusicPacksScreen extends Screen {
         g.drawCenteredString(font, Component.translatable("pack.selected.title"),
                 selected.getX() + selected.getWidth() / 2, 23, 0xFFFFFFFF);
         if (scanError) g.drawCenteredString(font, Component.translatable(KEY + ".scan_error"),
-                width / 2, height - 64, 0xFFFF7777);
+                width / 2, height - 87, 0xFFFF7777);
     }
 
     private final class PackList extends ObjectSelectionList<PackEntry> {

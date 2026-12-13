@@ -48,7 +48,8 @@ public abstract class MusicManagerMixin {
         if (MusicSelection.forcedHistory()) {
             result = manager.play(instance);
         } else {
-            var local = LocalPlayback.choose(MusicCommands.minecraftPackEnabled(minecraft));
+            var local = LocalPlayback.choose(MusicCommands.minecraftPackEnabled(minecraft),
+                    io.github.pima95.musictoastenhanced.gui.ToastPreferences.get(minecraft.gameDirectory.toPath()).shuffle());
             result = local == null ? manager.play(instance)
                     : MusicSelection.duringLocal(instance.getLocation().toString(), local.sound(), () -> manager.play(instance));
         }

@@ -165,3 +165,7 @@ Local MP3/MP4/MOV playback validated with external FFmpeg. Package pinned upstre
 ## Phase 6I — shuffle and compact note headers
 
 The maintainer reports bundled playback and the mute/menu changes working. Shuffle all playable selected personal tracks (root files, folder tracks and archive tracks) without replacement during a cycle; do not immediately repeat a track across cycles if alternatives exist. Only actual starts consume tracks. Historical Previous/Forward remains exact, vanilla/local alternation unchanged; list ordering remains a catalog preference, not the personal playback sequence. Reuse the animated note sprite and idle gray in every effective toast size; small hides both title and notes when hovered. No external media mod dependencies: maintain the bundled decoder. Link import is the next design task, not implemented in this phase.
+
+## Phase 6J — playback mode and URL UI prototype
+
+Add persisted Shuffle toggle in toast settings, default On for existing installations. On retains random local cycle and native alternation; Off follows selected pack order, including a single Minecraft slot if enabled, and stable alphabetical entry order within folders/ZIPs. Current playback/history remain intact, reordering affects the next new selection. Add native editable URL field and adjacent disabled Add button below Available; no import, requests, remote metadata, saved URL or playback until backend design is approved. No other multimedia mod dependencies.

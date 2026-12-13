@@ -165,3 +165,7 @@ The corrected MP3 fixture passed Base64 and SHA-256 validation in CI, but the Li
 ## Phase 6I smoke test
 
 Select a folder with at least four distinct tracks and disable Minecraft temporarily. Press Next through a full cycle and verify every track plays once before repeating, including the cycle boundary; repeat using selected ZIP and standalone tracks, then test Previous/Forward and Minecraft alternation. Refresh an unchanged selection and confirm no forced restart. Test medium/small in pause and inventory with a long title: note animation, gray idle note, no overlapping controls, and small hover hides/restores both note and title. Verify mute still hides all toast types. The next design phase is URL import.
+
+## Phase 6J smoke test
+
+Switch Shuffle off, move a folder, a standalone track and Minecraft in Selected, Done, then use Next at the history tip: verify current track continues and new selections follow the updated order. Switch Shuffle on and verify random cycles. Restart and confirm saved mode and other settings persist. In Music Packs type/paste a URL, resize, refresh and check that the left footer row does not overlap list entries or existing buttons. Add is disabled; no network or disk import should happen. Verify English/Italian labels and keyboard focus.

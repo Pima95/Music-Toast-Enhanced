@@ -61,5 +61,11 @@
   "options.musictoastenhanced.packs.missing": "Non trovato in tracks",
   "options.musictoastenhanced.packs.scan_error": "Impossibile leggere la cartella tracks",
   "options.musictoastenhanced.packs.preparing": "Preparazione audio...",
-  "options.musictoastenhanced.packs.playable": "Riproducibili: %s/%s"
+  "options.musictoastenhanced.packs.playable": "Riproducibili: %s/%s",
+  "options.musictoastenhanced.shuffle": "Casuale: %s",
+  "options.musictoastenhanced.shuffle.hint": "Attivo: ordine casuale. Disattivo: segue l'ordine dei pacchetti selezionati.",
+  "options.musictoastenhanced.packs.url": "Link musicale",
+  "options.musictoastenhanced.packs.url.hint": "Incolla link...",
+  "options.musictoastenhanced.packs.add_url": "Aggiungi",
+  "options.musictoastenhanced.packs.add_url.pending": "Importazione tramite link non ancora disponibile."
 }
