@@ -23,6 +23,21 @@ public final class MusicSelection {
 
     private MusicSelection() {}
 
+    public static boolean forcedHistory() {
+        Scope scope = NEXT.get();
+        return scope != null && scope.forcedSound != null;
+    }
+
+    public static <T> T duringLocal(String event, Sound sound, java.util.function.Supplier<T> start) {
+        Scope previous = NEXT.get();
+        Scope scope = new Scope();
+        scope.forcedEvent = event;
+        scope.forcedSound = sound;
+        NEXT.set(scope);
+        try { return start.get(); }
+        finally { if (previous == null) NEXT.remove(); else NEXT.set(previous); }
+    }
+
     public static void record(MusicTrack track) {
         RECENT.record(track.eventId(), track.soundId());
     }
@@ -44,6 +59,7 @@ public final class MusicSelection {
      * Bounded sampling handles weighted and nested events without caching stale sound objects.
      */
     static Sound findHistorical(SoundManager manager, ResourceLocation eventId, MusicTrack target) {
+        if (LocalPlayback.HISTORY_EVENT.equals(target.eventId())) return LocalPlayback.historical(target);
         WeighedSoundEvents event = manager.getSoundEvent(eventId);
         if (event == null || event.getWeight() <= 0) return null;
         RandomSource random = RandomSource.create();

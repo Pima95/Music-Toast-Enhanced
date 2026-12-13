@@ -16,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.JOrbisAudioStream;
+import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.server.packs.resources.Resource;
 
 /** One latest seek request. Decoder preparation is off-thread; OpenAL stays on its executor. */
@@ -76,8 +77,9 @@ public final class MusicSeek {
                 || ((MusicManagerAccessor) client.getMusicManager()).musictoastenhanced$getCurrentMusic() != instance
                 || MusicChannelController.liveHandle(client, instance) != handle || instance.getSound() == null) return;
         boolean streaming = instance.getSound().shouldStream();
-        var resource = client.getResourceManager().getResource(instance.getSound().getPath());
-        if (streaming && resource.isEmpty()) return;
+        var local = LocalPlayback.track(instance);
+        var resource = local == null ? client.getResourceManager().getResource(instance.getSound().getPath()) : java.util.Optional.<Resource>empty();
+        if (streaming && resource.isEmpty() && local == null) return;
         Request r = new Request(instance, handle, seconds, streaming);
         Request previous = CURRENT.getAndSet(r);
         if (previous != null) previous.cancel();
@@ -85,21 +87,20 @@ public final class MusicSeek {
             dispatch(client, r);
         } else {
             // No decoding or file I/O on the render or audio thread.
-            CompletableFuture.runAsync(() -> prepare(client, r, resource.orElseThrow()));
+            CompletableFuture.runAsync(() -> prepare(client, r, resource.orElse(null), local));
         }
     }
 
-    private static void prepare(Minecraft client, Request r, Resource resource) {
+    private static void prepare(Minecraft client, Request r, Resource resource, LocalPlayback.Track local) {
         if (r.cancelled()) return;
         PreparedAudioStream prepared = null;
         try {
-            var input = new BufferedInputStream(resource.open());
-            JOrbisAudioStream decoder;
-            try {
-                decoder = new JOrbisAudioStream(input);
-            } catch (IOException | RuntimeException e) {
-                input.close();
-                throw e;
+            AudioStream decoder;
+            if (local != null) decoder = local.audio().open();
+            else {
+                var input = new BufferedInputStream(resource.open());
+                try { decoder = new JOrbisAudioStream(input); }
+                catch (IOException | RuntimeException e) { input.close(); throw e; }
             }
             try {
                 prepared = PreparedAudioStream.prepare(decoder, r.seconds, r::cancelled);

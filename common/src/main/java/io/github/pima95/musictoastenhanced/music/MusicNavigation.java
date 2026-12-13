@@ -23,18 +23,20 @@ final class MusicNavigation {
         cursor = entries.size() - 1;
     }
 
-    Target previous(String event, boolean active) {
+    Target previous(String event, boolean active) { return previous(t -> t.eventId().equals(event), active); }
+    Target previous(java.util.function.Predicate<MusicTrack> allowed, boolean active) {
         for (int i = active ? cursor - 1 : cursor; i >= 0; i--) {
             MusicTrack track = entries.get(i);
-            if (track.eventId().equals(event)) return new Target(i, track);
+            if (allowed.test(track)) return new Target(i, track);
         }
         return null;
     }
 
-    Target forward(String event) {
+    Target forward(String event) { return forward(t -> t.eventId().equals(event)); }
+    Target forward(java.util.function.Predicate<MusicTrack> allowed) {
         for (int i = cursor + 1; i < entries.size(); i++) {
             MusicTrack track = entries.get(i);
-            if (track.eventId().equals(event)) return new Target(i, track);
+            if (allowed.test(track)) return new Target(i, track);
         }
         return null;
     }

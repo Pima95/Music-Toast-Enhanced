@@ -59,8 +59,9 @@ public final class MusicProgressTracker {
         ResourceLocation path = instance.getSound().getPath();
         var future = durations.get(path);
         if (future == null) {
-            var resource = client.getResourceManager().getResource(path);
-            future = resource.map(r -> CompletableFuture.supplyAsync(() -> {
+            var local = LocalPlayback.track(path);
+            var resource = local == null ? client.getResourceManager().getResource(path) : java.util.Optional.<net.minecraft.server.packs.resources.Resource>empty();
+            future = local != null ? CompletableFuture.completedFuture(local.audio().duration()) : resource.map(r -> CompletableFuture.supplyAsync(() -> {
                 try (var in = new BufferedInputStream(r.open())) {
                     return OggVorbisDuration.read(in);
                 } catch (IOException | RuntimeException e) {

@@ -58,6 +58,14 @@ public final class MusicController {
         return replayInstance == null ? navigation.forward(event) : null;
     }
 
+    MusicNavigation.Target previousTarget(java.util.function.Predicate<MusicTrack> allowed) {
+        return replayInstance == null ? navigation.previous(allowed, current != null) : null;
+    }
+
+    MusicNavigation.Target forwardTarget(java.util.function.Predicate<MusicTrack> allowed) {
+        return replayInstance == null ? navigation.forward(allowed) : null;
+    }
+
     boolean hasPendingReplay() {
         return replayInstance != null;
     }

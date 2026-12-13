@@ -42,3 +42,7 @@ Music Packs reads `tracks` on opening and Refresh. Single .ogg files and ordinar
 ## Phase 6B — media formats and ZIP icons
 
 The catalog accepts .ogg, .oga, .opus, .wav, .mp3, .mp4, .mov, .m4a, .aac, .flac, .aiff, .aif, .wma, .webm and .mka; extension recognition is not codec validation. ZIP archives are selectable packs, including audio in nested directories. A case-insensitive `item` substring in the image basename (PNG/JPG/JPEG/BMP/GIF) identifies an optional icon in a folder/ZIP. Root images take priority, then shortest path depth and lexical order. Icons are shown at 32×32, preserving aspect ratio, with fallback on invalid/oversized images. ZIPs are never extracted. Playback, conversion and video-audio demuxing remain pending.
+
+## Phase 6C — playback
+
+Done commits pack selection and starts asynchronous preparation. Local files play through the Minecraft MUSIC channel; when only local packs are selected they are not biome-restricted. Mixed selection alternates vanilla/local, with personal songs traversed in pack order. Existing music is not interrupted by selection changes. Unsupported or corrupt media is logged and skipped. OGG Vorbis and compatible PCM WAV/AIFF work without external software; other codecs use Java Sound where available or FFmpeg installed on PATH (override executable with -Dmusictoastenhanced.ffmpeg=...). MP4/MOV audio only. Converted WAV files are temporary, limited to 256 MiB per conversion, and marked for deletion on exit. GUI focus for mouse-clicked folder and refresh actions is cleared without disabling keyboard focus.

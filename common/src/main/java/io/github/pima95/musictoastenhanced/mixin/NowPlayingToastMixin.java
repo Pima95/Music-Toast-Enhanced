@@ -97,6 +97,8 @@ public abstract class NowPlayingToastMixin {
                 || instance.getSound() == SoundManager.INTENTIONALLY_EMPTY_SOUND) {
             return vanillaKey == null ? Component.translatable("gui.musictoastenhanced.idle") : getNowPlayingString(vanillaKey);
         }
+        var local = io.github.pima95.musictoastenhanced.music.LocalPlayback.track(instance);
+        if (local != null) return Component.literal(local.title());
         // Use the actually resolved resource ID, not the event or an assumed Minecraft namespace.
         var id = instance.getSound().getLocation();
         String key = id.toShortLanguageKey().replace('/', '.');

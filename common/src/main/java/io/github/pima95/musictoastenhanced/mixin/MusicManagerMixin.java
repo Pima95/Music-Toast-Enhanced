@@ -11,6 +11,9 @@ import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.MusicManager;
 import net.minecraft.client.sounds.MusicInfo;
+import net.minecraft.client.sounds.SoundEngine;
+import io.github.pima95.musictoastenhanced.music.LocalPlayback;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.sounds.SoundSource;
 import org.spongepowered.asm.mixin.Final;
@@ -27,13 +30,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MusicManagerMixin {
     @Shadow @Final private Minecraft minecraft;
     @Shadow private SoundInstance currentMusic;
+    @Shadow private int nextSongDelay;
+    @Unique private boolean musictoastenhanced$hadLocal;
     @Unique private boolean musictoastenhanced$tracksDirectoryInitialized;
 
     // Do not stop a track when deselecting a pack. Block all new manager starts
     // (natural transitions, context changes and explicit calls), not other sounds.
     @Inject(method = "startPlaying", at = @At("HEAD"), cancellable = true)
     private void musictoastenhanced$respectPackSelection(MusicInfo info, CallbackInfo ci) {
-        if (!MusicCommands.minecraftPackEnabled(minecraft)) ci.cancel();
+        if (!MusicCommands.minecraftPackEnabled(minecraft) && !LocalPlayback.available()) ci.cancel();
+    }
+
+    @Redirect(method = "startPlaying", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/sounds/SoundManager;play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;"))
+    private SoundEngine.PlayResult musictoastenhanced$playSelected(SoundManager manager, SoundInstance instance, MusicInfo info) {
+        SoundEngine.PlayResult result;
+        if (MusicSelection.forcedHistory()) {
+            result = manager.play(instance);
+        } else {
+            var local = LocalPlayback.choose(MusicCommands.minecraftPackEnabled(minecraft));
+            result = local == null ? manager.play(instance)
+                    : MusicSelection.duringLocal(instance.getLocation().toString(), local.sound(), () -> manager.play(instance));
+        }
+        if (result != SoundEngine.PlayResult.NOT_STARTED) LocalPlayback.started(instance, info);
+        return result;
+    }
+
+    @Redirect(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/Minecraft;getSituationalMusic()Lnet/minecraft/client/sounds/MusicInfo;"))
+    private MusicInfo musictoastenhanced$localContext(Minecraft client) {
+        return LocalPlayback.context(client, client.getSituationalMusic(), currentMusic);
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
@@ -45,6 +71,10 @@ public abstract class MusicManagerMixin {
                 MusicToastEnhanced.LOGGER.warn("Could not initialize local tracks directory", e);
             }
         }
+        LocalPlayback.ensure(minecraft);
+        boolean local = LocalPlayback.available();
+        if (local && !musictoastenhanced$hadLocal && currentMusic == null) nextSongDelay = 0;
+        musictoastenhanced$hadLocal = local;
         if (currentMusic != null) MusicCommands.advanceAfterEnd(minecraft, currentMusic);
     }
 
@@ -60,7 +90,8 @@ public abstract class MusicManagerMixin {
             Sound resolved = instance.getSound();
             if (resolved != null && resolved != SoundManager.EMPTY_SOUND
                     && resolved != SoundManager.INTENTIONALLY_EMPTY_SOUND) {
-                observed = new MusicTrack(instance.getLocation().toString(),
+                observed = new MusicTrack(LocalPlayback.track(instance) == null
+                        ? instance.getLocation().toString() : LocalPlayback.HISTORY_EVENT,
                         resolved.getLocation().toString(), resolved.getPath().toString());
             }
         }

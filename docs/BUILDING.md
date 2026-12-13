@@ -125,3 +125,7 @@ Start the client and confirm `tracks` exists in the active game directory. Open 
 ## Phase 6B smoke test
 
 Place WAV/MP3/MP4/MOV/FLAC files and a ZIP with nested audio and `my_item.png` in tracks; Refresh. Check individual entries, ZIP track count, custom icon, hover arrows, order, Done/Cancel and restart. Try invalid ZIP/image, missing logo, upper-case extensions and remove/re-add ZIP. No playback yet. Catalog regression checks include ZIP member stream reading, path traversal rejection, icon scaling, and format recognition.
+
+## Phase 6C smoke test
+
+Select only a WAV and OGG, Done, open pause and click Next; wait for Local music prepared/ready logs. Confirm title, duration, pause/resume, seek, previous/next, natural end and silent biome playback. Test mixed Minecraft/local and remove an active pack; the current song should finish and no deselected track should be chosen. Install FFmpeg on PATH for MP3/MP4/MOV/FLAC where Java Sound cannot decode them. Test ZIP tracks, invalid media and resource reload. Check folder and refresh buttons lose white focus border after mouse-out while keyboard navigation still works. CI is not runtime validation.

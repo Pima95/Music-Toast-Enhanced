@@ -20,7 +20,8 @@
     "ContainerBoundsAccessor",
     "RecipeBookBoundsAccessor",
     "InventoryRenderMixin",
-    "InventoryMouseMixin"
+    "InventoryMouseMixin",
+    "SoundBufferLibraryMixin"
   ],
   "injectors": {
     "defaultRequire": 1

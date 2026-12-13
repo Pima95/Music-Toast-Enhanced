@@ -23,10 +23,17 @@ public final class MusicCommands {
     }
 
     private static MusicInfo context(Minecraft minecraft) {
-        if (!minecraftPackEnabled(minecraft)) return null;
+        if (!minecraftPackEnabled(minecraft) && !LocalPlayback.available()) return null;
         if (minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0.0F) return null;
-        MusicInfo info = minecraft.getSituationalMusic();
+        MusicInfo info = LocalPlayback.context(minecraft, minecraft.getSituationalMusic(), managed(minecraft.getMusicManager()));
         return info != null && info.music() != null && info.volume() > 0.0F ? info : null;
+    }
+
+    private static java.util.function.Predicate<MusicTrack> allowed(Minecraft client, MusicInfo info) {
+        String event = event(info).toString();
+        return track -> LocalPlayback.HISTORY_EVENT.equals(track.eventId())
+                ? LocalPlayback.selected(track.resourcePath())
+                : minecraftPackEnabled(client) && track.eventId().equals(event);
     }
 
     private static ResourceLocation event(MusicInfo info) {
@@ -44,7 +51,7 @@ public final class MusicCommands {
         MusicController controller = MusicController.getInstance();
         controller.reconcileReplay(managed(manager));
         if (controller.hasPendingReplay()) return;
-        var target = controller.forwardTarget(event(info).toString());
+        var target = controller.forwardTarget(allowed(minecraft, info));
         if (target != null) {
             replay(minecraft, info, target, "FORWARD");
             return;
@@ -60,7 +67,7 @@ public final class MusicCommands {
         if (info == null) return;
         MusicController controller = MusicController.getInstance();
         controller.reconcileReplay(managed(minecraft.getMusicManager()));
-        var target = controller.previousTarget(event(info).toString());
+        var target = controller.previousTarget(allowed(minecraft, info));
         if (target == null) {
             MusicToastEnhanced.LOGGER.info("Music PREVIOUS ignored: no earlier track for {}", event(info));
             return;
@@ -78,8 +85,8 @@ public final class MusicCommands {
         if (!controller.isObserved(ended) || controller.hasPendingReplay()
                 || minecraft.getSoundManager().isActive(ended)) return false;
         MusicInfo info = context(minecraft);
-        if (info == null || !event(info).equals(ended.getLocation())) return false;
-        var target = controller.forwardTarget(event(info).toString());
+        if (info == null || (LocalPlayback.track(ended) == null && !event(info).equals(ended.getLocation()))) return false;
+        var target = controller.forwardTarget(allowed(minecraft, info));
         return target != null && replay(minecraft, info, target, "AUTO_FORWARD");
     }
 
@@ -111,7 +118,7 @@ public final class MusicCommands {
         MusicController controller = MusicController.getInstance();
         SoundInstance instance = managed(minecraft.getMusicManager());
         boolean pending = controller.hasPendingReplay();
-        return new ControlState(info != null && !pending && controller.previousTarget(event(info).toString()) != null,
+        return new ControlState(info != null && !pending && controller.previousTarget(allowed(minecraft, info)) != null,
                 MusicChannelController.available(minecraft, instance),
                 info != null && !pending,
                 MusicChannelController.paused(minecraft, instance));
