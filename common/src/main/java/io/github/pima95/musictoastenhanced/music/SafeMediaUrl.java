@@ -83,6 +83,12 @@ public final class SafeMediaUrl {
         return List.copyOf(urls);
     }
 
+    public static final class HttpStatusException extends IOException {
+        private final int status;
+        HttpStatusException(int status) { super("HTTP " + status); this.status = status; }
+        public int status() { return status; }
+    }
+
     private static String line(InputStream in, int max, long deadline) throws IOException {
         var bytes = new ByteArrayOutputStream();
         while (bytes.size() <= max) {
@@ -91,9 +97,9 @@ public final class SafeMediaUrl {
             if (next == -1) throw new EOFException("Incomplete HTTP response");
             if (next == '\r') {
                 if (in.read() != '\n') throw new IOException("Malformed HTTP line");
-                return bytes.toString(StandardCharsets.US_ASCII);
+                return bytes.toString(StandardCharsets.ISO_8859_1);
             }
-            if (next < 32 && next != 9 || next > 126) throw new IOException("Malformed HTTP header");
+            if ((next < 32 && next != 9) || next == 127) throw new IOException("Malformed HTTP header");
             bytes.write(next);
         }
         throw new IOException("HTTP header too large");
@@ -150,60 +156,94 @@ public final class SafeMediaUrl {
                 if (ascii.getRawQuery() != null) target += "?" + ascii.getRawQuery();
                 if (!target.startsWith("/") || target.startsWith("//")) throw new IOException("Invalid request path");
                 String request = "GET " + target + " HTTP/1.1\r\nHost: " + uri.getHost()
-                        + "\r\nUser-Agent: MusicToastEnhanced/0.6 (explicit media import)"
+                        + "\r\nUser-Agent: MusicToastEnhanced/0.6 (https://github.com/Pima95/Music-Toast-Enhanced; explicit media import)"
                         + "\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n";
                 tls.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
                 tls.getOutputStream().flush();
                 try (var in = new BufferedInputStream(tls.getInputStream())) {
-                    String status = line(in, 1024, deadline);
-                    if (!status.matches("HTTP/1\\.[01] 200(?: .*)?"))
-                        throw new IOException("Server did not return HTTP 200; redirects are disabled");
-                    Map<String,String> headers = new HashMap<>();
-                    int headerBytes = 0;
-                    while (true) {
-                        String header = line(in, 4096, deadline);
-                        headerBytes += header.length() + 2;
-                        if (headerBytes > 16384) throw new IOException("HTTP headers too large");
-                        if (header.isEmpty()) break;
-                        int colon = header.indexOf(':');
-                        if (colon < 1) throw new IOException("Malformed HTTP header");
-                        String key = header.substring(0, colon).toLowerCase(Locale.ROOT);
-                        if (!key.matches("[a-z0-9-]+")) throw new IOException("Malformed HTTP header name");
-                        String value = header.substring(colon + 1).strip();
-                        if (headers.putIfAbsent(key, value) != null
-                                && Set.of("content-length","transfer-encoding","content-type","content-encoding").contains(key))
-                            throw new IOException("Ambiguous HTTP response");
-                    }
-                    String type = headers.getOrDefault("content-type", "").toLowerCase(Locale.ROOT).split(";",2)[0].strip();
-                    if (playlist(uri) ? !Set.of("text/plain","application/octet-stream","audio/x-mpegurl",
-                            "application/x-mpegurl","application/vnd.apple.mpegurl","audio/mpegurl").contains(type)
-                            : !(type.startsWith("audio/") || type.startsWith("video/")
-                            || Set.of("application/ogg","application/octet-stream").contains(type)))
-                        throw new IOException("Unexpected media content type");
-                    if (!"identity".equalsIgnoreCase(headers.getOrDefault("content-encoding","identity")))
-                        throw new IOException("Compressed HTTP response rejected");
-                    String transfer = headers.get("transfer-encoding");
-                    String length = headers.get("content-length");
-                    if (transfer != null) {
-                        if (length != null || !"chunked".equalsIgnoreCase(transfer)) throw new IOException("Unsupported HTTP framing");
-                        long total = 0;
-                        while (true) {
-                            String size = line(in, 64, deadline);
-                            // No chunk extensions or trailers are needed for direct media.
-                            if (!size.matches("[0-9a-fA-F]{1,8}")) throw new IOException("Invalid HTTP chunk");
-                            long n = Long.parseLong(size, 16);
-                            if (n == 0) return total;
-                            if (n > limit - total) throw new IOException("Download size limit exceeded");
-                            total += copy(in, output, n, deadline);
-                            if (!line(in, 0, deadline).isEmpty()) throw new IOException("Invalid chunk terminator");
-                        }
-                    }
-                    if (length == null || !length.matches("[0-9]{1,10}")) throw new IOException("Missing or invalid content length");
-                    long n = Long.parseLong(length);
-                    if (n <= 0 || n > limit) throw new IOException("Download size limit exceeded");
-                    return copy(in, output, n, deadline);
+                    return readResponse(uri, in, output, limit, deadline);
                 }
             }
         }
+    }
+
+    // Package-private for deterministic tests without an external server.
+    static long readResponse(URI uri, InputStream in, OutputStream output, long limit, long deadline) throws IOException {
+        String status = line(in, 1024, deadline);
+        if (!status.matches("HTTP/1\\.[01] [1-5][0-9]{2}(?: .*)?"))
+            throw new IOException("Malformed HTTP status");
+        int statusCode = Integer.parseInt(status.substring(9, 12));
+        if (statusCode != 200) throw new HttpStatusException(statusCode);
+        Map<String,String> headers = new HashMap<>();
+        int headerBytes = 0;
+        while (true) {
+            String header = line(in, 4096, deadline);
+            headerBytes += header.length() + 2;
+            if (headerBytes > 16384) throw new IOException("HTTP headers too large");
+            if (header.isEmpty()) break;
+            int colon = header.indexOf(':');
+            if (colon < 1) throw new IOException("Malformed HTTP header");
+            String key = header.substring(0, colon).toLowerCase(Locale.ROOT);
+            if (!key.matches("[a-z0-9-]+")) throw new IOException("Malformed HTTP header name");
+            String value = header.substring(colon + 1).strip();
+            if (headers.putIfAbsent(key, value) != null
+                    && Set.of("content-length","transfer-encoding","content-type","content-encoding").contains(key))
+                throw new IOException("Ambiguous HTTP response");
+        }
+        String type = headers.getOrDefault("content-type", "").toLowerCase(Locale.ROOT).split(";",2)[0].strip();
+        if (playlist(uri) ? !Set.of("text/plain","application/octet-stream","audio/x-mpegurl",
+                "application/x-mpegurl","application/vnd.apple.mpegurl","audio/mpegurl").contains(type)
+                : !(type.startsWith("audio/") || type.startsWith("video/")
+                || Set.of("application/ogg","application/octet-stream").contains(type)))
+            throw new IOException("Unexpected media content type");
+        if (!"identity".equalsIgnoreCase(headers.getOrDefault("content-encoding","identity")))
+            throw new IOException("Compressed HTTP response rejected");
+        String transfer = headers.get("transfer-encoding");
+        String length = headers.get("content-length");
+        if (transfer != null) {
+            if (length != null || !"chunked".equalsIgnoreCase(transfer)) throw new IOException("Unsupported HTTP framing");
+            long total = 0;
+            while (true) {
+                String size = line(in, 1024, deadline);
+                // Extensions are opaque and bounded by line(); never interpreted.
+                String digits = size.split(";", 2)[0].strip();
+                if (!digits.matches("[0-9a-fA-F]{1,8}")) throw new IOException("Invalid HTTP chunk");
+                long n = Long.parseLong(digits, 16);
+                if (n == 0) {
+                    int trailerBytes = 0;
+                    while (true) {
+                        String trailer = line(in, 4096, deadline);
+                        trailerBytes += trailer.length() + 2;
+                        if (trailerBytes > 8192) throw new IOException("HTTP trailers too large");
+                        if (trailer.isEmpty()) break;
+                    }
+                    if (total == 0) throw new IOException("Empty media response");
+                    return total;
+                }
+                if (n > limit - total) throw new IOException("Download size limit exceeded");
+                total += copy(in, output, n, deadline);
+                if (!line(in, 0, deadline).isEmpty()) throw new IOException("Invalid chunk terminator");
+            }
+        }
+        if (length == null) {
+            // HTTP/1.x permits connection-close framing. Keep the same byte and
+            // time limits, and never publish an empty or undecodable result.
+            long total = 0;
+            byte[] buffer = new byte[16384];
+            while (true) {
+                checkTime(deadline);
+                int n = in.read(buffer);
+                if (n < 0) break;
+                if (n > limit - total) throw new IOException("Download size limit exceeded");
+                output.write(buffer, 0, n);
+                total += n;
+            }
+            if (total == 0) throw new IOException("Empty media response");
+            return total;
+        }
+        if (!length.matches("[0-9]{1,10}")) throw new IOException("Invalid content length");
+        long n = Long.parseLong(length);
+        if (n <= 0 || n > limit) throw new IOException("Download size limit exceeded");
+        return copy(in, output, n, deadline);
     }
 }

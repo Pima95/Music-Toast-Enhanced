@@ -8,6 +8,39 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testHttpFraming() {
+        try {
+            var uri = SafeMediaUrl.parse("https://media.example.org/track.ogg");
+            String prefix = "HTTP/1.1 200 OK\r\nContent-Type: audio/ogg\r\n";
+            for (String response : List.of(
+                    prefix + "Content-Length: 4\r\n\r\nOggS",
+                    prefix + "Connection: close\r\n\r\nOggS",
+                    prefix + "Transfer-Encoding: chunked\r\n\r\n4;ext=1\r\nOggS\r\n0\r\nX-Trace: ok\r\n\r\n")) {
+                var out = new java.io.ByteArrayOutputStream();
+                long n = SafeMediaUrl.readResponse(uri, new java.io.ByteArrayInputStream(
+                        response.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)), out, 16,
+                        System.nanoTime() + 5_000_000_000L);
+                check(n == 4 && out.toString(java.nio.charset.StandardCharsets.US_ASCII).equals("OggS"), "HTTP body framing");
+            }
+            for (String bad : List.of(prefix + "Content-Length: 20\r\n\r\nOggS",
+                    prefix + "Content-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\nOggS",
+                    prefix + "Transfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+                    prefix + "\r\n01234567890123456789",
+                    "HTTP/1.1 302 Found\r\nLocation: https://other.example.org/track.ogg\r\n\r\n")) {
+                try {
+                    SafeMediaUrl.readResponse(uri, new java.io.ByteArrayInputStream(bad.getBytes(java.nio.charset.StandardCharsets.US_ASCII)),
+                            new java.io.ByteArrayOutputStream(), 16, System.nanoTime() + 5_000_000_000L);
+                    throw new AssertionError("Invalid response accepted");
+                } catch (java.io.IOException expected) {}
+            }
+            try {
+                SafeMediaUrl.readResponse(uri, new java.io.ByteArrayInputStream("HTTP/1.1 403 Forbidden\r\n\r\n".getBytes()),
+                        new java.io.ByteArrayOutputStream(), 16, System.nanoTime() + 5_000_000_000L);
+                throw new AssertionError("403 accepted");
+            } catch (SafeMediaUrl.HttpStatusException e) { check(e.status() == 403, "safe status diagnostic"); }
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+    }
+
     private static void testImportPolicy() {
         try {
             var good = SafeMediaUrl.parse("https://media.example.org/track.ogg");
@@ -120,6 +153,7 @@ public final class MusicControllerTest {
 
     public static void main(String[] args) {
         testImportPolicy();
+        testHttpFraming();
         testLocalStartPolicy();
         testPlaybackOrder();
         testShuffleAndHeaders();

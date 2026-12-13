@@ -71,5 +71,13 @@
   "options.musictoastenhanced.packs.url.invalid": "Link HTTPS diretto non valido.",
   "options.musictoastenhanced.packs.url.importing": "Importazione in corso...",
   "options.musictoastenhanced.packs.url.success": "Importazione completata.",
-  "options.musictoastenhanced.packs.url.failed": "Importazione non riuscita: link, formato o limiti."
+  "options.musictoastenhanced.packs.url.failed": "Importazione non riuscita: link, formato o limiti.",
+  "options.musictoastenhanced.packs.url.error.network": "Importazione fallita: risposta di rete non valida o limite di sicurezza.",
+  "options.musictoastenhanced.packs.url.error.tls": "Importazione fallita: connessione TLS non valida.",
+  "options.musictoastenhanced.packs.url.error.dns": "Importazione fallita: dominio non raggiungibile.",
+  "options.musictoastenhanced.packs.url.error.timeout": "Importazione fallita: tempo di risposta scaduto.",
+  "options.musictoastenhanced.packs.url.error.http": "Importazione fallita: HTTP %s.",
+  "options.musictoastenhanced.packs.url.error.decode": "Importazione fallita: audio non decodificabile.",
+  "options.musictoastenhanced.packs.url.error.storage": "Importazione fallita: memoria o file non accessibili.",
+  "options.musictoastenhanced.packs.url.error.invalid": "Importazione fallita: contenuto non valido."
 }

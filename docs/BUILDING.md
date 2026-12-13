@@ -181,3 +181,7 @@ In a world, select a playable local file or folder, set audible music/master sli
 ## Phase 7A smoke test
 
 Try the authorized direct OGG examples in SECURITY_MEDIA.md through Add. Imported files appear in Available; select and Done, then verify restart/offline playback and Shuffle/history. Try a static M3U playlist with absolute HTTPS media URLs. Test invalid HTTP, local paths and private destinations; no download or partial imported track should appear. Verify existing OGG/WAV/MP3/MP4/MOV and ZIP playback with bundledCodecTest, malformed files rejected, and vanilla icon. Do not use untrusted real media as a security test. Check CI before release.
+
+## Phase 7B smoke test
+
+Paste a direct HTTPS OGG URL, press Add, move the pointer away and verify Add no longer retains keyboard focus. On failure check the new category in the screen and latest.log (HTTP status, network, TLS, DNS, timeout, decoder, storage or invalid content). No full URL or query is logged. Retry the Wikimedia examples. All three 7A CI jobs passed; real live import still needs in-game validation.

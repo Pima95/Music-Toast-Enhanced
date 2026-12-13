@@ -17,18 +17,41 @@ public final class DirectMediaImport {
     private static final long STORAGE = 1024L * 1024 * 1024;
     private DirectMediaImport() {}
     public static boolean busy() { return BUSY.get(); }
-    public static boolean start(String url, Path gameDirectory, java.util.function.Consumer<Boolean> completion) {
+    public enum Failure { NETWORK, TLS, DNS, TIMEOUT, HTTP, DECODE, STORAGE, INVALID }
+    public record Result(Failure failure, int httpStatus) {
+        public boolean ok() { return failure == null; }
+    }
+    private static final class ImportFailure extends IOException {
+        final Failure failure;
+        final int status;
+        ImportFailure(Failure failure, int status) { super(failure.name()); this.failure = failure; this.status = status; }
+    }
+
+    public static boolean start(String url, Path gameDirectory, java.util.function.Consumer<Result> completion) {
         if (!BUSY.compareAndSet(false, true)) return false;
         Thread worker = new Thread(() -> {
-            boolean ok = false;
-            try { importUrl(url, gameDirectory); ok = true; }
-            catch (IOException | RuntimeException ignored) {
-                // Never log signed URLs, query strings, response data or remote names.
-            } finally { BUSY.set(false); completion.accept(ok); }
+            Result result = new Result(Failure.INVALID, 0);
+            try { importUrl(url, gameDirectory); result = new Result(null, 0); }
+            catch (ImportFailure e) { result = new Result(e.failure, e.status); }
+            catch (IOException | SecurityException e) { result = new Result(Failure.STORAGE, 0); }
+            catch (RuntimeException ignored) { /* fixed diagnostic, no raw exception or URL */ }
+            finally {
+                BUSY.set(false);
+                completion.accept(result);
+            }
         }, "Music Toast HTTPS import");
         worker.setDaemon(true);
         worker.start();
         return true;
+    }
+
+    private static long download(URI uri, OutputStream out, long limit) throws IOException {
+        try { return SafeMediaUrl.download(uri, out, limit); }
+        catch (SafeMediaUrl.HttpStatusException e) { throw new ImportFailure(Failure.HTTP, e.status()); }
+        catch (javax.net.ssl.SSLException e) { throw new ImportFailure(Failure.TLS, 0); }
+        catch (java.net.UnknownHostException e) { throw new ImportFailure(Failure.DNS, 0); }
+        catch (java.net.SocketTimeoutException e) { throw new ImportFailure(Failure.TIMEOUT, 0); }
+        catch (IOException e) { throw new ImportFailure(Failure.NETWORK, 0); }
     }
 
     private static String title(URI uri) {
@@ -71,8 +94,9 @@ public final class DirectMediaImport {
         List<URI> tracks;
         if (group) {
             var content = new ByteArrayOutputStream();
-            SafeMediaUrl.download(uri, content, SafeMediaUrl.PLAYLIST_LIMIT);
-            tracks = SafeMediaUrl.parsePlaylist(uri, content.toByteArray());
+            download(uri, content, SafeMediaUrl.PLAYLIST_LIMIT);
+            try { tracks = SafeMediaUrl.parsePlaylist(uri, content.toByteArray()); }
+            catch (IOException e) { throw new ImportFailure(Failure.INVALID, 0); }
         } else tracks = List.of(uri);
 
         String name = "MTE-" + title(uri) + "-" + UUID.randomUUID().toString().substring(0, 8);
@@ -89,12 +113,13 @@ public final class DirectMediaImport {
                 Path converted = null;
                 try {
                     try (var out = Files.newOutputStream(input, StandardOpenOption.CREATE_NEW)) {
-                        downloaded += SafeMediaUrl.download(track, out, Math.min(SafeMediaUrl.FILE_LIMIT, TOTAL - downloaded));
+                        downloaded += download(track, out, Math.min(SafeMediaUrl.FILE_LIMIT, TOTAL - downloaded));
                     }
-                    converted = FfmpegDecoder.convert(new LocalTrackLibrary.Source(input, null), gameDirectory);
+                    try { converted = FfmpegDecoder.convert(new LocalTrackLibrary.Source(input, null), gameDirectory); }
+                    catch (IOException | RuntimeException e) { throw new ImportFailure(Failure.DECODE, 0); }
                     double duration;
                     try (var in = new BufferedInputStream(Files.newInputStream(converted))) { duration = OggVorbisDuration.read(in); }
-                    if (!Double.isFinite(duration) || duration <= 0 || duration > 7200) throw new IOException("Invalid or oversized audio");
+                    if (!Double.isFinite(duration) || duration <= 0 || duration > 7200) throw new ImportFailure(Failure.DECODE, 0);
                     convertedBytes += Files.size(converted);
                     if (convertedBytes > TOTAL || used + convertedBytes > STORAGE) throw new IOException("Import storage quota reached");
                     String fileName = group ? String.format(Locale.ROOT, "%02d - %s.ogg", ++index, title(track)) : name + ".ogg";

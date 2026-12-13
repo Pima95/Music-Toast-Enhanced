@@ -9,3 +9,7 @@ Local inputs: canonical regular paths, reject symlinks/junctions where detected,
 - Public-domain C melodic: https://upload.wikimedia.org/wikipedia/commons/6/61/C_melodic.ogg — https://commons.wikimedia.org/wiki/File:C_melodic.ogg
 
 The source pages identify the original files and licenses; actual live HTTPS transfer in Minecraft must be tested. For playlist testing use a static text file with #EXTM3U followed by these two URLs, hosted on a public HTTPS server with a .m3u extension and a supported content type.
+
+## Phase 7B compatibility fix
+
+Accept bounded HTTP/1.x connection-close framing and chunk extensions/trailers, while still rejecting conflicting framing, oversized/empty responses, redirects, non-media content and private destinations. Identify the application with its project URL in User-Agent. Diagnostics are fixed categories and numeric HTTP status only, without URLs, response content or raw exceptions. No weakening of TLS or pinned peer checks. The user reported Import failed but supplied no live response/log, so the exact cause remains unconfirmed. Regression tests exercise HTTP response framing in memory, not actual external HTTPS transfer.

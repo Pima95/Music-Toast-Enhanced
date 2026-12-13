@@ -116,8 +116,10 @@ public final class MusicPacksScreen extends Screen {
     }
 
     private void updateAddUrl() {
-        if (addUrlButton != null)
+        if (addUrlButton != null) {
             addUrlButton.active = !urlDraft.isBlank() && !io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy();
+            if (!addUrlButton.active && getFocused() == addUrlButton) setFocused(null);
+        }
     }
 
     private void importLink() {
@@ -130,11 +132,17 @@ public final class MusicPacksScreen extends Screen {
         }
         var client = minecraft;
         boolean started = io.github.pima95.musictoastenhanced.music.DirectMediaImport.start(urlDraft, directory,
-                ok -> client.execute(() -> {
-                    importFailed = !ok;
-                    importStatus = Component.translatable(KEY + (ok ? ".url.success" : ".url.failed"));
+                result -> client.execute(() -> {
+                    importFailed = !result.ok();
+                    importStatus = result.ok() ? Component.translatable(KEY + ".url.success")
+                            : Component.translatable(KEY + ".url.error." + result.failure().name().toLowerCase(java.util.Locale.ROOT),
+                                    result.httpStatus());
+                    if (importFailed) MusicToastEnhanced.LOGGER.warn("Music URL import failed: category={}, HTTP={}",
+                            result.failure(), result.httpStatus());
                     if (client.screen == this) {
-                        if (ok) { urlField.setValue(""); scan(); loadIcons(); refreshLists(); }
+                        if (getFocused() == addUrlButton) setFocused(null);
+                        if (result.ok()) { urlField.setValue(""); scan(); loadIcons(); refreshLists(); }
+                        importWasBusy = false;
                         updateAddUrl();
                     }
                 }));
@@ -149,7 +157,7 @@ public final class MusicPacksScreen extends Screen {
     @Override public boolean mouseClicked(double x, double y, int button) {
         boolean result = super.mouseClicked(x, y, button);
         // Screen assigns focus after the click callback, so clear it here, not in onPress.
-        if (button == 0 && (getFocused() == openFolder || getFocused() == refreshButton)) {
+        if (button == 0 && (getFocused() == openFolder || getFocused() == refreshButton || getFocused() == addUrlButton)) {
             setFocused(null);
         }
         return result;

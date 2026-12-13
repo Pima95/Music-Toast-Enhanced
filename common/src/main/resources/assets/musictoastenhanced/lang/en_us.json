@@ -71,5 +71,13 @@
   "options.musictoastenhanced.packs.url.invalid": "Invalid direct HTTPS media link.",
   "options.musictoastenhanced.packs.url.importing": "Importing music...",
   "options.musictoastenhanced.packs.url.success": "Import complete.",
-  "options.musictoastenhanced.packs.url.failed": "Import failed: link, format or limits."
+  "options.musictoastenhanced.packs.url.failed": "Import failed: link, format or limits.",
+  "options.musictoastenhanced.packs.url.error.network": "Import failed: invalid network response or safety limit.",
+  "options.musictoastenhanced.packs.url.error.tls": "Import failed: TLS connection failed.",
+  "options.musictoastenhanced.packs.url.error.dns": "Import failed: host not found.",
+  "options.musictoastenhanced.packs.url.error.timeout": "Import failed: connection timed out.",
+  "options.musictoastenhanced.packs.url.error.http": "Import failed: HTTP %s.",
+  "options.musictoastenhanced.packs.url.error.decode": "Import failed: audio could not be decoded.",
+  "options.musictoastenhanced.packs.url.error.storage": "Import failed: storage or file access.",
+  "options.musictoastenhanced.packs.url.error.invalid": "Import failed: invalid content."
 }
