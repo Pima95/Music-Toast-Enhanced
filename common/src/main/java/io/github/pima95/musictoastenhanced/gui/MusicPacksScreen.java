@@ -227,6 +227,15 @@ public final class MusicPacksScreen extends Screen {
         private Component description() {
             if (builtin()) return Component.translatable(KEY + ".builtin");
             if (pack() == null) return Component.translatable(KEY + ".missing");
+            if (enabled && ToastPreferences.get(directory).musicPackOrder().contains(id)) {
+                var status = io.github.pima95.musictoastenhanced.music.LocalPlayback.status(id);
+                if (status != null) {
+                    if (status.preparing()) return Component.translatable(KEY + ".preparing");
+                    if (status.failed() > 0) return Component.translatable(KEY + ".playable", status.playable(), status.total());
+                } else if (io.github.pima95.musictoastenhanced.music.LocalPlayback.preparing()) {
+                    return Component.translatable(KEY + ".preparing");
+                }
+            }
             return pack().folder() ? Component.translatable(KEY + ".count", pack().tracks().size())
                     : Component.translatable(KEY + ".single");
         }
@@ -270,7 +279,9 @@ public final class MusicPacksScreen extends Screen {
             g.enableScissor(x + 35, y, x + 35 + textWidth, y + 32);
             try {
                 g.drawString(font, name(), x + 35, y + 1, exists(id) ? 0xFFFFFFFF : 0xFFFF7777);
-                g.drawString(font, description(), x + 35, y + 13, 0xFFD0D0D0);
+                var status = io.github.pima95.musictoastenhanced.music.LocalPlayback.status(id);
+                boolean failed = enabled && status != null && !status.preparing() && status.failed() > 0;
+                g.drawString(font, description(), x + 35, y + 13, failed ? 0xFFFFAA66 : 0xFFD0D0D0);
             } finally { g.disableScissor(); }
         }
 

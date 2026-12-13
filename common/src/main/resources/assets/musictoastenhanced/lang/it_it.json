@@ -59,5 +59,7 @@
   "options.musictoastenhanced.packs.count": "%s brani",
   "options.musictoastenhanced.packs.single": "Brano singolo",
   "options.musictoastenhanced.packs.missing": "Non trovato in tracks",
-  "options.musictoastenhanced.packs.scan_error": "Impossibile leggere la cartella tracks"
+  "options.musictoastenhanced.packs.scan_error": "Impossibile leggere la cartella tracks",
+  "options.musictoastenhanced.packs.preparing": "Preparazione audio...",
+  "options.musictoastenhanced.packs.playable": "Riproducibili: %s/%s"
 }

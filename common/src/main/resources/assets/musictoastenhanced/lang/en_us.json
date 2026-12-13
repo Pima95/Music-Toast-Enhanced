@@ -59,5 +59,7 @@
   "options.musictoastenhanced.packs.count": "%s tracks",
   "options.musictoastenhanced.packs.single": "Single track",
   "options.musictoastenhanced.packs.missing": "Not found in tracks",
-  "options.musictoastenhanced.packs.scan_error": "Could not read tracks folder"
+  "options.musictoastenhanced.packs.scan_error": "Could not read tracks folder",
+  "options.musictoastenhanced.packs.preparing": "Preparing audio...",
+  "options.musictoastenhanced.packs.playable": "Playable: %s/%s (see log)"
 }

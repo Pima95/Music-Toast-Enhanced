@@ -160,6 +160,18 @@ public final class LocalTrackLibrary {
         return IMAGES.contains(extension(leaf)) && stem(leaf).toLowerCase(Locale.ROOT).contains("item");
     }
 
+    /** Every selected entry is a source pack, including a root-level single file. */
+    public static List<Pack> selectedPacks(List<Pack> catalog, List<String> selected) {
+        var byId = new java.util.HashMap<String, Pack>();
+        for (Pack pack : catalog) byId.put(pack.id(), pack);
+        var result = new ArrayList<Pack>();
+        for (String id : normalizeSelection(selected)) {
+            Pack pack = byId.get(id);
+            if (pack != null) result.add(pack);
+        }
+        return List.copyOf(result);
+    }
+
     public static List<String> normalizeSelection(List<String> ids) {
         var unique = new LinkedHashSet<String>();
         if (ids != null) for (String id : ids) {

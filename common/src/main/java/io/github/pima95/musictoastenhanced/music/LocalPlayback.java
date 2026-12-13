@@ -26,6 +26,11 @@ public final class LocalPlayback {
     });
     private static final Map<ResourceLocation, Track> TRACKS = new ConcurrentHashMap<>();
     private static volatile List<Track> ready = List.of();
+    public record PackStatus(int total, int playable, int failed, boolean preparing) {}
+    private static volatile Map<String, PackStatus> statuses = Map.of();
+    private static boolean preparing;
+    public static PackStatus status(String id) { return statuses.get(id); }
+    public static boolean preparing() { return preparing; }
     private static List<String> order = List.of();
     private static volatile long generation;
     private static boolean initialized;
@@ -46,53 +51,72 @@ public final class LocalPlayback {
         var wanted = order;
         long ticket = ++generation;
         ready = ready.stream().filter(t -> wanted.contains(t.pack())).toList();
-        if (wanted.stream().allMatch(LocalTrackLibrary.MINECRAFT::equals)) {
+        statuses = Map.of();
+        preparing = wanted.stream().anyMatch(id -> !LocalTrackLibrary.MINECRAFT.equals(id));
+        if (!preparing) {
             ready = List.of();
             return;
         }
         var dir = client.gameDirectory.toPath();
         WORKER.execute(() -> {
             List<Track> next = new ArrayList<>();
+            Map<String, PackStatus> report = new LinkedHashMap<>();
             try {
-                var packs = LocalTrackLibrary.scan(dir);
-                for (String id : wanted) {
+                var packs = LocalTrackLibrary.selectedPacks(LocalTrackLibrary.scan(dir), wanted);
+                for (var pack : packs) report.put(pack.id(), new PackStatus(pack.tracks().size(), 0, 0, true));
+                publishStatus(client, ticket, report);
+                for (var pack : packs) {
                     if (ticket != generation) return;
-                    for (var pack : packs) {
-                        if (!pack.id().equals(id)) continue;
-                        Properties metadata;
-                        try { metadata = TrackMetadata.read(pack); }
-                        catch (IOException | IllegalArgumentException e) {
-                            MusicToastEnhanced.LOGGER.warn("Invalid track metadata for {}", pack.title(), e);
-                            metadata = new Properties();
-                        }
-                        for (var source : pack.tracks()) {
-                            if (ticket != generation) return;
-                            try {
-                                var track = prepare(pack.id(), source, TrackMetadata.title(metadata, source));
-                                next.add(track);
-                                var snapshot = List.copyOf(next);
-                                client.execute(() -> { if (ticket == generation) ready = snapshot; });
-                            } catch (IOException | RuntimeException e) {
-                                MusicToastEnhanced.LOGGER.warn("Local music skipped: {} ({})", source.name(), e.getMessage());
-                            }
-                        }
+                    Properties metadata;
+                    try { metadata = TrackMetadata.read(pack); }
+                    catch (IOException | IllegalArgumentException e) {
+                        MusicToastEnhanced.LOGGER.warn("Invalid track metadata for {}", pack.title(), e);
+                        metadata = new Properties();
                     }
+                    int playable = 0, failed = 0;
+                    for (var source : pack.tracks()) {
+                        if (ticket != generation) return;
+                        try {
+                            var track = prepare(pack.id(), source, TrackMetadata.title(metadata, source), dir);
+                            next.add(track);
+                            playable++;
+                        } catch (IOException | RuntimeException e) {
+                            failed++;
+                            MusicToastEnhanced.LOGGER.warn("Local music skipped: pack={}, file={} ({})",
+                                    pack.id(), source.name(), e.getMessage());
+                        }
+                        report.put(pack.id(), new PackStatus(pack.tracks().size(), playable, failed, true));
+                        publishStatus(client, ticket, report);
+                    }
+                    report.put(pack.id(), new PackStatus(pack.tracks().size(), playable, failed, false));
+                    publishStatus(client, ticket, report);
                 }
             } catch (IOException | RuntimeException e) {
                 MusicToastEnhanced.LOGGER.warn("Could not read local music library", e);
             }
             var snapshot = List.copyOf(next);
+            var finalReport = Map.copyOf(report);
             client.execute(() -> {
                 if (ticket == generation) {
+                    // Publish a complete playlist once, never a partial prefix that can repeat
+                    // while a later file is being decoded.
                     ready = snapshot;
-                    MusicToastEnhanced.LOGGER.info("Local music library ready: {} playable tracks", snapshot.size());
+                    statuses = finalReport;
+                    preparing = false;
+                    MusicToastEnhanced.LOGGER.info("Local music library ready: {} playable tracks, selected={}",
+                            snapshot.size(), wanted);
                 }
             });
         });
     }
 
-    private static Track prepare(String pack, LocalTrackLibrary.Source source, String title) throws IOException {
-        String identity = source.path() + "|" + source.entry() + "|" + Files.size(source.path())
+    private static void publishStatus(Minecraft client, long ticket, Map<String, PackStatus> report) {
+        var snapshot = Map.copyOf(report);
+        client.execute(() -> { if (ticket == generation) statuses = snapshot; });
+    }
+
+    private static Track prepare(String pack, LocalTrackLibrary.Source source, String title, java.nio.file.Path gameDirectory) throws IOException {
+        String identity = pack + "|" + source.path() + "|" + source.entry() + "|" + Files.size(source.path())
                 + "|" + Files.getLastModifiedTime(source.path()).toMillis();
         String key = UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString().replace("-", "");
         var id = ResourceLocation.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID, "local/" + key);
@@ -103,10 +127,10 @@ public final class LocalPlayback {
             TRACKS.put(sound.getPath(), updated);
             return updated;
         }
-        var audio = LocalAudio.prepare(source);
+        var audio = LocalAudio.prepare(source, gameDirectory);
         var track = new Track(pack, sound, title, audio);
         TRACKS.put(sound.getPath(), track);
-        MusicToastEnhanced.LOGGER.info("Local music prepared: {}", title);
+        MusicToastEnhanced.LOGGER.info("Local music prepared: pack={}, file={}, title={}", pack, source.name(), title);
         return track;
     }
 

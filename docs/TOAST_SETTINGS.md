@@ -50,3 +50,7 @@ Done commits pack selection and starts asynchronous preparation. Local files pla
 ## Phase 6D — display metadata and diagnostics
 
 Pack root tracks.properties can provide title.<exact relative media path> values. Embedded artist/album tags are not parsed by the mod in this increment. Both toast styles share title resolution. FFmpeg conversion uses CPU only with one decoder/encoder thread and reports the decoder error in latest.log. A JVM switch disables custom pack icons for comparison: -Dmusictoastenhanced.disablePackIcons=true. Custom icon allocation is capped at 128 per screen; others use the default icon.
+
+## Phase 6E — complete playlists
+
+Root-level files, folders and archives share one ordered selection queue. Changes are prepared off-thread and the full result is published together. Selected entries show preparation or playable/total count when failures occur. For non-native codecs FFmpeg converts to OGG Vorbis (requires libvorbis), not WAV; original sources remain unchanged. A portable FFmpeg may be installed in the active game directory's tools folder. It is not bundled or auto-downloaded.

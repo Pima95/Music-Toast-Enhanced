@@ -189,6 +189,15 @@ public final class MusicControllerTest {
             check(expanded.size() == 11, "multiple formats and one ZIP pack");
             var album = expanded.stream().filter(LocalTrackLibrary.Pack::archive).findFirst().orElseThrow();
             check(album.tracks().size() == 2, "ZIP audio only; unsafe member ignored");
+            var single = expanded.stream().filter(p -> p.id().equals("file:demo.mov")).findFirst().orElseThrow();
+            var ordered = LocalTrackLibrary.selectedPacks(expanded, List.of(single.id(), album.id(), "file:missing.wav", packs.getFirst().id()));
+            check(ordered.equals(List.of(single, album, packs.getFirst())), "selected singles and packs share one ordered queue");
+            check(single.tracks().size() == 1 && single.tracks().getFirst().entry() == null, "standalone MOV source");
+            try (var in = single.tracks().getFirst().open()) {
+                check(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).equals("catalog"), "standalone source can open");
+            }
+            check(LocalTrackLibrary.selectedPacks(expanded, List.of(single.id())).equals(List.of(single)), "single-only selection");
+            check(LocalTrackLibrary.selectedPacks(expanded, List.of(LocalTrackLibrary.MINECRAFT)).isEmpty(), "no unselected personal tracks");
             check(album.icon().name().equals("My_ITEM.PNG"), "case-insensitive icon detection");
             try (var in = album.tracks().getFirst().open()) {
                 check(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).equals("music/a.mp3"), "read ZIP member in place");

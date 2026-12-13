@@ -133,3 +133,7 @@ Select only a WAV and OGG, Done, open pause and click Next; wait for Local music
 ## Phase 6D smoke test
 
 Check scrolling notification and enhanced toast show the same readable names for local and vanilla tracks. ZIP with tracks.properties: title.<exact relative entry>=display title; use UTF-8 and Java properties escaping. Verify filename fallback. Try audio-bearing MOV with FFmpeg on PATH or -Dmusictoastenhanced.ffmpeg=C:/path/ffmpeg.exe; check logs for missing executable or no audio stream. Compare GPU timeout behavior with and without mod and with -Dmusictoastenhanced.disablePackIcons=true. Record latest.log, driver version and WATCHDOG dump if reproduced. No diagnosis of hardware from CI alone.
+
+## Phase 6E smoke test
+
+Select a root-level OGG only, then root WAV only; confirm natural start and Next. Select a root MOV and a ZIP MOV together with an OGG folder. Confirm each selected source is counted and plays; inspect per-pack status and latest.log for decoder errors. FFmpeg with libvorbis is required for MOV; place a trusted portable executable in tools/ffmpeg.exe under the active game directory or install on PATH. The converted temporary OGG is opened by the same native decoder as Minecraft music. Verify no audio stream produces a visible failure count rather than blocking the other entries.
