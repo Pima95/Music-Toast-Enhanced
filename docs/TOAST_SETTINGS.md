@@ -58,3 +58,7 @@ Root-level files, folders and archives share one ordered selection queue. Change
 ## Phase 6F — diagnostics
 
 Hover the failure description of a selected pack to see its first decoder error; Open logs opens the actual game's logs directory. Use the repository Windows setup script to install FFmpeg explicitly and place it in the chosen instance's tools directory. No executable is downloaded by the game. `-Dmusictoastenhanced.disableLocalAudio=true` disables local track preparation for isolation testing. It is not a permanent graphics driver fix.
+
+## Phase 6G — required decoder setup
+
+For development on Windows, run :fabric:setupFfmpeg or :neoforge:setupFfmpeg once. This explicit action places a tested ffmpeg.exe in the actual loader run/tools directory. MP3, MP4 and MOV remain dependent on an available decoder. The mod never installs executables automatically.

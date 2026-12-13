@@ -1,40 +1,85 @@
 # SPDX-License-Identifier: Apache-2.0
-# Run explicitly from PowerShell. Uses the user's WinGet installation; no auto-download by the mod.
-param([string]$GameDirectory = (Join-Path $env:APPDATA '.minecraft'))
+# Explicit Windows setup; does not run from the mod or automatically during a build.
+param(
+    [string]$GameDirectory = (Join-Path $env:APPDATA '.minecraft'),
+    [string]$FfmpegPath
+)
 $ErrorActionPreference = 'Stop'
+$game = [IO.Path]::GetFullPath($GameDirectory)
+$dest = Join-Path $game 'tools'
+$target = Join-Path $dest 'ffmpeg.exe'
+
 function Find-FFmpeg {
+    if ($FfmpegPath) {
+        if (-not (Test-Path -LiteralPath $FfmpegPath -PathType Leaf)) {
+            throw "Specified FFmpeg executable not found: $FfmpegPath"
+        }
+        return (Get-Item -LiteralPath $FfmpegPath).FullName
+    }
+    if (Test-Path -LiteralPath $target -PathType Leaf) { return $target }
     $cmd = Get-Command ffmpeg.exe -CommandType Application -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
-    $link = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\ffmpeg.exe'
-    if (Test-Path -LiteralPath $link) { return $link }
-    $packages = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
-    if (Test-Path -LiteralPath $packages) {
-        $exe = Get-ChildItem -LiteralPath $packages -Directory -Filter 'Gyan.FFmpeg*' |
-            ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Recurse -File -Filter ffmpeg.exe -ErrorAction SilentlyContinue } |
-            Select-Object -First 1
-        if ($exe) { return $exe.FullName }
+    if ($env:LOCALAPPDATA) {
+        $link = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\ffmpeg.exe'
+        if (Test-Path -LiteralPath $link -PathType Leaf) { return $link }
+        $packages = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
+        if (Test-Path -LiteralPath $packages -PathType Container) {
+            $exe = Get-ChildItem -LiteralPath $packages -Directory -Filter 'Gyan.FFmpeg*' |
+                ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Recurse -File -Filter ffmpeg.exe -ErrorAction SilentlyContinue } |
+                Select-Object -First 1
+            if ($exe) { return $exe.FullName }
+        }
     }
     return $null
 }
+
+function Invoke-CodecCheck([string]$Executable) {
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ('mte-codecs-' + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $temp | Out-Null
+    try {
+        foreach ($ext in @('mp3', 'mp4', 'mov')) {
+            $inputFile = Join-Path $temp ("test source." + $ext)
+            $outputFile = Join-Path $temp ("test result " + $ext + ".ogg")
+            $codec = if ($ext -eq 'mp3') { 'libmp3lame' } else { 'aac' }
+            & $Executable -nostdin -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=440:duration=1.5' -c:a $codec $inputFile
+            if ($LASTEXITCODE -ne 0) { throw "FFmpeg cannot generate $ext test media." }
+            & $Executable -nostdin -loglevel error -y -hwaccel none -threads 1 -protocol_whitelist 'file,pipe' -i $inputFile -map '0:a:0' -vn -sn -dn -ac 2 -ar 44100 -c:a libvorbis -q:a 5 -threads 1 -f ogg $outputFile
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $outputFile -PathType Leaf)) {
+                throw "FFmpeg cannot convert $ext to Ogg Vorbis."
+            }
+            if ((Get-Item -LiteralPath $outputFile).Length -le 44) { throw "Empty Ogg output for $ext." }
+            & $Executable -nostdin -loglevel error -xerror -i $outputFile -map '0:a:0' -f null -
+            if ($LASTEXITCODE -ne 0) { throw "FFmpeg cannot decode the resulting Ogg for $ext." }
+            Write-Host "PASS: $ext -> Ogg Vorbis"
+        }
+    } finally {
+        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host "Minecraft instance: $game"
+Write-Host "Required decoder path: $target"
 $exe = Find-FFmpeg
 if (-not $exe) {
     if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-        throw 'WinGet not available. Install a Windows build from https://ffmpeg.org/download.html'
+        throw 'WinGet not available. Install a Windows build from https://ffmpeg.org/download.html and run again with -FfmpegPath.'
     }
     & winget.exe install --id Gyan.FFmpeg --exact --source winget
+    $installCode = $LASTEXITCODE
     $exe = Find-FFmpeg
-    if (-not $exe) { throw 'FFmpeg not found after WinGet. Open a new terminal or install manually.' }
+    if (-not $exe) {
+        throw "FFmpeg not found after WinGet (exit $installCode). Check installation or supply -FfmpegPath with the full executable path."
+    }
 }
-$encoders = & $exe -hide_banner -encoders 2>&1 | Out-String
-if ($LASTEXITCODE -ne 0 -or $encoders -notmatch '\blibvorbis\b') { throw 'FFmpeg lacks the libvorbis encoder.' }
-$game = [IO.Path]::GetFullPath($GameDirectory)
-$dest = Join-Path $game 'tools'
+Write-Host "Found FFmpeg: $exe"
+& $exe -version
+if ($LASTEXITCODE -ne 0) { throw 'FFmpeg executable cannot run.' }
+Invoke-CodecCheck $exe
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
-$target = Join-Path $dest 'ffmpeg.exe'
-if ([IO.Path]::GetFullPath($exe) -ne $target) {
+if (-not [string]::Equals([IO.Path]::GetFullPath($exe), $target, [StringComparison]::OrdinalIgnoreCase)) {
     Copy-Item -LiteralPath $exe -Destination $target -Force
+    # The copied executable itself must work, including any external DLL requirements.
+    Invoke-CodecCheck $target
 }
-& $target -version
-if ($LASTEXITCODE -ne 0) { throw 'Portable FFmpeg failed. Use the original installed executable via the JVM override.' }
 Write-Host "FFmpeg available to Music Toast Enhanced: $target"
-Write-Host "Restart Minecraft or open Music Packs and press Done to retry failed tracks."
+Write-Host 'All three codec checks passed. Restart Minecraft or press Done in Music Packs to retry selected tracks.'

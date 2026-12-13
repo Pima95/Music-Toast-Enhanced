@@ -153,3 +153,7 @@ Unify ordered selected sources for root singles, folders and ZIPs. Publish the e
 ## Phase 6F — explicit FFmpeg setup and error visibility
 
 Separate the converter from Minecraft to test real encoded fixtures. Resolve a trusted explicit executable, instance tools folder, WinGet or absolute PATH entries; report absence clearly. Add user-initiated WinGet/portable setup script, Open logs and per-pack decoder errors. Local audio isolation JVM switch for crash diagnosis. External FFmpeg still required for non-native codecs. No crash root-cause claim without debugger and client logs.
+
+## Phase 6G — instance-specific decoder setup
+
+User's runtime log confirms FFmpeg is not found, while local OGG preparation and playback succeed. Add explicit loader-specific setupFfmpeg Gradle tasks, manual executable override, and real Windows fixture conversion checks before reporting installation success. No changes to native audio scheduling, rendering or format selection. No silent downloads or installation on game launch. Verify on the user's Windows machine.

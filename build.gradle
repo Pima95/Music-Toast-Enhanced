@@ -45,6 +45,26 @@ subprojects {
     tasks.named('check') {
         dependsOn tasks.named('musicHistoryTest')
     }
+    // Explicit, opt-in Windows setup for the actual development instance.
+    // Never install software as a side effect of building or launching Minecraft.
+    tasks.register('setupFfmpeg', Exec) {
+        group = 'development'
+        description = 'Install or locate FFmpeg and verify MP3/MP4/MOV conversion in this loader run directory (Windows)'
+        workingDir rootProject.projectDir
+        standardInput = System.in
+        def gameDir = project.file('run').absolutePath
+        def args = ['powershell.exe', '-NoProfile', '-File',
+                    rootProject.file('tools/Install-FFmpeg.ps1').absolutePath,
+                    '-GameDirectory', gameDir]
+        def explicit = providers.gradleProperty('ffmpegPath').orNull
+        if (explicit) args += ['-FfmpegPath', explicit]
+        commandLine args
+        doFirst {
+            if (!System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('win')) {
+                throw new GradleException('setupFfmpeg is Windows-only; install ffmpeg with libvorbis using your system package manager.')
+            }
+        }
+    }
     tasks.withType(Jar).configureEach {
         from(rootProject.file('LICENSE'))
     }

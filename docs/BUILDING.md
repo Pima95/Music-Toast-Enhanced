@@ -141,3 +141,15 @@ Select a root-level OGG only, then root WAV only; confirm natural start and Next
 ## Phase 6F — decoder setup and actual-media smoke checks
 
 On Windows run `powershell -File .\\tools\\Install-FFmpeg.ps1 -GameDirectory .\\fabric\\run` (or `neoforge\\run`, or the actual launcher instance). This explicitly installs Gyan.FFmpeg via WinGet if needed and copies a tested executable to the instance's tools folder. No install or download is initiated by the game. Restart or press Done to reprepare. Music Packs now has Open logs and a failure tooltip on the text of selected entries. Send the actual instance's logs/latest.log, not only Windows sysdata. `bash tools/test-codecs.sh` uses Java 21 and FFmpeg on PATH to generate and convert real MP3, MP4, MOV and ZIP MOV, checking output Vorbis duration. For graphics timeout A/B diagnosis use Java 21 and `-Dmusictoastenhanced.disableLocalAudio=true -Dmusictoastenhanced.disablePackIcons=true` or remove the mod; these are isolation switches, not a proven TDR fix.
+
+## Phase 6G — confirmed missing decoder on Windows
+
+A Fabric development log confirmed that the local catalog and OGG playback work, but MP3/MOV entries are skipped because FFmpeg is not found in the actual game directory or PATH. This is a dependency setup failure, not a biome or pack selection bug. From the repository root on Windows run:
+
+```powershell
+.\gradlew.bat :fabric:setupFfmpeg
+# or
+.\gradlew.bat :neoforge:setupFfmpeg
+```
+
+This explicit task invokes Install-FFmpeg.ps1 for the correct loader's run directory. It does not run automatically during build or runClient. It prints the exact required path, uses the existing portable decoder or WinGet, then tests genuine MP3, MP4 and MOV fixtures converted to Vorbis using the same options as the mod and verifies decoding of the output. If FFmpeg is installed elsewhere, pass `"-PffmpegPath=C:\path\to\ffmpeg.exe"`. For a custom launcher instance invoke the script directly with -GameDirectory. A successful setup must report PASS for all three formats and the final executable path. Press Done in Music Packs or restart the client. If a failed entry persists, inspect the new decoder error in latest.log rather than changing the playback scheduler again. This does not bundle FFmpeg or prove in-game playback; Windows setup still needs a local test.
