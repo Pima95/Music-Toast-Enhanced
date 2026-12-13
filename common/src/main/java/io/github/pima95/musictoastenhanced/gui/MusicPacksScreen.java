@@ -54,6 +54,9 @@ public final class MusicPacksScreen extends Screen {
     private Button openFolder, refreshButton, addUrlButton;
     private EditBox urlField;
     private String urlDraft = "";
+    private Component importStatus = Component.empty();
+    private boolean importFailed;
+    private boolean importWasBusy;
 
     public MusicPacksScreen(Screen parent, Path directory) {
         super(Component.translatable(KEY + ".title"));
@@ -81,14 +84,14 @@ public final class MusicPacksScreen extends Screen {
                 Component.translatable(KEY + ".url")));
         urlField.setMaxLength(2048);
         urlField.setHint(Component.translatable(KEY + ".url.hint"));
-        urlField.setResponder(value -> urlDraft = value);
+        urlField.setResponder(value -> { urlDraft = value; updateAddUrl(); });
         urlField.setValue(urlDraft);
         urlField.moveCursorToStart(false);
         addUrlButton = addRenderableWidget(Button.builder(Component.translatable(KEY + ".add_url"), button -> {
-            // UI prototype only. No network request, import, persistence or playback.
+            importLink();
         }).bounds(left + columnWidth - addWidth, urlY, addWidth, 20).build());
-        addUrlButton.active = false;
-        addUrlButton.setTooltip(Tooltip.create(Component.translatable(KEY + ".add_url.pending")));
+        updateAddUrl();
+        addUrlButton.setTooltip(Tooltip.create(Component.translatable(KEY + ".add_url.hint")));
 
         openFolder = addRenderableWidget(Button.builder(Component.translatable(KEY + ".open_tracks"), b -> {
             try { Util.getPlatform().openPath(LocalTrackLibrary.directory(directory)); }
@@ -110,6 +113,37 @@ public final class MusicPacksScreen extends Screen {
         }).bounds(left, footer, columnWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.cancel"), b -> onClose())
                 .bounds(left + columnWidth + 8, footer, columnWidth, 20).build());
+    }
+
+    private void updateAddUrl() {
+        if (addUrlButton != null)
+            addUrlButton.active = !urlDraft.isBlank() && !io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy();
+    }
+
+    private void importLink() {
+        if (minecraft == null) return;
+        try { io.github.pima95.musictoastenhanced.music.SafeMediaUrl.parse(urlDraft); }
+        catch (java.io.IOException e) {
+            importFailed = true;
+            importStatus = Component.translatable(KEY + ".url.invalid");
+            return;
+        }
+        var client = minecraft;
+        boolean started = io.github.pima95.musictoastenhanced.music.DirectMediaImport.start(urlDraft, directory,
+                ok -> client.execute(() -> {
+                    importFailed = !ok;
+                    importStatus = Component.translatable(KEY + (ok ? ".url.success" : ".url.failed"));
+                    if (client.screen == this) {
+                        if (ok) { urlField.setValue(""); scan(); loadIcons(); refreshLists(); }
+                        updateAddUrl();
+                    }
+                }));
+        if (started) {
+            importFailed = false;
+            importStatus = Component.translatable(KEY + ".url.importing");
+            importWasBusy = true;
+            updateAddUrl();
+        }
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
@@ -143,6 +177,27 @@ public final class MusicPacksScreen extends Screen {
         releaseIcons();
         // Optional diagnostic switch: isolate custom GPU texture uploads from playback.
         if (minecraft == null || Boolean.getBoolean("musictoastenhanced.disablePackIcons")) return;
+        // Use the built-in vanilla root pack.png, not an icon from an enabled third-party pack.
+        try {
+            var supplier = minecraft.getVanillaPackResources().getRootResource("pack.png");
+            if (supplier != null) try (var in = supplier.get()) {
+                byte[] bytes = in.readNBytes(4 * 1024 * 1024 + 1);
+                if (bytes.length <= 4 * 1024 * 1024) {
+                    int[] pixels = PackIconImage.decode(bytes);
+                    var id = ResourceLocation.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID,
+                            "vanilla_pack_icon/" + ICON_SEQUENCE.incrementAndGet());
+                    NativeImage image = new NativeImage(PackIconImage.SIDE, PackIconImage.SIDE, false);
+                    DynamicTexture texture = null;
+                    try {
+                        for (int y = 0; y < PackIconImage.SIDE; y++) for (int x = 0; x < PackIconImage.SIDE; x++)
+                            image.setPixel(x, y, pixels[y * PackIconImage.SIDE + x]);
+                        texture = new DynamicTexture(() -> id.toString(), image);
+                        minecraft.getTextureManager().register(id, texture);
+                        icons.put(LocalTrackLibrary.MINECRAFT, id);
+                    } catch (RuntimeException e) { if (texture != null) texture.close(); else image.close(); throw e; }
+                }
+            }
+        } catch (java.io.IOException | RuntimeException ignored) { /* default disc fallback */ }
         int loaded = 0;
         for (var pack : catalog.values()) {
             if (loaded >= 128) break;
@@ -217,6 +272,12 @@ public final class MusicPacksScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        boolean busy = io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy();
+        if (importWasBusy && !busy) {
+            scan(); loadIcons(); refreshLists();
+        }
+        importWasBusy = busy;
+        updateAddUrl();
         super.render(g, mouseX, mouseY, delta);
         g.drawCenteredString(font, title, width / 2, 8, 0xFFFFFFFF);
         g.drawCenteredString(font, Component.translatable("pack.available.title"),
@@ -225,6 +286,11 @@ public final class MusicPacksScreen extends Screen {
                 selected.getX() + selected.getWidth() / 2, 23, 0xFFFFFFFF);
         if (scanError) g.drawCenteredString(font, Component.translatable(KEY + ".scan_error"),
                 width / 2, height - 87, 0xFFFF7777);
+        else if (busy || !importStatus.getString().isBlank()) {
+            Component status = busy ? Component.translatable(KEY + ".url.importing") : importStatus;
+            g.drawCenteredString(font, font.plainSubstrByWidth(status.getString(), width - 12),
+                    width / 2, height - 87, importFailed ? 0xFFFF7777 : 0xFFD0D0D0);
+        }
     }
 
     private final class PackList extends ObjectSelectionList<PackEntry> {

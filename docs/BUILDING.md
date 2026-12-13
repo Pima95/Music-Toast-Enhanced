@@ -177,3 +177,7 @@ Fill both Music Packs columns with more entries than fit on screen. Check the sc
 ## Phase 6L smoke test
 
 In a world, select a playable local file or folder, set audible music/master sliders, and choose Constant to test automatic starts (native delay about five seconds after completion). Repeat with Frequent, allowing its native interval of up to ten minutes. Enter a world with an already-ready local catalog and no active song; mute/unmute while idle; select both Minecraft and local tracks in a silent biome with Shuffle on and off. Verify no forced vanilla start in an unavailable native context, no repeated timer resets and no interruption of a current track. Check latest.log for Local music library ready, Local music skipped, Music STARTED/ENDED; if idle persists provide that log and elapsed in-world time. Test native-only playback separately.
+
+## Phase 7A smoke test
+
+Try the authorized direct OGG examples in SECURITY_MEDIA.md through Add. Imported files appear in Available; select and Done, then verify restart/offline playback and Shuffle/history. Try a static M3U playlist with absolute HTTPS media URLs. Test invalid HTTP, local paths and private destinations; no download or partial imported track should appear. Verify existing OGG/WAV/MP3/MP4/MOV and ZIP playback with bundledCodecTest, malformed files rejected, and vanilla icon. Do not use untrusted real media as a security test. Check CI before release.

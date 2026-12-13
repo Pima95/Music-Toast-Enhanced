@@ -26,6 +26,9 @@ public final class LocalPlayback {
     });
     private static final Map<ResourceLocation, Track> TRACKS = new ConcurrentHashMap<>();
     private static volatile List<Track> ready = List.of();
+    // Bound lifetime cache; do not remove files which may still be playing.
+    private static long cachedBytes;
+    private static final long MAX_CACHE_BYTES = 1024L * 1024 * 1024;
     public record PackStatus(int total, int playable, int failed, boolean preparing, String error) {
         public PackStatus(int total, int playable, int failed, boolean preparing) {
             this(total, playable, failed, preparing, "");
@@ -85,6 +88,7 @@ public final class LocalPlayback {
                     for (var source : pack.tracks()) {
                         if (ticket != generation) return;
                         try {
+                            if (next.size() >= 512) throw new IOException("Selected track limit reached");
                             var track = prepare(pack.id(), source, TrackMetadata.title(metadata, source), dir);
                             next.add(track);
                             playable++;
@@ -130,6 +134,7 @@ public final class LocalPlayback {
     }
 
     private static Track prepare(String pack, LocalTrackLibrary.Source source, String title, java.nio.file.Path gameDirectory) throws IOException {
+        LocalTrackLibrary.verifyFile(source.path());
         String identity = pack + "|" + source.path() + "|" + source.entry() + "|" + Files.size(source.path())
                 + "|" + Files.getLastModifiedTime(source.path()).toMillis();
         String key = UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString().replace("-", "");
@@ -141,7 +146,15 @@ public final class LocalPlayback {
             TRACKS.put(sound.getPath(), updated);
             return updated;
         }
+        if (TRACKS.size() >= 512 || cachedBytes >= MAX_CACHE_BYTES)
+            throw new IOException("Session audio cache limit reached; restart to clear");
         var audio = LocalAudio.prepare(source, gameDirectory);
+        long bytes = Files.size(audio.converted());
+        if (bytes > MAX_CACHE_BYTES - cachedBytes) {
+            audio.discard();
+            throw new IOException("Session audio cache limit reached; restart to clear");
+        }
+        cachedBytes += bytes;
         var track = new Track(pack, sound, title, audio);
         TRACKS.put(sound.getPath(), track);
         MusicToastEnhanced.LOGGER.info("Local music prepared: pack={}, file={}, title={}", pack, source.name(), title);

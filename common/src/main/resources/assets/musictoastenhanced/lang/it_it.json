@@ -67,5 +67,9 @@
   "options.musictoastenhanced.packs.url": "Link musicale",
   "options.musictoastenhanced.packs.url.hint": "Incolla link...",
   "options.musictoastenhanced.packs.add_url": "Aggiungi",
-  "options.musictoastenhanced.packs.add_url.pending": "Importazione tramite link non ancora disponibile."
+  "options.musictoastenhanced.packs.add_url.hint": "Importa file HTTPS o playlist M3U statica. I file vengono salvati in tracks.",
+  "options.musictoastenhanced.packs.url.invalid": "Link HTTPS diretto non valido.",
+  "options.musictoastenhanced.packs.url.importing": "Importazione in corso...",
+  "options.musictoastenhanced.packs.url.success": "Importazione completata.",
+  "options.musictoastenhanced.packs.url.failed": "Importazione non riuscita: link, formato o limiti."
 }

@@ -18,3 +18,7 @@ The Data API does not provide an authorized raw audio stream. YouTube developer 
 - https://developers.google.com/youtube/terms/required-minimum-functionality
 
 No backend, API credentials, downloads, streaming, URL storage or playback is added by this phase. The Add button remains disabled pending the design decision.
+
+## Implemented phase 7A
+
+Explicit offline direct HTTPS import, and static M3U/M3U8 lists of up to 16 absolute HTTPS media URLs. No redirects, HLS, relative paths, IPv6-only hosts, dynamic manifests or YouTube/Spotify. Converted files live in tracks, with a generated MTE- prefix; a playlist is a folder pack. Add does not enable playback; select and Done. URLs are not retained or logged. See SECURITY_MEDIA.md for limits and residual risks.

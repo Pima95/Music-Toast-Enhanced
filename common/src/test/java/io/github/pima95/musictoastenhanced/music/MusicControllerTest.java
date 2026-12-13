@@ -8,6 +8,36 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testImportPolicy() {
+        try {
+            var good = SafeMediaUrl.parse("https://media.example.org/track.ogg");
+            check(SafeMediaUrl.extension(good).equals("ogg"), "direct extension");
+            for (String bad : List.of("file:///tmp/song.ogg", "http://example.org/song.ogg",
+                    "https://user@example.org/song.ogg", "https://127.0.0.1/song.ogg",
+                    "https://host.local/song.ogg", "https://example.org:8080/song.ogg",
+                    "https://example.org/song.exe", "https://example.org/song.ogg#x")) {
+                try { SafeMediaUrl.parse(bad); throw new AssertionError("accepted invalid URL"); }
+                catch (java.io.IOException expected) {}
+            }
+            for (String ip : List.of("127.0.0.1","10.0.0.1","169.254.169.254","192.168.1.1",
+                    "172.16.0.1","100.64.0.1","198.18.0.1","192.0.2.1","224.0.0.1","::1"))
+                check(!SafeMediaUrl.publicAddress(java.net.InetAddress.getByName(ip)), "private or reserved blocked");
+            check(SafeMediaUrl.publicAddress(java.net.InetAddress.getByName("8.8.8.8")), "public IPv4");
+            var list = SafeMediaUrl.parsePlaylist(good, ("#EXTM3U\n" + good + "\n"
+                    + "https://media.example.org/other.mp3\n" + good).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            check(list.size() == 2, "static playlist unique ordered items");
+            for (String bad : List.of("#EXT-X-VERSION:3\n" + good, "file:///tmp/song.ogg",
+                    "https://media.example.org/other.m3u", "../song.ogg")) {
+                try { SafeMediaUrl.parsePlaylist(good, bad.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    throw new AssertionError("accepted unsafe playlist"); }
+                catch (java.io.IOException expected) {}
+            }
+            check(io.github.pima95.musictoastenhanced.audio.FfmpegDecoder.format("mov").equals("mov"), "fixed MOV demuxer");
+            try { io.github.pima95.musictoastenhanced.audio.FfmpegDecoder.format("m3u"); throw new AssertionError("manifest decoder allowed"); }
+            catch (java.io.IOException expected) {}
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+    }
+
     private static void testLocalStartPolicy() {
         check(LocalStartPolicy.wake(true, false, true, true, false, true), "new ready catalog wakes scheduler");
         check(LocalStartPolicy.wake(true, true, true, false, false, true), "unmute wakes idle scheduler");
@@ -89,6 +119,7 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
+        testImportPolicy();
         testLocalStartPolicy();
         testPlaybackOrder();
         testShuffleAndHeaders();

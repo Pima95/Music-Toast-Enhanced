@@ -12,24 +12,21 @@ public final class FfmpegDecoder {
     private static final long LIMIT = 256L * 1024 * 1024;
     private FfmpegDecoder() {}
 
-    public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
+    public static synchronized Path convert(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
         Path input = null, output = null, diagnostics = null;
         Process process = null;
         boolean success = false;
         try {
-            if (source.entry() == null) {
-                if (!Files.isRegularFile(source.path(), LinkOption.NOFOLLOW_LINKS)) throw new IOException("Missing media file");
-                input = source.path();
-            } else {
-                input = Files.createTempFile("mte-input-", "." + source.extension());
-                try (var in = source.open(); var out = Files.newOutputStream(input)) {
-                    byte[] buf = new byte[65536];
-                    long total = 0;
-                    for (int n; (n = in.read(buf)) >= 0;) {
-                        total += n;
-                        if (total > LIMIT) throw new IOException("Archive audio exceeds 256 MiB");
-                        out.write(buf, 0, n);
-                    }
+            String format = format(source.extension());
+            // Copy via bounded, checked Source.open; no untrusted filenames passed to the CLI.
+            input = Files.createTempFile("mte-input-", "." + source.extension());
+            try (var in = source.open(); var out = Files.newOutputStream(input)) {
+                byte[] buf = new byte[65536];
+                long total = 0;
+                for (int n; (n = in.read(buf)) >= 0;) {
+                    total += n;
+                    if (total > LIMIT) throw new IOException("Media exceeds 256 MiB");
+                    out.write(buf, 0, n);
                 }
             }
             output = Files.createTempFile("mte-audio-", ".ogg");
@@ -37,19 +34,28 @@ public final class FfmpegDecoder {
             String executable = executable(gameDirectory);
             diagnostics = Files.createTempFile("mte-ffmpeg-", ".log");
             boolean bundled = BundledFfmpeg.owns(executable);
-            ProcessBuilder builder = new ProcessBuilder(executable, "-nostdin", "-loglevel", "error", "-y",
-                    "-hwaccel", "none", "-threads", "1",
-                    "-protocol_whitelist", "file,pipe", "-i", input.toAbsolutePath().toString(),
-                    "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "44100",
+            var command = new java.util.ArrayList<>(java.util.List.of(executable, "-nostdin", "-loglevel", "error", "-y",
+                    "-max_alloc", "67108864", "-hwaccel", "none", "-threads", "1",
+                    "-probesize", "8388608", "-analyzeduration", "10000000",
+                    "-protocol_whitelist", "file", "-format_whitelist", format, "-f", format));
+            if (format.equals("mov")) command.addAll(java.util.List.of("-enable_drefs", "0", "-use_absolute_path", "0"));
+            command.addAll(java.util.List.of("-i", input.toAbsolutePath().toString(),
+                    "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
+                    "-ac", "2", "-ar", "44100", "-t", "7201",
                     "-c:a", bundled ? "vorbis" : "libvorbis", "-strict", bundled ? "-2" : "normal",
                     "-q:a", "5", "-threads", "1", "-f", "ogg",
-                    "-fs", Long.toString(LIMIT), output.toAbsolutePath().toString())
+                    "-fs", Long.toString(128L * 1024 * 1024), output.toAbsolutePath().toString()));
+            ProcessBuilder builder = new ProcessBuilder(command)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(diagnostics.toFile());
             BundledFfmpeg.configure(builder, executable);
             process = builder.start();
-            if (!process.waitFor(120, TimeUnit.SECONDS)) throw new IOException("FFmpeg conversion timed out");
-            if (process.exitValue() != 0 || Files.size(output) <= 44 || Files.size(output) >= LIMIT - 65536) {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
+            while (!process.waitFor(200, TimeUnit.MILLISECONDS)) {
+                if (System.nanoTime() - deadline >= 0 || Files.size(diagnostics) > 65536)
+                    throw new IOException("FFmpeg time or diagnostic size limit exceeded");
+            }
+            if (process.exitValue() != 0 || Files.size(output) <= 44 || Files.size(output) >= 128L * 1024 * 1024 - 65536) {
                 String detail;
                 try (var in = Files.newInputStream(diagnostics)) {
                     detail = new String(in.readNBytes(4096), java.nio.charset.StandardCharsets.UTF_8)
@@ -57,6 +63,11 @@ public final class FfmpegDecoder {
                 }
                 throw new IOException("FFmpeg exit " + process.exitValue() + ": "
                         + (detail.isBlank() ? "No usable audio stream or output limit exceeded" : detail));
+            }
+            try (var in = new BufferedInputStream(Files.newInputStream(output))) {
+                double duration = OggVorbisDuration.read(in);
+                if (!Double.isFinite(duration) || duration <= 0 || duration > 7200)
+                    throw new IOException("Invalid or oversized decoded audio");
             }
             output.toFile().deleteOnExit();
             success = true;
@@ -73,10 +84,25 @@ public final class FfmpegDecoder {
                 try { process.waitFor(5, TimeUnit.SECONDS); }
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             }
-            if (source.entry() != null && input != null) Files.deleteIfExists(input);
+            if (input != null) Files.deleteIfExists(input);
             if (!success && output != null) Files.deleteIfExists(output);
             if (diagnostics != null) Files.deleteIfExists(diagnostics);
         }
+    }
+
+    public static String format(String extension) throws IOException {
+        return switch (extension) {
+            case "ogg", "oga", "opus" -> "ogg";
+            case "mp3" -> "mp3";
+            case "wav" -> "wav";
+            case "mp4", "mov", "m4a" -> "mov";
+            case "aac" -> "aac";
+            case "flac" -> "flac";
+            case "aiff", "aif" -> "aiff";
+            case "wma" -> "asf";
+            case "webm", "mka" -> "matroska";
+            default -> throw new IOException("Unsupported input format");
+        };
     }
 
     public static String executable(Path gameDirectory) throws IOException {

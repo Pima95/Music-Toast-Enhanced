@@ -36,6 +36,7 @@ public final class TrackMetadata {
             int dot = title.lastIndexOf('.');
             if (dot > 0) title = title.substring(0, dot);
         }
-        return title.replaceAll("[\\p{Cntrl}]", " ").strip();
+        title = title.replaceAll("[\\p{Cntrl}\\p{Cf}]", " ").strip();
+        return title.length() > 160 ? title.substring(0, 160) : title;
     }
 }

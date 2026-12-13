@@ -177,3 +177,7 @@ Place Inventory and Shuffle on the same row, Color and Music Packs on the next. 
 ## Phase 6L — automatic playback eligibility
 
 Frequent remains Minecraft's native frequency (up to ten minutes between songs); do not force Constant. Fix native-slot eligibility in mixed local/native selections: check actual situational music, positive context gain and a nonempty native event before choosing native; otherwise use the ready local catalog, including in ordered mode and history filtering. Wake the idle native scheduler when local preparation becomes ready, when entering a world with ready tracks, or on restoring audible music volume. Do not repeatedly reset normal gaps or interrupt a current song. The reported idle session has no runtime log; the fixed edge cases are plausible causes, not a confirmed reproduction. URL design remains separate.
+
+## Phase 7A — explicit direct-media import and local media hardening
+
+Implement HTTPS file and static M3U/M3U8 import with offline conversion and new disabled catalog entries. No YouTube extraction, Spotify, HLS or live radio yet. Read vanilla pack.png for the Minecraft icon. Apply bounded explicit-format conversion to all local files and archives, cap catalog entries and cached media, and add URL policy regressions. Security review and real network/platform tests remain release gates.

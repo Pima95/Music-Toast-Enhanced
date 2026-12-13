@@ -29,7 +29,17 @@ public final class LocalTrackLibrary {
     private static final Set<String> AUDIO = Set.of("ogg", "oga", "opus", "wav", "mp3", "mp4", "mov",
             "m4a", "aac", "flac", "aiff", "aif", "wma", "webm", "mka");
     private static final Set<String> IMAGES = Set.of("png", "jpg", "jpeg", "bmp", "gif");
-    private static final int MAX_ARCHIVE_ENTRIES = 10000;
+    public static final long MAX_MEDIA_BYTES = 256L * 1024 * 1024;
+    private static final int MAX_ARCHIVE_ENTRIES = 4096;
+    public static boolean supportsExtension(String extension) { return AUDIO.contains(extension); }
+
+    /** Reject linked paths and filesystem redirection; recheck on opening. */
+    public static void verifyFile(Path path) throws IOException {
+        Path normalized = path.toAbsolutePath().normalize();
+        if (!Files.isRegularFile(normalized, NO_LINKS) || !normalized.toRealPath().equals(normalized)
+                || Files.size(normalized) > MAX_MEDIA_BYTES)
+            throw new IOException("Missing, linked or oversized media file");
+    }
     private static final int MAX_ICON_BYTES = 4 * 1024 * 1024;
     private static final Comparator<String> NAME_ORDER = String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder());
 
@@ -38,13 +48,15 @@ public final class LocalTrackLibrary {
         public String name() { return entry == null ? path.getFileName().toString() : entry.substring(entry.lastIndexOf('/') + 1); }
         public String extension() { return LocalTrackLibrary.extension(name()); }
         public InputStream open() throws IOException {
-            if (!Files.isRegularFile(path, NO_LINKS)) throw new IOException("Missing or linked file: " + path);
+            verifyFile(path);
             if (entry == null) return Files.newInputStream(path, NO_LINKS);
             if (!safeEntry(entry)) throw new IOException("Unsafe ZIP entry");
             ZipFile zip = new ZipFile(path.toFile());
             try {
                 ZipEntry member = zip.getEntry(entry);
-                if (member == null || member.isDirectory()) throw new IOException("Missing ZIP member");
+                if (zip.size() > MAX_ARCHIVE_ENTRIES || member == null || member.isDirectory()
+                        || member.getSize() < 0 || member.getSize() > MAX_MEDIA_BYTES)
+                    throw new IOException("Missing or oversized ZIP member");
                 InputStream stream = zip.getInputStream(member);
                 return new FilterInputStream(stream) {
                     @Override public void close() throws IOException {
@@ -73,9 +85,12 @@ public final class LocalTrackLibrary {
     private LocalTrackLibrary() {}
 
     public static Path directory(Path gameDirectory) throws IOException {
-        Path root = gameDirectory.toAbsolutePath().normalize().resolve("tracks");
+        Path base = gameDirectory.toAbsolutePath().normalize();
+        Files.createDirectories(base);
+        Path root = base.toRealPath().resolve("tracks");
         Files.createDirectories(root);
-        if (!Files.isDirectory(root, NO_LINKS)) throw new IOException("tracks is not a normal directory");
+        if (!Files.isDirectory(root, NO_LINKS) || !root.toRealPath().equals(root))
+            throw new IOException("tracks is not a normal directory");
         return root;
     }
 
@@ -85,8 +100,12 @@ public final class LocalTrackLibrary {
         List<Pack> packs = new ArrayList<>();
         for (Path child : children(root)) {
             String name = child.getFileName().toString();
+            if (name.startsWith(".mte-import-")) continue;
             if (Files.isDirectory(child, NO_LINKS)) {
-                var files = children(child).stream().filter(LocalTrackLibrary::regular).toList();
+                if (!child.toRealPath().equals(child.toAbsolutePath().normalize())) continue;
+                List<Path> files;
+                try { files = children(child).stream().filter(LocalTrackLibrary::regular).toList(); }
+                catch (IOException | SecurityException ignored) { continue; }
                 var tracks = files.stream().filter(p -> audio(p.getFileName().toString()))
                         .map(p -> new Source(p, null)).toList();
                 var icon = files.stream().filter(p -> iconName(p.getFileName().toString()))
@@ -109,7 +128,8 @@ public final class LocalTrackLibrary {
     private static Pack scanArchive(Path archive) throws IOException {
         try (ZipFile zip = new ZipFile(archive.toFile())) {
             if (zip.size() > MAX_ARCHIVE_ENTRIES) throw new IOException("Too many archive entries");
-            var entries = zip.stream().filter(e -> !e.isDirectory() && safeEntry(e.getName()))
+            var entries = zip.stream().filter(e -> !e.isDirectory() && safeEntry(e.getName())
+                            && e.getSize() >= 0 && e.getSize() <= MAX_MEDIA_BYTES)
                     .map(ZipEntry::getName).distinct().sorted(NAME_ORDER).toList();
             var tracks = entries.stream().filter(LocalTrackLibrary::audio)
                     .map(e -> new Source(archive, e)).toList();
@@ -124,7 +144,7 @@ public final class LocalTrackLibrary {
     }
 
     private static boolean safeEntry(String name) {
-        if (name.isBlank() || name.startsWith("/") || name.contains("\\") || name.contains(":")
+        if (name.length() > 1024 || name.isBlank() || name.startsWith("/") || name.contains("\\") || name.contains(":")
                 || name.indexOf(0) >= 0) return false;
         for (String part : name.split("/", -1))
             if (part.isEmpty() || part.equals(".") || part.equals("..") || part.equals("__MACOSX")
@@ -134,14 +154,17 @@ public final class LocalTrackLibrary {
 
     private static List<Path> children(Path root) throws IOException {
         try (var stream = Files.list(root)) {
-            return stream.sorted(PATH_ORDER).toList();
+            var entries = stream.limit(MAX_ARCHIVE_ENTRIES + 1L).toList();
+            if (entries.size() > MAX_ARCHIVE_ENTRIES) throw new IOException("Too many directory entries");
+            return entries.stream().sorted(PATH_ORDER).toList();
         } catch (java.io.UncheckedIOException e) {
             throw e.getCause();
         }
     }
 
     private static boolean regular(Path p) {
-        return Files.isRegularFile(p, NO_LINKS) && Files.isReadable(p);
+        try { verifyFile(p); return Files.isReadable(p); }
+        catch (IOException | SecurityException e) { return false; }
     }
 
     private static String extension(String name) {
@@ -175,13 +198,14 @@ public final class LocalTrackLibrary {
     public static List<String> normalizeSelection(List<String> ids) {
         var unique = new LinkedHashSet<String>();
         if (ids != null) for (String id : ids) {
+            if (unique.size() >= 512) break;
             if (MINECRAFT.equals(id) || validLocalId(id)) unique.add(id);
         }
         return List.copyOf(unique);
     }
 
     private static boolean validLocalId(String id) {
-        if (id == null) return false;
+        if (id == null || id.length() > 512) return false;
         int prefix = id.startsWith("file:") ? 5 : id.startsWith("folder:") ? 7 : id.startsWith("zip:") ? 4 : -1;
         if (prefix < 0 || id.length() <= prefix) return false;
         String name = id.substring(prefix);
