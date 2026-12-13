@@ -185,3 +185,7 @@ Try the authorized direct OGG examples in SECURITY_MEDIA.md through Add. Importe
 ## Phase 7B smoke test
 
 Paste a direct HTTPS OGG URL, press Add, move the pointer away and verify Add no longer retains keyboard focus. On failure check the new category in the screen and latest.log (HTTP status, network, TLS, DNS, timeout, decoder, storage or invalid content). No full URL or query is logged. Retry the Wikimedia examples. All three 7A CI jobs passed; real live import still needs in-game validation.
+
+## Phase 7C
+
+Reported: imported C_melodic is present but Playable 0/1. Container-duration checks alone did not exercise the Minecraft Vorbis reader. Retry rejected normalized Vorbis through bounded FFmpeg PCM conversion, verify actual PCM format/data and preserve the original source. No need to re-download already imported tracks. CodecSmokeTest now checks the saved imported OGG second conversion and PCM fallback on the packaged decoder. The exact runtime failure remains unconfirmed without latest.log; in-game playback still needs testing. Original vanilla pack.png now uploads unmodified, drawn at 32 GUI pixels with full source dimensions; no custom art.

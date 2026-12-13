@@ -12,7 +12,17 @@ public final class FfmpegDecoder {
     private static final long LIMIT = 256L * 1024 * 1024;
     private FfmpegDecoder() {}
 
-    public static synchronized Path convert(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
+    public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
+        return convert(source, gameDirectory, false);
+    }
+
+    /** Compatibility fallback: bounded, stereo signed 16-bit PCM, no original media in JVM. */
+    public static Path convertPcm(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
+        return convert(source, gameDirectory, true);
+    }
+
+    private static synchronized Path convert(LocalTrackLibrary.Source source, Path gameDirectory, boolean pcm) throws IOException {
+        long outputLimit = pcm ? LIMIT : 128L * 1024 * 1024;
         Path input = null, output = null, diagnostics = null;
         Process process = null;
         boolean success = false;
@@ -29,7 +39,7 @@ public final class FfmpegDecoder {
                     out.write(buf, 0, n);
                 }
             }
-            output = Files.createTempFile("mte-audio-", ".ogg");
+            output = Files.createTempFile("mte-audio-", pcm ? ".wav" : ".ogg");
             // No shell, no network protocols, only first audio stream, no video output.
             String executable = executable(gameDirectory);
             diagnostics = Files.createTempFile("mte-ffmpeg-", ".log");
@@ -41,10 +51,11 @@ public final class FfmpegDecoder {
             if (format.equals("mov")) command.addAll(java.util.List.of("-enable_drefs", "0", "-use_absolute_path", "0"));
             command.addAll(java.util.List.of("-i", input.toAbsolutePath().toString(),
                     "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
-                    "-ac", "2", "-ar", "44100", "-t", "7201",
-                    "-c:a", bundled ? "vorbis" : "libvorbis", "-strict", bundled ? "-2" : "normal",
-                    "-q:a", "5", "-threads", "1", "-f", "ogg",
-                    "-fs", Long.toString(128L * 1024 * 1024), output.toAbsolutePath().toString()));
+                    "-ac", "2", "-ar", "44100", "-t", "7201"));
+            if (pcm) command.addAll(java.util.List.of("-c:a", "pcm_s16le", "-threads", "1", "-f", "wav"));
+            else command.addAll(java.util.List.of("-c:a", bundled ? "vorbis" : "libvorbis",
+                    "-strict", bundled ? "-2" : "normal", "-q:a", "5", "-threads", "1", "-f", "ogg"));
+            command.addAll(java.util.List.of("-fs", Long.toString(outputLimit), output.toAbsolutePath().toString()));
             ProcessBuilder builder = new ProcessBuilder(command)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(diagnostics.toFile());
@@ -55,7 +66,7 @@ public final class FfmpegDecoder {
                 if (System.nanoTime() - deadline >= 0 || Files.size(diagnostics) > 65536)
                     throw new IOException("FFmpeg time or diagnostic size limit exceeded");
             }
-            if (process.exitValue() != 0 || Files.size(output) <= 44 || Files.size(output) >= 128L * 1024 * 1024 - 65536) {
+            if (process.exitValue() != 0 || Files.size(output) <= 44 || Files.size(output) >= outputLimit - 65536) {
                 String detail;
                 try (var in = Files.newInputStream(diagnostics)) {
                     detail = new String(in.readNBytes(4096), java.nio.charset.StandardCharsets.UTF_8)
@@ -64,7 +75,21 @@ public final class FfmpegDecoder {
                 throw new IOException("FFmpeg exit " + process.exitValue() + ": "
                         + (detail.isBlank() ? "No usable audio stream or output limit exceeded" : detail));
             }
-            try (var in = new BufferedInputStream(Files.newInputStream(output))) {
+            if (pcm) {
+                try (var in = new BufferedInputStream(Files.newInputStream(output));
+                     var audio = javax.sound.sampled.AudioSystem.getAudioInputStream(in)) {
+                    var af = audio.getFormat();
+                    double duration = audio.getFrameLength() / (double)af.getFrameRate();
+                    if (!javax.sound.sampled.AudioFormat.Encoding.PCM_SIGNED.equals(af.getEncoding())
+                            || af.getChannels() != 2 || af.getSampleSizeInBits() != 16
+                            || af.getSampleRate() != 44100 || af.getFrameSize() != 4 || af.isBigEndian()
+                            || !Double.isFinite(duration) || duration <= 0 || duration > 7200)
+                        throw new IOException("Invalid PCM fallback format");
+                    if (audio.readNBytes(4096).length < 4) throw new IOException("Empty PCM fallback");
+                } catch (javax.sound.sampled.UnsupportedAudioFileException e) {
+                    throw new IOException("Invalid PCM fallback container", e);
+                }
+            } else try (var in = new BufferedInputStream(Files.newInputStream(output))) {
                 double duration = OggVorbisDuration.read(in);
                 if (!Double.isFinite(duration) || duration <= 0 || duration > 7200)
                     throw new IOException("Invalid or oversized decoded audio");

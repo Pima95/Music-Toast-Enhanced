@@ -32,22 +32,48 @@ public final class LocalAudio {
     }
 
     public static Prepared prepare(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
-        // Normalize all untrusted local formats in the bounded separate decoder,
-        // rather than passing original container data into the game JVM.
-        Path converted = FfmpegDecoder.convert(source, gameDirectory);
+        // Normalize every input in the bounded separate decoder. Vorbis is preferred,
+        // but a valid Ogg container is not proof that the game's JOrbis decoder accepts it.
+        Path converted = null;
+        Exception vorbisFailure;
         try {
+            converted = FfmpegDecoder.convert(source, gameDirectory);
             double duration;
             try (var in = new BufferedInputStream(Files.newInputStream(converted))) {
                 duration = OggVorbisDuration.read(in);
             }
             var result = new Prepared(source, converted, true, duration);
             try (var stream = result.open()) {
+                var format = stream.getFormat();
+                if (format.getChannels() < 1 || format.getChannels() > 2
+                        || !Float.isFinite(format.getSampleRate()) || format.getSampleRate() <= 0
+                        || format.getSampleRate() > 192000)
+                    throw new IOException("Unsupported normalized Vorbis format");
                 var data = stream.read(4096);
-                if (stream.getFormat().getChannels() != 2 || data == null || !data.hasRemaining())
-                    throw new IOException("Converted audio is empty or invalid");
+                if (data == null || !data.hasRemaining()) throw new IOException("Normalized Vorbis is empty");
             }
             return result;
-        } catch (IOException | RuntimeException e) { Files.deleteIfExists(converted); throw e; }
+        } catch (IOException | RuntimeException e) {
+            vorbisFailure = e;
+            if (converted != null) Files.deleteIfExists(converted);
+        }
+        // Never feed original bytes to Java Sound. Retry from the checked source
+        // using FFmpeg's fixed demuxer and the same resource/protocol restrictions.
+        // PCM files exceeding the existing 256 MiB cache-input ceiling are rejected.
+        Path wave = null;
+        try {
+            wave = FfmpegDecoder.convertPcm(source, gameDirectory);
+            var result = pcm(source, wave);
+            io.github.pima95.musictoastenhanced.MusicToastEnhanced.LOGGER.info(
+                    "Local audio prepared using bounded PCM compatibility fallback");
+            return result;
+        } catch (IOException | RuntimeException e) {
+            if (wave != null) Files.deleteIfExists(wave);
+            var failure = new IOException("Vorbis preparation failed (" + vorbisFailure.getClass().getSimpleName()
+                    + "); PCM fallback failed (" + e.getMessage() + ")", e);
+            failure.addSuppressed(vorbisFailure);
+            throw failure;
+        }
     }
 
     private static Prepared pcm(LocalTrackLibrary.Source source, Path converted) throws IOException {

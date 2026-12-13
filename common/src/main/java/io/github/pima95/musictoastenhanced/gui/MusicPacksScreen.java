@@ -50,6 +50,7 @@ public final class MusicPacksScreen extends Screen {
     private boolean scanError;
     private static final AtomicLong ICON_SEQUENCE = new AtomicLong();
     private final Map<String, ResourceLocation> icons = new HashMap<>();
+    private int vanillaIconWidth = 32, vanillaIconHeight = 32;
     private PackList available, selected;
     private Button openFolder, refreshButton, addUrlButton;
     private EditBox urlField;
@@ -185,27 +186,29 @@ public final class MusicPacksScreen extends Screen {
         releaseIcons();
         // Optional diagnostic switch: isolate custom GPU texture uploads from playback.
         if (minecraft == null || Boolean.getBoolean("musictoastenhanced.disablePackIcons")) return;
-        // Use the built-in vanilla root pack.png, not an icon from an enabled third-party pack.
+        // Read Mojang's original pack.png exactly as a resource-pack icon.
+        // Do not downsample or reconstruct the image in PackIconImage.
         try {
             var supplier = minecraft.getVanillaPackResources().getRootResource("pack.png");
             if (supplier != null) try (var in = supplier.get()) {
-                byte[] bytes = in.readNBytes(4 * 1024 * 1024 + 1);
-                if (bytes.length <= 4 * 1024 * 1024) {
-                    int[] pixels = PackIconImage.decode(bytes);
+                NativeImage image = NativeImage.read(in);
+                DynamicTexture texture = null;
+                try {
+                    vanillaIconWidth = image.getWidth();
+                    vanillaIconHeight = image.getHeight();
                     var id = ResourceLocation.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID,
                             "vanilla_pack_icon/" + ICON_SEQUENCE.incrementAndGet());
-                    NativeImage image = new NativeImage(PackIconImage.SIDE, PackIconImage.SIDE, false);
-                    DynamicTexture texture = null;
-                    try {
-                        for (int y = 0; y < PackIconImage.SIDE; y++) for (int x = 0; x < PackIconImage.SIDE; x++)
-                            image.setPixel(x, y, pixels[y * PackIconImage.SIDE + x]);
-                        texture = new DynamicTexture(() -> id.toString(), image);
-                        minecraft.getTextureManager().register(id, texture);
-                        icons.put(LocalTrackLibrary.MINECRAFT, id);
-                    } catch (RuntimeException e) { if (texture != null) texture.close(); else image.close(); throw e; }
+                    texture = new DynamicTexture(() -> id.toString(), image);
+                    minecraft.getTextureManager().register(id, texture);
+                    icons.put(LocalTrackLibrary.MINECRAFT, id);
+                } catch (RuntimeException e) {
+                    if (texture != null) texture.close(); else image.close();
+                    throw e;
                 }
             }
-        } catch (java.io.IOException | RuntimeException ignored) { /* default disc fallback */ }
+        } catch (java.io.IOException | RuntimeException e) {
+            MusicToastEnhanced.LOGGER.warn("Could not load original vanilla pack icon", e);
+        }
         int loaded = 0;
         for (var pack : catalog.values()) {
             if (loaded >= 128) break;
@@ -356,7 +359,10 @@ public final class MusicPacksScreen extends Screen {
             iconY = y;
             ResourceLocation icon = icons.get(id);
             if (icon != null) {
-                g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
+                if (builtin()) {
+                    g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32,
+                            vanillaIconWidth, vanillaIconHeight, vanillaIconWidth, vanillaIconHeight);
+                } else g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
             } else {
             g.pose().pushMatrix();
             try {

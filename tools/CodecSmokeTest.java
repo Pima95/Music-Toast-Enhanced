@@ -46,7 +46,25 @@ public class CodecSmokeTest {
                     verify(new LocalTrackLibrary.Source(archive, "Music/test.mov"), game);
                 }
             }
-            System.out.println("MP3, MP4, MOV and ZIP MOV conversion passed");
+            // Reproduce the imported-OGG lifecycle: normalize once, save, then
+            // prepare that saved file again. Also exercise the PCM fallback.
+            Path first = FfmpegDecoder.convert(new LocalTrackLibrary.Source(root.resolve("Test file mov.mov"), null), game);
+            Path imported = root.resolve("MTE-imported.ogg");
+            try { Files.copy(first, imported); }
+            finally { Files.deleteIfExists(first); }
+            var importedSource = new LocalTrackLibrary.Source(imported, null);
+            verify(importedSource, game);
+            Path wave = FfmpegDecoder.convertPcm(importedSource, game);
+            try (var in = new java.io.BufferedInputStream(Files.newInputStream(wave));
+                 var pcm = javax.sound.sampled.AudioSystem.getAudioInputStream(in)) {
+                var format = pcm.getFormat();
+                if (format.getChannels() != 2 || format.getSampleSizeInBits() != 16
+                        || format.getSampleRate() != 44100 || pcm.readNBytes(4096).length != 4096
+                        || Math.abs(pcm.getFrameLength() / (double)format.getFrameRate() - 1.5) > 0.20)
+                    throw new AssertionError("Imported OGG PCM compatibility fallback failed");
+                System.out.println("Imported OGG: PCM compatibility fallback passed");
+            } finally { Files.deleteIfExists(wave); }
+            System.out.println("MP3, MP4, MOV, ZIP MOV and imported OGG conversion passed");
         } finally {
             try (var files = Files.walk(game)) {
                 for (Path file : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);
