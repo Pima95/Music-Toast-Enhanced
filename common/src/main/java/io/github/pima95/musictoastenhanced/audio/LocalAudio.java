@@ -5,6 +5,7 @@ import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.file.*;
 import java.util.concurrent.TimeUnit;
+import java.util.Locale;
 import javax.sound.sampled.*;
 import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.JOrbisAudioStream;
@@ -68,7 +69,7 @@ public final class LocalAudio {
     }
 
     private static Path convert(LocalTrackLibrary.Source source) throws IOException {
-        Path input = null, output = null;
+        Path input = null, output = null, diagnostics = null;
         Process process = null;
         boolean success = false;
         try {
@@ -89,16 +90,25 @@ public final class LocalAudio {
             }
             output = Files.createTempFile("mte-audio-", ".wav");
             // No shell, no network protocols, only first audio stream, no video output.
-            String executable = System.getProperty("musictoastenhanced.ffmpeg", "ffmpeg");
+            String executable = ffmpegExecutable();
+            diagnostics = Files.createTempFile("mte-ffmpeg-", ".log");
             process = new ProcessBuilder(executable, "-nostdin", "-loglevel", "error", "-y",
+                    "-hwaccel", "none", "-threads", "1",
                     "-protocol_whitelist", "file,pipe", "-i", input.toAbsolutePath().toString(),
-                    "-map", "0:a:0", "-vn", "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le",
+                    "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", "-threads", "1",
                     "-fs", Long.toString(LIMIT), output.toAbsolutePath().toString())
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                    .redirectError(diagnostics.toFile()).start();
             if (!process.waitFor(120, TimeUnit.SECONDS)) throw new IOException("FFmpeg conversion timed out");
-            if (process.exitValue() != 0 || Files.size(output) <= 44 || Files.size(output) >= LIMIT - 65536)
-                throw new IOException("FFmpeg could not decode media or exceeded size limit");
+            if (process.exitValue() != 0 || Files.size(output) <= 44 || Files.size(output) >= LIMIT - 65536) {
+                String detail;
+                try (var in = Files.newInputStream(diagnostics)) {
+                    detail = new String(in.readNBytes(4096), java.nio.charset.StandardCharsets.UTF_8)
+                            .replaceAll("[\\r\\n]+", " ").strip();
+                }
+                throw new IOException("FFmpeg exit " + process.exitValue() + ": "
+                        + (detail.isBlank() ? "No usable audio stream or output limit exceeded" : detail));
+            }
             output.toFile().deleteOnExit();
             success = true;
             return output;
@@ -106,12 +116,27 @@ public final class LocalAudio {
             Thread.currentThread().interrupt();
             throw new IOException("Media preparation interrupted", e);
         } catch (IOException e) {
-            throw new IOException("Cannot decode " + source.name() + "; ensure FFmpeg is installed and on PATH for unsupported codecs", e);
+            throw new IOException("Cannot decode " + source.name() + ": " + e.getMessage()
+                    + " (FFmpeg is required for unsupported codecs)", e);
         } finally {
             if (process != null && process.isAlive()) process.destroyForcibly();
             if (source.entry() != null && input != null) Files.deleteIfExists(input);
             if (!success && output != null) Files.deleteIfExists(output);
+            if (diagnostics != null) Files.deleteIfExists(diagnostics);
         }
+    }
+
+    private static String ffmpegExecutable() {
+        String explicit = System.getProperty("musictoastenhanced.ffmpeg");
+        if (explicit != null && !explicit.isBlank()) return explicit;
+        if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
+            String local = System.getenv("LOCALAPPDATA");
+            if (local != null) {
+                Path link = Path.of(local, "Microsoft", "WinGet", "Links", "ffmpeg.exe");
+                if (Files.isRegularFile(link)) return link.toString();
+            }
+        }
+        return "ffmpeg";
     }
 
     private static final class Pcm implements AudioStream {

@@ -46,3 +46,7 @@ The catalog accepts .ogg, .oga, .opus, .wav, .mp3, .mp4, .mov, .m4a, .aac, .flac
 ## Phase 6C — playback
 
 Done commits pack selection and starts asynchronous preparation. Local files play through the Minecraft MUSIC channel; when only local packs are selected they are not biome-restricted. Mixed selection alternates vanilla/local, with personal songs traversed in pack order. Existing music is not interrupted by selection changes. Unsupported or corrupt media is logged and skipped. OGG Vorbis and compatible PCM WAV/AIFF work without external software; other codecs use Java Sound where available or FFmpeg installed on PATH (override executable with -Dmusictoastenhanced.ffmpeg=...). MP4/MOV audio only. Converted WAV files are temporary, limited to 256 MiB per conversion, and marked for deletion on exit. GUI focus for mouse-clicked folder and refresh actions is cleared without disabling keyboard focus.
+
+## Phase 6D — display metadata and diagnostics
+
+Pack root tracks.properties can provide title.<exact relative media path> values. Embedded artist/album tags are not parsed by the mod in this increment. Both toast styles share title resolution. FFmpeg conversion uses CPU only with one decoder/encoder thread and reports the decoder error in latest.log. A JVM switch disables custom pack icons for comparison: -Dmusictoastenhanced.disablePackIcons=true. Custom icon allocation is capped at 128 per screen; others use the default icon.

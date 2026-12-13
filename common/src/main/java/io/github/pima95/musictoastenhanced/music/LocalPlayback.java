@@ -59,10 +59,16 @@ public final class LocalPlayback {
                     if (ticket != generation) return;
                     for (var pack : packs) {
                         if (!pack.id().equals(id)) continue;
+                        Properties metadata;
+                        try { metadata = TrackMetadata.read(pack); }
+                        catch (IOException | IllegalArgumentException e) {
+                            MusicToastEnhanced.LOGGER.warn("Invalid track metadata for {}", pack.title(), e);
+                            metadata = new Properties();
+                        }
                         for (var source : pack.tracks()) {
                             if (ticket != generation) return;
                             try {
-                                var track = prepare(pack.id(), source);
+                                var track = prepare(pack.id(), source, TrackMetadata.title(metadata, source));
                                 next.add(track);
                                 var snapshot = List.copyOf(next);
                                 client.execute(() -> { if (ticket == generation) ready = snapshot; });
@@ -85,18 +91,19 @@ public final class LocalPlayback {
         });
     }
 
-    private static Track prepare(String pack, LocalTrackLibrary.Source source) throws IOException {
+    private static Track prepare(String pack, LocalTrackLibrary.Source source, String title) throws IOException {
         String identity = source.path() + "|" + source.entry() + "|" + Files.size(source.path())
                 + "|" + Files.getLastModifiedTime(source.path()).toMillis();
         String key = UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString().replace("-", "");
         var id = ResourceLocation.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID, "local/" + key);
         Sound sound = new Sound(id, ConstantFloat.of(1), ConstantFloat.of(1), 1, Sound.Type.FILE, true, false, 16);
         Track previous = TRACKS.get(sound.getPath());
-        if (previous != null && previous.pack().equals(pack)) return previous;
+        if (previous != null && previous.pack().equals(pack)) {
+            var updated = new Track(pack, previous.sound(), title, previous.audio());
+            TRACKS.put(sound.getPath(), updated);
+            return updated;
+        }
         var audio = LocalAudio.prepare(source);
-        String title = source.name();
-        int dot = title.lastIndexOf('.');
-        if (dot > 0) title = title.substring(0, dot);
         var track = new Track(pack, sound, title, audio);
         TRACKS.put(sound.getPath(), track);
         MusicToastEnhanced.LOGGER.info("Local music prepared: {}", title);

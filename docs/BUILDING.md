@@ -129,3 +129,7 @@ Place WAV/MP3/MP4/MOV/FLAC files and a ZIP with nested audio and `my_item.png` i
 ## Phase 6C smoke test
 
 Select only a WAV and OGG, Done, open pause and click Next; wait for Local music prepared/ready logs. Confirm title, duration, pause/resume, seek, previous/next, natural end and silent biome playback. Test mixed Minecraft/local and remove an active pack; the current song should finish and no deselected track should be chosen. Install FFmpeg on PATH for MP3/MP4/MOV/FLAC where Java Sound cannot decode them. Test ZIP tracks, invalid media and resource reload. Check folder and refresh buttons lose white focus border after mouse-out while keyboard navigation still works. CI is not runtime validation.
+
+## Phase 6D smoke test
+
+Check scrolling notification and enhanced toast show the same readable names for local and vanilla tracks. ZIP with tracks.properties: title.<exact relative entry>=display title; use UTF-8 and Java properties escaping. Verify filename fallback. Try audio-bearing MOV with FFmpeg on PATH or -Dmusictoastenhanced.ffmpeg=C:/path/ffmpeg.exe; check logs for missing executable or no audio stream. Compare GPU timeout behavior with and without mod and with -Dmusictoastenhanced.disablePackIcons=true. Record latest.log, driver version and WATCHDOG dump if reproduced. No diagnosis of hardware from CI alone.

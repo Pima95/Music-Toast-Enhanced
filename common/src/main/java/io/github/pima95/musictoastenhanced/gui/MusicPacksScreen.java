@@ -121,8 +121,11 @@ public final class MusicPacksScreen extends Screen {
 
     private void loadIcons() {
         releaseIcons();
-        if (minecraft == null) return;
+        // Optional diagnostic switch: isolate custom GPU texture uploads from playback.
+        if (minecraft == null || Boolean.getBoolean("musictoastenhanced.disablePackIcons")) return;
+        int loaded = 0;
         for (var pack : catalog.values()) {
+            if (loaded >= 128) break;
             if (pack.icon() == null) continue;
             try {
                 int[] pixels = PackIconImage.decode(pack.icon().readIcon());
@@ -136,6 +139,7 @@ public final class MusicPacksScreen extends Screen {
                     texture = new DynamicTexture(() -> id.toString(), image);
                     minecraft.getTextureManager().register(id, texture);
                     icons.put(pack.id(), id);
+                    loaded++;
                 } catch (RuntimeException e) {
                     if (texture != null) texture.close(); else image.close();
                     throw e;

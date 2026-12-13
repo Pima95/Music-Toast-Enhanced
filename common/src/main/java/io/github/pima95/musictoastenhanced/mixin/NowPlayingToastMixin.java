@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Enhanced static panels, with a separate guard against duplicate inventory notifications. */
 @Mixin(NowPlayingToast.class)
@@ -39,6 +40,30 @@ public abstract class NowPlayingToastMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void musictoastenhanced$hideDuplicateInventoryToast(GuiGraphics graphics, Font font, long time, CallbackInfo ci) {
         if (InventoryToastOverlay.replacesTransientToast(Minecraft.getInstance())) ci.cancel();
+    }
+
+    @Unique private static String musictoastenhanced$lastKey;
+    @Unique private static Component musictoastenhanced$lastTitle;
+
+    // Vanilla uses this helper for both notification text and its width.
+    // Resolve only the matching song, never reinterpret an unrelated key.
+    @Inject(method = "getNowPlayingString", at = @At("HEAD"), cancellable = true)
+    private static void musictoastenhanced$resolveNotificationTitle(String key, CallbackInfoReturnable<Component> cir) {
+        if (key == null) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
+        if (key.equals(client.getMusicManager().getCurrentMusicTranslationKey())) {
+            Component resolved = musictoastenhanced$resolvedTitle(client);
+            if (resolved != null) {
+                musictoastenhanced$lastKey = key;
+                musictoastenhanced$lastTitle = resolved;
+                cir.setReturnValue(resolved);
+                return;
+            }
+        }
+        // Keep the correct title for an outgoing toast even after the track stops.
+        if (key.equals(musictoastenhanced$lastKey) && musictoastenhanced$lastTitle != null)
+            cir.setReturnValue(musictoastenhanced$lastTitle);
     }
 
     @Inject(method = "renderToast", at = @At("HEAD"), cancellable = true)
@@ -91,11 +116,18 @@ public abstract class NowPlayingToastMixin {
 
     @Unique
     private static Component musictoastenhanced$title(Minecraft client, String vanillaKey) {
+        Component title = musictoastenhanced$resolvedTitle(client);
+        if (title != null) return title;
+        return vanillaKey == null ? Component.translatable("gui.musictoastenhanced.idle") : getNowPlayingString(vanillaKey);
+    }
+
+    @Unique
+    private static Component musictoastenhanced$resolvedTitle(Minecraft client) {
         var instance = ((MusicManagerAccessor) client.getMusicManager()).musictoastenhanced$getCurrentMusic();
         if (instance == null || instance.getSound() == null
                 || instance.getSound() == SoundManager.EMPTY_SOUND
                 || instance.getSound() == SoundManager.INTENTIONALLY_EMPTY_SOUND) {
-            return vanillaKey == null ? Component.translatable("gui.musictoastenhanced.idle") : getNowPlayingString(vanillaKey);
+            return null;
         }
         var local = io.github.pima95.musictoastenhanced.music.LocalPlayback.track(instance);
         if (local != null) return Component.literal(local.title());
