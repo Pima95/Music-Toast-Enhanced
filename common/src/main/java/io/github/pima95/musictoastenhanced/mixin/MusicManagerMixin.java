@@ -32,6 +32,8 @@ public abstract class MusicManagerMixin {
     @Shadow private SoundInstance currentMusic;
     @Shadow private int nextSongDelay;
     @Unique private boolean musictoastenhanced$hadLocal;
+    @Unique private boolean musictoastenhanced$wasAudible;
+    @Unique private net.minecraft.client.multiplayer.ClientLevel musictoastenhanced$lastLevel;
     @Unique private boolean musictoastenhanced$tracksDirectoryInitialized;
 
     // Do not stop a track when deselecting a pack. Block all new manager starts
@@ -48,7 +50,10 @@ public abstract class MusicManagerMixin {
         if (MusicSelection.forcedHistory()) {
             result = manager.play(instance);
         } else {
-            var local = LocalPlayback.choose(MusicCommands.minecraftPackEnabled(minecraft),
+            boolean nativeEnabled = MusicCommands.minecraftPackEnabled(minecraft);
+            boolean nativeEligible = !LocalPlayback.available() ? nativeEnabled
+                    : LocalPlayback.nativeEligible(minecraft, minecraft.getSituationalMusic());
+            var local = LocalPlayback.choose(nativeEligible,
                     io.github.pima95.musictoastenhanced.gui.ToastPreferences.get(minecraft.gameDirectory.toPath()).shuffle());
             result = local == null ? manager.play(instance)
                     : MusicSelection.duringLocal(instance.getLocation().toString(), local.sound(), () -> manager.play(instance));
@@ -74,8 +79,20 @@ public abstract class MusicManagerMixin {
         }
         LocalPlayback.ensure(minecraft);
         boolean local = LocalPlayback.available();
-        if (local && !musictoastenhanced$hadLocal && currentMusic == null) nextSongDelay = 0;
+        boolean audible = minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) > 0;
+        boolean worldChanged = minecraft.level != null && minecraft.level != musictoastenhanced$lastLevel;
+        // A catalog can finish while muted or in the main menu. Re-evaluate the
+        // initial wake when entering a world or unmuting, but leave normal gaps alone.
+        if (io.github.pima95.musictoastenhanced.music.LocalStartPolicy.wake(local,
+                musictoastenhanced$hadLocal, audible, musictoastenhanced$wasAudible, worldChanged,
+                currentMusic == null)) {
+            nextSongDelay = 0;
+            MusicToastEnhanced.LOGGER.debug("Local music scheduler wake: ready={}, audible={}, worldChanged={}",
+                    local, audible, worldChanged);
+        }
         musictoastenhanced$hadLocal = local;
+        musictoastenhanced$wasAudible = audible;
+        musictoastenhanced$lastLevel = minecraft.level;
         if (currentMusic != null) MusicCommands.advanceAfterEnd(minecraft, currentMusic);
     }
 

@@ -193,12 +193,19 @@ public final class LocalPlayback {
         }
     }
 
+    /** Check the unmodified situational music, not the synthetic local fallback. */
+    public static boolean nativeEligible(Minecraft client, MusicInfo vanilla) {
+        boolean hasMusic = vanilla != null && vanilla.music() != null;
+        var event = hasMusic ? client.getSoundManager().getSoundEvent(vanilla.music().event().value().location()) : null;
+        return LocalStartPolicy.nativeEligible(MusicCommands.minecraftPackEnabled(client),
+                hasMusic, hasMusic && vanilla.volume() > 0, event != null && event.getWeight() > 0);
+    }
+
     /** Personal music uses a stable context while playing, including in otherwise silent biomes. */
     public static MusicInfo context(Minecraft client, MusicInfo vanilla, SoundInstance current) {
         if (current != null && current == pinnedInstance && pinnedInfo != null
                 && client.getSoundManager().isActive(current)) return pinnedInfo;
-        if (available() && (!MusicCommands.minecraftPackEnabled(client)
-                || vanilla == null || vanilla.music() == null || vanilla.volume() <= 0))
+        if (available() && !nativeEligible(client, vanilla))
             return new MusicInfo(Musics.GAME, 1.0F);
         return vanilla;
     }

@@ -173,3 +173,7 @@ Switch Shuffle off, move a folder, a standalone track and Minecraft in Selected,
 ## Phase 6K smoke test
 
 Fill both Music Packs columns with more entries than fit on screen. Check the scrollbar at each column's right edge, drag each thumb with the left mouse button, release outside the column, wheel-scroll each list independently, transfer/reorder entries and refresh. Check short lists hide the scrollbar and resized windows keep the hit area aligned. Confirm Inventory/Shuffle are adjacent. URL Add remains disabled; no network request. See URL_IMPORT_DESIGN.md for the proposed link scope.
+
+## Phase 6L smoke test
+
+In a world, select a playable local file or folder, set audible music/master sliders, and choose Constant to test automatic starts (native delay about five seconds after completion). Repeat with Frequent, allowing its native interval of up to ten minutes. Enter a world with an already-ready local catalog and no active song; mute/unmute while idle; select both Minecraft and local tracks in a silent biome with Shuffle on and off. Verify no forced vanilla start in an unavailable native context, no repeated timer resets and no interruption of a current track. Check latest.log for Local music library ready, Local music skipped, Music STARTED/ENDED; if idle persists provide that log and elapsed in-world time. Test native-only playback separately.

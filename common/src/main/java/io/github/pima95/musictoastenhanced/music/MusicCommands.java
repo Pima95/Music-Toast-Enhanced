@@ -15,8 +15,7 @@ import net.minecraft.sounds.SoundSource;
 public final class MusicCommands {
     private MusicCommands() {}
 
-    /** Until custom sources exist, Minecraft is the only selectable MusicManager source.
-     * This is independent of vanilla volume and frequency preferences. */
+    /** Native pack selection is independent of vanilla volume and frequency preferences. */
     public static boolean minecraftPackEnabled(Minecraft minecraft) {
         return io.github.pima95.musictoastenhanced.gui.ToastPreferences
                 .get(minecraft.gameDirectory.toPath()).minecraftPackEnabled();
@@ -31,9 +30,11 @@ public final class MusicCommands {
 
     private static java.util.function.Predicate<MusicTrack> allowed(Minecraft client, MusicInfo info) {
         String event = event(info).toString();
+        boolean nativeEligible = !LocalPlayback.available() ? minecraftPackEnabled(client)
+                : LocalPlayback.nativeEligible(client, client.getSituationalMusic());
         return track -> LocalPlayback.HISTORY_EVENT.equals(track.eventId())
                 ? LocalPlayback.selected(track.resourcePath())
-                : minecraftPackEnabled(client) && track.eventId().equals(event);
+                : nativeEligible && track.eventId().equals(event);
     }
 
     private static ResourceLocation event(MusicInfo info) {

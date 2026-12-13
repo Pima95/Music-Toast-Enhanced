@@ -8,6 +8,21 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testLocalStartPolicy() {
+        check(LocalStartPolicy.wake(true, false, true, true, false, true), "new ready catalog wakes scheduler");
+        check(LocalStartPolicy.wake(true, true, true, false, false, true), "unmute wakes idle scheduler");
+        check(LocalStartPolicy.wake(true, true, true, true, true, true), "enter world with ready catalog");
+        check(!LocalStartPolicy.wake(true, true, true, true, false, true), "normal idle delay preserved");
+        check(!LocalStartPolicy.wake(true, false, false, true, false, true), "mute prevents wake");
+        check(!LocalStartPolicy.wake(true, false, true, true, true, false), "never interrupts current track");
+        check(!LocalStartPolicy.wake(false, false, true, false, true, true), "no playable catalog");
+        check(LocalStartPolicy.nativeEligible(true, true, true, true), "native context playable");
+        check(!LocalStartPolicy.nativeEligible(true, false, true, true), "silent biome excluded");
+        check(!LocalStartPolicy.nativeEligible(true, true, false, true), "zero context gain excluded");
+        check(!LocalStartPolicy.nativeEligible(true, true, true, false), "missing native event excluded");
+        check(!LocalStartPolicy.nativeEligible(false, true, true, true), "disabled native pack excluded");
+    }
+
     private static void testPlaybackOrder() {
         var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS;
         check(prefs.shuffle(), "legacy config defaults to shuffle");
@@ -74,6 +89,7 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
+        testLocalStartPolicy();
         testPlaybackOrder();
         testShuffleAndHeaders();
         var c = new MusicController(3);
