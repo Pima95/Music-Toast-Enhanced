@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+base=common/src/main/java/io/github/pima95/musictoastenhanced
+javac --release 21 -d "$tmp" "$base/music/LocalTrackLibrary.java" "$base/audio/OggVorbisDuration.java" "$base/audio/FfmpegDecoder.java" tools/CodecSmokeTest.java
+java -cp "$tmp" CodecSmokeTest

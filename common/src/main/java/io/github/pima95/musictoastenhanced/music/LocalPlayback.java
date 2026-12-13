@@ -26,7 +26,11 @@ public final class LocalPlayback {
     });
     private static final Map<ResourceLocation, Track> TRACKS = new ConcurrentHashMap<>();
     private static volatile List<Track> ready = List.of();
-    public record PackStatus(int total, int playable, int failed, boolean preparing) {}
+    public record PackStatus(int total, int playable, int failed, boolean preparing, String error) {
+        public PackStatus(int total, int playable, int failed, boolean preparing) {
+            this(total, playable, failed, preparing, "");
+        }
+    }
     private static volatile Map<String, PackStatus> statuses = Map.of();
     private static boolean preparing;
     public static PackStatus status(String id) { return statuses.get(id); }
@@ -52,7 +56,8 @@ public final class LocalPlayback {
         long ticket = ++generation;
         ready = ready.stream().filter(t -> wanted.contains(t.pack())).toList();
         statuses = Map.of();
-        preparing = wanted.stream().anyMatch(id -> !LocalTrackLibrary.MINECRAFT.equals(id));
+        preparing = !Boolean.getBoolean("musictoastenhanced.disableLocalAudio")
+                && wanted.stream().anyMatch(id -> !LocalTrackLibrary.MINECRAFT.equals(id));
         if (!preparing) {
             ready = List.of();
             return;
@@ -74,6 +79,7 @@ public final class LocalPlayback {
                         metadata = new Properties();
                     }
                     int playable = 0, failed = 0;
+                    String firstError = "";
                     for (var source : pack.tracks()) {
                         if (ticket != generation) return;
                         try {
@@ -82,13 +88,18 @@ public final class LocalPlayback {
                             playable++;
                         } catch (IOException | RuntimeException e) {
                             failed++;
+                            if (firstError.isEmpty()) {
+                                String message = source.name() + ": " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                                firstError = message.length() > 900 ? message.substring(0, 900) + "..." : message;
+                            }
                             MusicToastEnhanced.LOGGER.warn("Local music skipped: pack={}, file={} ({})",
                                     pack.id(), source.name(), e.getMessage());
+                            MusicToastEnhanced.LOGGER.debug("Local music decode failure", e);
                         }
-                        report.put(pack.id(), new PackStatus(pack.tracks().size(), playable, failed, true));
+                        report.put(pack.id(), new PackStatus(pack.tracks().size(), playable, failed, true, firstError));
                         publishStatus(client, ticket, report);
                     }
-                    report.put(pack.id(), new PackStatus(pack.tracks().size(), playable, failed, false));
+                    report.put(pack.id(), new PackStatus(pack.tracks().size(), playable, failed, false, firstError));
                     publishStatus(client, ticket, report);
                 }
             } catch (IOException | RuntimeException e) {

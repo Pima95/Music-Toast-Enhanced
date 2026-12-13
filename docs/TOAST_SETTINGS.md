@@ -54,3 +54,7 @@ Pack root tracks.properties can provide title.<exact relative media path> values
 ## Phase 6E — complete playlists
 
 Root-level files, folders and archives share one ordered selection queue. Changes are prepared off-thread and the full result is published together. Selected entries show preparation or playable/total count when failures occur. For non-native codecs FFmpeg converts to OGG Vorbis (requires libvorbis), not WAV; original sources remain unchanged. A portable FFmpeg may be installed in the active game directory's tools folder. It is not bundled or auto-downloaded.
+
+## Phase 6F — diagnostics
+
+Hover the failure description of a selected pack to see its first decoder error; Open logs opens the actual game's logs directory. Use the repository Windows setup script to install FFmpeg explicitly and place it in the chosen instance's tools directory. No executable is downloaded by the game. `-Dmusictoastenhanced.disableLocalAudio=true` disables local track preparation for isolation testing. It is not a permanent graphics driver fix.

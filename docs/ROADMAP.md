@@ -149,3 +149,7 @@ Use the same resolved track title for enhanced and vanilla scrolling notificatio
 ## Phase 6E — single-file playlist and MOV conversion
 
 Unify ordered selected sources for root singles, folders and ZIPs. Publish the entire prepared queue atomically rather than exposing partial prefixes during conversions; report per-pack preparation and failure status. Convert unsupported formats (including MOV) to native Ogg Vorbis rather than temporary WAV using CPU-only FFmpeg with libvorbis. Search the explicit override, portable game directory tools/ffmpeg(.exe), WinGet link/package and PATH. FFmpeg is still external; a missing decoder or missing audio stream remains an actionable error, not a successful import. Add selected-root MOV and mixed-source regression checks. Runtime playback verification pending.
+
+## Phase 6F — explicit FFmpeg setup and error visibility
+
+Separate the converter from Minecraft to test real encoded fixtures. Resolve a trusted explicit executable, instance tools folder, WinGet or absolute PATH entries; report absence clearly. Add user-initiated WinGet/portable setup script, Open logs and per-pack decoder errors. Local audio isolation JVM switch for crash diagnosis. External FFmpeg still required for non-native codecs. No crash root-cause claim without debugger and client logs.
