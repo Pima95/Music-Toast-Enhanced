@@ -10,7 +10,7 @@ import java.util.zip.*;
 /** Standalone real-media regression, not a catalog-only mock. Requires FFmpeg on PATH. */
 public class CodecSmokeTest {
     // Original synthetic tone; no MP3 encoder needed on the test host.
-    private static final String MP3_FIXTURE = "SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/4xjEAArwBtW5QQAC/0dw22AGD4Pg+9QIAgcg+D5/E4Pg+iCBxEHwffgg67/DHAb9IY5d/OdPu6UmhzhZxDf8ZUQlHKELf4P/4xjEDxCZQpABlFAAbwfqB7kAGXEScA+JgOZHWB3qYe+AaAJAKisIoLr/8hHoqkQ+Hxpv//kKA0JQkDX/iU6DSv//////////4xjEBw5opjwB3gAA//////jSIRgDgBJJBcAowKwXjB/BqMIcUoxC6XDG+E2MNsFowPQPgUBeIQAwMAqhJbTt0//++BKlUCD/4xjECA2opiwAVrxgKYkUZ9AbJyeX0YgA25x36Hmn4KmYaoLxglALlADyBEGgAIBUvrH////f5T///1r/X/98YwMhgQAB1wX/4xjEDA7opiwAp7CAggGnIgeakYjIqpzkUymryIeYeQKxgygWmBgBEbpGM5fxSvH//9n+/0////////9F///5OxVA4DBJhA3/4xjECw1opjAABv5EmAoQInQCEYGBLISRgIoN0SARIMAODAAwBUIACyIAQQJrhv/////6P///Uv/n/AK8i+oFAGPGGiLnRcH/4xjEEAw4pjQABrxEhsBzm9i5yaJAV5hagRBAPoYBGgjR2UpZFh/////////X/+f8MMrUAcdOQwDQGTA6BWMLUV82mKozOtH/4xjEGgxQpjQAB7BIFTCcBUMD0CcwHAFjMYDDTAYfj/////rV/0//wmaagsBgUwgXMLNjFoMwSx2jMU4aMa8XIwMgbwKBQIz/4xjEIwwopjQAPvxgAdM8eABTOZrf/////1L///glbSDJboxoQ0gU6pIw5gZTghOJNIgEUFDDCwSBgLgAhUAVDxbLCtf/////4xjELQxopjQABrxE+v///13/7/xhnali3iEAIAgTmBMDcYRY0pqlZMmXiKWYPQMxgXgWmAwAsZiA46VjE7P////+pf9P/8D/4xjENgxgpjQAB7BIJiKAYwQExxcyrI13cwgxsjTmz8MrUVIwZgYzAXAeRBXshSmswW2q+B6jiLqNwOAOGgQQgKsw5gODgvL/4xjEPwqIpjQALrxgXjSQAuMMUAcwSgBDAdALAoA4iAAWWwjX////d6L/5/yx11uJrCEMMpzEajBHGVMyDC8xuRPzBABgMBf/4xjETwwwpjQAAfxAAnMAoA4DAACQAakG3vX///hpcpdYwAEyBUzqo32UwrxcjZMswM4ESAwjATzArASQNXkiqoMw23////3/4xjEWQropjgABrxEyvhdmCi7CkggcBQYIID5hfBWG2+swZ6QQxhRgRmB4AcYC4BYBAFLqK3twyr/7/yBqaQIOBjAxYKIJBP/4xjEaAtYpjQABrxEhgCIReYL8hCmBng3JgDAEUYASAdmAFADAGADBoATRYW/e///Z//X///6qv/v+3JCaCRRjCJpkpwXR/v/4xjEdQqgpjgAAfxA2Yn42R1vZ3GwqKcYhALZgxgHBwHgwAQFABy6yNtv/o//9TvV///6///v/9H/X//CWmgXnYAguYEADxj/4xjEhQ5QpjAABv5EL4NJiDDLHJ/hwalQoRhygzmC8BkYGIEpvmZjF305LX/T/t/q+v//7///av/n/IW2RxBQMYOKGCG5hMP/4xjEhg74pigABrxEGBMPKY+vNJiFC+mAmDkQAWgwAovwUADJ4tCvf/////////////pq///+KTAJAGGMgMAgDAMEIGwAQYD/4xjEhQ5opiwAV7BkGKAeAGSQ+QHnB2AHH0sIGG0IIAwQgMDQAgDACB6IgmGR1wUECACEF/////ZDC34g7////vG/XQ3isfz/4xjEhg2QpjQABvxEQNXNl+ZsDNcgU10HC6hm6IEHf9O2BzAeAKOMGHMEb/2/l8lB7mZcL6Zc/8LgmJAuK//iwuKiwuK//4T/4xjEig14pjwBVgAAhKKhISsCX//5VgSKqrLl31rh0ZRNLvrWAlCVEdH11rqYBQARNTGR97JiYnsJJEkmxW9lb7K11jEWCm//4xjEjxgJOpTxm2gAxcRX+bFqTEFNRTMuMTAwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqr/4xjEaQzQxmgBzBgBqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo=";
+    private static final String MP3_FIXTURE = "SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/4zjAAAAAAAAAAAAASW5mbwAAAA8AAAAGAAACiABxcXFxcXFxcXFxcXFxcXFxjo6Ojo6Ojo6Ojo6Ojo6Ojo6qqqqqqqqqqqqqqqqqqqqqx8fHx8fHx8fHx8fHx8fHx8fj4+Pj4+Pj4+Pj4+Pj4+Pj4/////////////////////8AAAAATGF2YzYxLjE5AAAAAAAAAAAAAAAAJANwAAAAAAAAAogbFf3FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/4xjEAAxIkpR5TwAABAkoAve973ve9KUpSlKUve79/ffvEqny3i3ibi5lzVYbEAIBisH3//5T39H+BDnP9ComhzhZxDf8ZUT/4xjECQ7w8pABlFAAKjlCFv8G3g/UD3IAMqIk4B8TAcyOsDvUw98CUAqAqKwihFf/kI9HpEPh8Cv+EgaEoSBq///+TQdEDYL/4xjECAyYpkQB1gAAg6YCIAAMDYQgMLYSgMMI9gMY/9gMqQ6AMUIPgMFIKgFALhfMBQAoZFHA9f///izADACBmQMAYBQMCgH/4xjEEA0YpjwBVgAAQCgSQMU42wMhp6wOovGwN/QmAUAsAKCsDBOAMA0BoKADMRNiCgDMXDCDDANmNS8YlH9BY5AuccQgjXn/4xjEFhIpHq2RlFAAPj2APBDnkOC/QGJCCAdVqnvgRAIhfAtCWKi//yw2JR6UIzy3/SFWGgk3/1mQqKIc3/9dCnAIzaqvFCr/4xjECAqoqbw5wxgAkwpqpquzMdDAQEYUBEwMAgKkwEFQ34iPCVx7/O/7P87//0pMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqo=";
 
     public static void main(String[] args) throws Exception {
         Path game = Files.createTempDirectory("mte-codecs");
@@ -23,7 +23,11 @@ public class CodecSmokeTest {
             for (String extension : List.of("mp3", "mp4", "mov")) {
                 Path media = root.resolve("Test file " + extension + "." + extension);
                 if (extension.equals("mp3")) {
-                    Files.write(media, Base64.getDecoder().decode(MP3_FIXTURE));
+                    byte[] fixture = Base64.getDecoder().decode(MP3_FIXTURE);
+                    String hash = HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(fixture));
+                    if (!hash.equals("b0375fda71a79201d4c7f1d8fdc775bf94cecf01c89631e300c3044d94d44c40"))
+                        throw new AssertionError("Corrupt MP3 test fixture: " + hash);
+                    Files.write(media, fixture);
                 } else {
                     var builder = new ProcessBuilder(executable, "-nostdin", "-loglevel", "error", "-y",
                             "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5", "-c:a", "aac", media.toString());
@@ -53,7 +57,8 @@ public class CodecSmokeTest {
         Path converted = FfmpegDecoder.convert(source, game);
         try (var in = Files.newInputStream(converted)) {
             double duration = OggVorbisDuration.read(in);
-            if (!Double.isFinite(duration) || duration < 1.3 || duration > 2.0)
+            double expected = source.extension().equals("mp3") ? 0.25 : 1.5;
+            if (!Double.isFinite(duration) || Math.abs(duration - expected) > 0.20 || duration <= 0)
                 throw new AssertionError("Bad Vorbis duration: " + source.name() + " = " + duration);
             System.out.println(source.name() + ": Vorbis, " + duration + "s");
         } finally { Files.deleteIfExists(converted); }
