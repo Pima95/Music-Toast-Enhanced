@@ -185,3 +185,7 @@ Implement HTTPS file and static M3U/M3U8 import with offline conversion and new 
 ## Phase 7D — linked item management
 
 Pixel chain badge and linked track/playlist description, native Delete import button in the right footer row, selection from either list, confirmation, bounded local removal and saved-selection cleanup. Existing MTE imports recognized by generated naming convention. User confirmed 7C playback works; correct codec regression to exercise the known Vorbis assertion and PCM recovery.
+
+## Phase 8–11 — feature freeze and release hold (maintainer decision)
+
+No public release until ALL phases 8 (security), 9 (stabilization), 10 (release preparation) and 11 (ports and per-target validation) are completed, with explicit maintainer approval. Keep 0.6.0-dev and private development artifacts. See RELEASE_GATES.md and SECURITY_AUDIT.md. No new feature scope. Phase 8A adds registered import integrity, offline parser robustness checks and bounded decoder diagnostic pipes; verification pending.

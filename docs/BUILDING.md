@@ -193,3 +193,7 @@ Reported: imported C_melodic is present but Playable 0/1. Container-duration che
 ## Phase 7D
 
 Maintainer confirmed direct-link playback works in game. The 7C CI failed on the bundled experimental Vorbis encoder's `l != csub` assertion during re-encoding an already imported OGG, not compilation. CodecSmokeTest now permits only this known assertion and still requires successful PCM decoding of that OGG and the original format checks. Select a linked entry in either list by clicking its text, then Delete import and confirm; test cancellation, saved selection, manual entries disabled, playlist with extra contents refused, and chain badges in both lists. The chain is hidden during icon hover/focus so transfer arrows stay clear.
+
+## Phase 8A
+
+Run musicHistoryTest and bundledCodecTest on both loaders. Windows CI now includes history/security regression checks. Tests verify unregistered and modified files survive deletion, additional playlist files prevent removal, registered unchanged imports can be removed, and 2000 deterministic small parser inputs. In game, import a new file, remove it with confirmation, verify old unregistered imports are still playable but not deletable through the UI. No external penetration test or OS sandbox validation has been completed.

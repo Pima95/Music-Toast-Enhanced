@@ -41,4 +41,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify packaged decoder on Windows
         shell: pwsh
-        run: .\gradlew.bat :fabric:bundledCodecTest :neoforge:bundledCodecTest --no-daemon
+        run: .\gradlew.bat :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest --no-daemon

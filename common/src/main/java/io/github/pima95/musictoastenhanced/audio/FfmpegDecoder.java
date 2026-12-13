@@ -23,7 +23,7 @@ public final class FfmpegDecoder {
 
     private static synchronized Path convert(LocalTrackLibrary.Source source, Path gameDirectory, boolean pcm) throws IOException {
         long outputLimit = pcm ? LIMIT : 128L * 1024 * 1024;
-        Path input = null, output = null, diagnostics = null;
+        Path input = null, output = null;
         Process process = null;
         boolean success = false;
         try {
@@ -42,7 +42,6 @@ public final class FfmpegDecoder {
             output = Files.createTempFile("mte-audio-", pcm ? ".wav" : ".ogg");
             // No shell, no network protocols, only first audio stream, no video output.
             String executable = executable(gameDirectory);
-            diagnostics = Files.createTempFile("mte-ffmpeg-", ".log");
             boolean bundled = BundledFfmpeg.owns(executable);
             var command = new java.util.ArrayList<>(java.util.List.of(executable, "-nostdin", "-loglevel", "error", "-y",
                     "-max_alloc", "67108864", "-hwaccel", "none", "-threads", "1",
@@ -58,20 +57,35 @@ public final class FfmpegDecoder {
             command.addAll(java.util.List.of("-fs", Long.toString(outputLimit), output.toAbsolutePath().toString()));
             ProcessBuilder builder = new ProcessBuilder(command)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(diagnostics.toFile());
+                    .redirectError(ProcessBuilder.Redirect.PIPE);
             BundledFfmpeg.configure(builder, executable);
             process = builder.start();
+            Process running = process;
+            var diagnosticLimit = new java.util.concurrent.atomic.AtomicBoolean();
+            var diagnosticReader = new java.util.concurrent.FutureTask<byte[]>(() -> {
+                try (var in = running.getErrorStream()) {
+                    byte[] data = in.readNBytes(65537);
+                    if (data.length > 65536) diagnosticLimit.set(true);
+                    return data;
+                }
+            });
+            Thread reader = new Thread(diagnosticReader, "Music Toast decoder diagnostics");
+            reader.setDaemon(true);
+            reader.start();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
             while (!process.waitFor(200, TimeUnit.MILLISECONDS)) {
-                if (System.nanoTime() - deadline >= 0 || Files.size(diagnostics) > 65536)
+                if (System.nanoTime() - deadline >= 0 || diagnosticLimit.get())
                     throw new IOException("FFmpeg time or diagnostic size limit exceeded");
             }
+            byte[] diagnosticBytes;
+            try { diagnosticBytes = diagnosticReader.get(5, TimeUnit.SECONDS); }
+            catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                throw new IOException("Decoder diagnostics unavailable", e);
+            }
+            if (diagnosticBytes.length > 65536) throw new IOException("Decoder diagnostic size limit exceeded");
             if (process.exitValue() != 0 || Files.size(output) <= 44 || Files.size(output) >= outputLimit - 65536) {
-                String detail;
-                try (var in = Files.newInputStream(diagnostics)) {
-                    detail = new String(in.readNBytes(4096), java.nio.charset.StandardCharsets.UTF_8)
-                            .replaceAll("[\\r\\n]+", " ").strip();
-                }
+                String detail = new String(diagnosticBytes, 0, Math.min(4096, diagnosticBytes.length),
+                        java.nio.charset.StandardCharsets.UTF_8).replaceAll("[\\p{Cntrl}\\p{Cf}]", " ").strip();
                 throw new IOException("FFmpeg exit " + process.exitValue() + ": "
                         + (detail.isBlank() ? "No usable audio stream or output limit exceeded" : detail));
             }
@@ -109,10 +123,22 @@ public final class FfmpegDecoder {
                 try { process.waitFor(5, TimeUnit.SECONDS); }
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             }
-            if (input != null) Files.deleteIfExists(input);
-            if (!success && output != null) Files.deleteIfExists(output);
-            if (diagnostics != null) Files.deleteIfExists(diagnostics);
+            cleanup(input);
+            if (!success) cleanup(output);
         }
+    }
+
+    private static void cleanup(Path path) {
+        if (path == null) return;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            try { Files.deleteIfExists(path); return; }
+            catch (IOException e) {
+                try { Thread.sleep(50L * (attempt + 1)); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); break; }
+            }
+        }
+        // A transient Windows file lock must not mask conversion success/failure.
+        path.toFile().deleteOnExit();
     }
 
     public static String format(String extension) throws IOException {

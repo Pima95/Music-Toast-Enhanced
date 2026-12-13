@@ -19,10 +19,23 @@ public final class MusicControllerTest {
             check(!ImportedMedia.isImported("file:manual.ogg"), "manual audio");
             check(!ImportedMedia.isImported("folder:../MTE-song-1234abcd"), "no arbitrary path");
             check(!ImportedMedia.isImported("zip:MTE-song-1234abcd.zip"), "no archives");
-            ImportedMedia.delete(game, "file:" + file.getFileName());
+            String fileId = "file:" + file.getFileName();
+            check(!ImportedMedia.registered(game, fileId), "legacy name alone is not provenance");
+            try { ImportedMedia.delete(game, fileId); throw new AssertionError("unregistered file deleted"); }
+            catch (java.io.IOException expected) {}
+            check(java.nio.file.Files.exists(file), "legacy protected");
+            ImportedMedia.register(root, fileId, file);
+            check(ImportedMedia.registered(game, fileId), "registered import");
+            java.nio.file.Files.writeString(file, "changed");
+            try { ImportedMedia.delete(game, fileId); throw new AssertionError("changed file deleted"); }
+            catch (java.io.IOException expected) {}
+            check(java.nio.file.Files.exists(file), "modified file protected");
+            java.nio.file.Files.writeString(file, "fixture");
+            ImportedMedia.delete(game, fileId);
             check(!java.nio.file.Files.exists(file), "remove imported single");
             var folder = java.nio.file.Files.createDirectory(root.resolve("MTE-album-abcd1234"));
             var member = java.nio.file.Files.writeString(folder.resolve("01 - song.ogg"), "fixture");
+            ImportedMedia.register(root, "folder:" + folder.getFileName(), folder);
             var extra = java.nio.file.Files.writeString(folder.resolve("personal.txt"), "preserve");
             try {
                 ImportedMedia.delete(game, "folder:" + folder.getFileName());
@@ -45,6 +58,26 @@ public final class MusicControllerTest {
                     java.nio.file.Files.deleteIfExists(file);
             } catch (java.io.IOException e) { throw new AssertionError(e); }
         }
+    }
+
+    /** Deterministic, offline robustness corpus, not an external network test. */
+    private static void testBoundedParserInputs() {
+        var random = new java.util.Random(8026);
+        for (int i = 0; i < 2000; i++) {
+            byte[] input = new byte[random.nextInt(512)];
+            random.nextBytes(input);
+            try {
+                var uri = SafeMediaUrl.parse(new String(input, java.nio.charset.StandardCharsets.UTF_8));
+                check("https".equalsIgnoreCase(uri.getScheme()), "accepted input must be HTTPS");
+            } catch (java.io.IOException expected) {}
+            try {
+                double duration = io.github.pima95.musictoastenhanced.audio.OggVorbisDuration.read(
+                        new java.io.ByteArrayInputStream(input));
+                check(Double.isNaN(duration) || (Double.isFinite(duration) && duration > 0),
+                        "malformed Ogg duration is bounded or rejected");
+            } catch (java.io.IOException expected) {}
+        }
+        System.out.println("Offline parser robustness: 2000 deterministic inputs");
     }
 
     private static void testHttpFraming() {
@@ -192,6 +225,7 @@ public final class MusicControllerTest {
 
     public static void main(String[] args) {
         testImportedDeletion();
+        testBoundedParserInputs();
         testImportPolicy();
         testHttpFraming();
         testLocalStartPolicy();

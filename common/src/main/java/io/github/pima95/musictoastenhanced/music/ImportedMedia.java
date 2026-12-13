@@ -6,9 +6,8 @@ import java.nio.file.*;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Existing imports have no origin registry: recognize the exact generated
- * naming convention and require explicit confirmation before removal.
- * Never accept arbitrary paths, archives, symlinks or recursive trees. */
+/** Only registered, unchanged imports may be deleted. Names alone are
+ * retained for identifying legacy imports visually, never as deletion authority. */
 public final class ImportedMedia {
     private static final String TITLE = "[\\p{L}\\p{N} _.-]{1,70}";
     private static final Pattern NAME = Pattern.compile("MTE-" + TITLE + "-[0-9a-f]{8}");
@@ -37,6 +36,80 @@ public final class ImportedMedia {
         return members;
     }
 
+    private static Path record(Path root, String id, boolean create) throws IOException {
+        if (!isImported(id)) throw new IOException("Not an imported item");
+        Path registry = root.resolve(".mte-import-registry");
+        if (create && !Files.exists(registry, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(registry);
+        if (!Files.isDirectory(registry, LinkOption.NOFOLLOW_LINKS)
+                || !registry.toRealPath().equals(registry)) throw new IOException("Import registry unavailable");
+        // Validated ID has no slashes; prefix distinguishes files from folders.
+        return registry.resolve(id.replace(':', '-') + ".sha256");
+    }
+
+    /** Cheap UI check; content verification is deliberately done only on deletion. */
+    public static boolean registered(Path gameDirectory, String id) {
+        if (!isImported(id)) return false;
+        try {
+            Path path = record(LocalTrackLibrary.directory(gameDirectory), id, false);
+            LocalTrackLibrary.verifyFile(path);
+            return Files.size(path) == 64;
+        } catch (IOException | RuntimeException e) { return false; }
+    }
+
+    private static String fingerprint(Path target, boolean folder) throws IOException {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            var members = folder ? checkedMembers(target).stream().sorted().toList() : List.of(target);
+            long total = 0;
+            for (Path member : members) {
+                LocalTrackLibrary.verifyFile(member);
+                if (folder) {
+                    byte[] name = member.getFileName().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    digest.update(java.nio.ByteBuffer.allocate(4).putInt(name.length).array());
+                    digest.update(name);
+                }
+                long size = Files.size(member);
+                digest.update(java.nio.ByteBuffer.allocate(8).putLong(size).array());
+                if (size > LocalTrackLibrary.MAX_MEDIA_BYTES - total) throw new IOException("Import exceeds fingerprint limit");
+                try (var in = Files.newInputStream(member, LinkOption.NOFOLLOW_LINKS)) {
+                    byte[] buffer = new byte[65536];
+                    long read = 0;
+                    for (int n; (n = in.read(buffer)) != -1;) {
+                        read += n;
+                        if (read > size) throw new IOException("Import changed during verification");
+                        digest.update(buffer, 0, n);
+                    }
+                    if (read != size) throw new IOException("Import changed during verification");
+                }
+                total += size;
+            }
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IOException("SHA-256 unavailable", e); }
+    }
+
+    /** Called only by the importer, on its unpublished, validated staging output. */
+    static Path register(Path root, String id, Path staged) throws IOException {
+        Path path = record(root, id, true);
+        String hash = fingerprint(staged, id.startsWith("folder:"));
+        Files.writeString(path, hash, java.nio.charset.StandardCharsets.US_ASCII,
+                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        return path;
+    }
+
+    private static String registeredHash(Path root, String id) throws IOException {
+        Path path = record(root, id, false);
+        LocalTrackLibrary.verifyFile(path);
+        try (var in = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+            String hash = new String(in.readNBytes(65), java.nio.charset.StandardCharsets.US_ASCII);
+            if (!hash.matches("[0-9a-f]{64}")) throw new IOException("Invalid import record");
+            return hash;
+        }
+    }
+
+    private static void verifyFingerprint(Path target, boolean folder, String expected) throws IOException {
+        if (!expected.equals(fingerprint(target, folder))) throw new IOException("Import has been modified");
+    }
+
     /** Delete only a confirmed import. For a folder, isolate it atomically,
      * revalidate its complete contents, and never recurse into subdirectories. */
     public static void delete(Path gameDirectory, String id) throws IOException {
@@ -45,29 +118,25 @@ public final class ImportedMedia {
         boolean folder = id.startsWith("folder:");
         Path target = root.resolve(id.substring(folder ? 7 : 5)).normalize();
         if (!root.equals(target.getParent())) throw new IOException("Invalid import path");
-        if (!folder) {
-            LocalTrackLibrary.verifyFile(target);
-            Files.delete(target);
-            return;
-        }
-
-        checkedMembers(target);
-        // Existing hidden staging prefix is excluded by the catalog scanner.
+        String expected = registeredHash(root, id);
+        verifyFingerprint(target, folder, expected);
         Path staging = Files.createTempDirectory(root, ".mte-import-delete-");
-        Path isolated = staging.resolve("playlist");
+        Path isolated = staging.resolve("item");
         try {
             Files.move(target, isolated, StandardCopyOption.ATOMIC_MOVE);
             try {
-                for (Path member : checkedMembers(isolated)) Files.delete(member);
+                verifyFingerprint(isolated, folder, expected);
+                if (folder) for (Path member : checkedMembers(isolated)) Files.delete(member);
                 Files.delete(isolated);
+                Files.deleteIfExists(record(root, id, false));
             } catch (IOException | RuntimeException e) {
-                // Preserve any remaining contents. Never overwrite another folder.
-                try { Files.move(isolated, target); }
-                catch (IOException restoreFailure) { e.addSuppressed(restoreFailure); }
+                if (Files.exists(isolated, LinkOption.NOFOLLOW_LINKS)) {
+                    try { Files.move(isolated, target); }
+                    catch (IOException restoreFailure) { e.addSuppressed(restoreFailure); }
+                }
                 throw e;
             }
         } finally {
-            // If rollback failed, keep the remaining isolated data for recovery.
             if (!Files.exists(isolated, LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(staging);
         }
     }

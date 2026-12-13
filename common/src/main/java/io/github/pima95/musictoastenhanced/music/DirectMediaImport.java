@@ -130,8 +130,19 @@ public final class DirectMediaImport {
                 }
             }
             if (!LocalTrackLibrary.directory(gameDirectory).toRealPath().equals(root)) throw new IOException("Tracks directory changed");
-            if (group) Files.move(result, root.resolve(name), StandardCopyOption.ATOMIC_MOVE);
-            else Files.move(result.resolve(name + ".ogg"), root.resolve(name + ".ogg"), StandardCopyOption.ATOMIC_MOVE);
+            Path staged = group ? result : result.resolve(name + ".ogg");
+            Path destination = root.resolve(group ? name : name + ".ogg");
+            String id = (group ? "folder:" : "file:") + destination.getFileName();
+            if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Import already exists");
+            Path record = ImportedMedia.register(root, id, staged);
+            boolean published = false;
+            try {
+                // No REPLACE_EXISTING: a collision must never overwrite a local file.
+                Files.move(staged, destination);
+                published = true;
+            } finally {
+                if (!published) Files.deleteIfExists(record);
+            }
         } finally {
             // Generated staging tree only, no FOLLOW_LINKS.
             try (var paths = Files.walk(stage)) {

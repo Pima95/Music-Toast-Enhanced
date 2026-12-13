@@ -56,6 +56,7 @@ public final class MusicPacksScreen extends Screen {
     private PackList available, selected;
     private Button openFolder, refreshButton, addUrlButton, deleteButton;
     private String deleteTarget;
+    private final java.util.Set<String> registeredImports = new java.util.HashSet<>();
     private EditBox urlField;
     private String urlDraft = "";
     private Component importStatus = Component.empty();
@@ -128,12 +129,12 @@ public final class MusicPacksScreen extends Screen {
     private void updateDelete() {
         if (deleteButton != null)
             deleteButton.active = deleteTarget != null && catalog.containsKey(deleteTarget)
-                    && ImportedMedia.isImported(deleteTarget)
+                    && registeredImports.contains(deleteTarget)
                     && !io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy();
     }
 
     private void confirmDelete(String id) {
-        if (minecraft == null || !ImportedMedia.isImported(id) || !catalog.containsKey(id)
+        if (minecraft == null || !registeredImports.contains(id) || !catalog.containsKey(id)
                 || io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy()) return;
         var client = minecraft;
         Component item = Component.literal(catalog.get(id).title());
@@ -217,7 +218,11 @@ public final class MusicPacksScreen extends Screen {
         try {
             var packs = LocalTrackLibrary.scan(directory);
             catalog.clear();
-            for (var pack : packs) catalog.put(pack.id(), pack);
+            registeredImports.clear();
+            for (var pack : packs) {
+                catalog.put(pack.id(), pack);
+                if (ImportedMedia.registered(directory, pack.id())) registeredImports.add(pack.id());
+            }
             scanError = false;
         } catch (java.io.IOException | SecurityException e) {
             // Keep the last successful catalog and the saved selection on read failure.
@@ -500,7 +505,7 @@ public final class MusicPacksScreen extends Screen {
         }
 
         @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
-            if (key == GLFW.GLFW_KEY_DELETE && ImportedMedia.isImported(id)) {
+            if (key == GLFW.GLFW_KEY_DELETE && registeredImports.contains(id)) {
                 confirmDelete(id);
                 return true;
             }

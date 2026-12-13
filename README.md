@@ -23,3 +23,7 @@ The public name, mod ID (`musictoastenhanced`), Java packages, resource namespac
 ## License
 
 Music Toast Enhanced is licensed under the Apache License, Version 2.0 (Apache-2.0). See [LICENSE](LICENSE). Third-party components retain their respective licenses.
+
+## Release hold
+
+Feature development is frozen. No public release until all security, stability, distribution and target-version validation gates are complete and explicitly approved by the maintainer. See [release gates](docs/RELEASE_GATES.md) and [security audit](docs/SECURITY_AUDIT.md). Development builds are not security-certified.
