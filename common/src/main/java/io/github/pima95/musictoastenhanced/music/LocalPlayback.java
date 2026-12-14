@@ -25,7 +25,31 @@ public final class LocalPlayback {
         Thread t = new Thread(r, "Music Toast local media"); t.setDaemon(true); return t;
     });
     private static final Map<ResourceLocation, Track> TRACKS = new ConcurrentHashMap<>();
-    private static volatile List<Track> ready = List.of();
+    /** Publish the playlist and its lookup indexes together, only when its contents/order change. */
+    private record Catalog(List<Track> tracks, List<ResourceLocation> paths, Map<String, Track> byPath,
+                           List<String> withNative, List<String> withoutNative) {
+        static Catalog build(List<Track> tracks, List<String> order) {
+            var snapshot = List.copyOf(tracks);
+            var paths = new ArrayList<ResourceLocation>(snapshot.size());
+            var byPath = new HashMap<String, Track>();
+            Map<String, List<String>> byPack = new LinkedHashMap<>();
+            for (Track track : snapshot) {
+                ResourceLocation path = track.sound().getPath();
+                String key = path.toString();
+                paths.add(path);
+                byPath.putIfAbsent(key, track);
+                byPack.computeIfAbsent(track.pack(), ignored -> new ArrayList<>()).add(key);
+            }
+            String nativeSlot = LocalTrackLibrary.MINECRAFT;
+            return new Catalog(snapshot, List.copyOf(paths), Map.copyOf(byPath),
+                    PlaybackSequence.ordered(order, byPack, nativeSlot, nativeSlot, true),
+                    PlaybackSequence.ordered(order, byPack, nativeSlot, nativeSlot, false));
+        }
+
+        Track find(String path) { return path == null ? null : byPath.get(path); }
+    }
+
+    private static volatile Catalog ready = Catalog.build(List.of(), List.of());
     // Bound lifetime cache; do not remove files which may still be playing.
     private static long cachedBytes;
     private static final long MAX_CACHE_BYTES = 1024L * 1024 * 1024;
@@ -58,12 +82,13 @@ public final class LocalPlayback {
         order = List.copyOf(ToastPreferences.get(client.gameDirectory.toPath()).musicPackOrder());
         var wanted = order;
         long ticket = ++generation;
-        ready = ready.stream().filter(t -> wanted.contains(t.pack())).toList();
+        var wantedSet = Set.copyOf(wanted);
+        ready = Catalog.build(ready.tracks().stream().filter(t -> wantedSet.contains(t.pack())).toList(), wanted);
         statuses = Map.of();
         preparing = !Boolean.getBoolean("musictoastenhanced.disableLocalAudio")
                 && wanted.stream().anyMatch(id -> !LocalTrackLibrary.MINECRAFT.equals(id));
         if (!preparing) {
-            ready = List.of();
+            ready = Catalog.build(List.of(), wanted);
             SHUFFLE.retain(List.of());
             return;
         }
@@ -111,18 +136,18 @@ public final class LocalPlayback {
             } catch (IOException | RuntimeException e) {
                 MusicToastEnhanced.LOGGER.warn("Could not read local music library", e);
             }
-            var snapshot = List.copyOf(next);
+            var snapshot = Catalog.build(next, wanted);
             var finalReport = Map.copyOf(report);
             client.execute(() -> {
                 if (ticket == generation) {
                     // Publish a complete playlist once, never a partial prefix that can repeat
                     // while a later file is being decoded.
                     ready = snapshot;
-                    SHUFFLE.retain(snapshot.stream().map(t -> t.sound().getPath()).toList());
+                    SHUFFLE.retain(snapshot.paths());
                     statuses = finalReport;
                     preparing = false;
                     MusicToastEnhanced.LOGGER.info("Local music library ready: {} playable tracks, selected={}",
-                            snapshot.size(), wanted);
+                            snapshot.tracks().size(), wanted);
                 }
             });
         });
@@ -165,31 +190,24 @@ public final class LocalPlayback {
     public static Track track(SoundInstance instance) {
         return instance == null || instance.getSound() == null ? null : track(instance.getSound().getPath());
     }
-    public static boolean available() { return !ready.isEmpty(); }
-    public static boolean selected(String path) {
-        return ready.stream().anyMatch(t -> t.sound().getPath().toString().equals(path));
-    }
+    public static boolean available() { return !ready.tracks().isEmpty(); }
+    public static boolean selected(String path) { return ready.find(path) != null; }
     public static Sound historical(MusicTrack target) {
-        return ready.stream().filter(t -> t.sound().getPath().toString().equals(target.resourcePath())
-                && t.sound().getLocation().toString().equals(target.soundId())).map(Track::sound).findFirst().orElse(null);
+        Track track = ready.find(target.resourcePath());
+        return track != null && track.sound().getLocation().toString().equals(target.soundId()) ? track.sound() : null;
     }
 
     /** Shuffle preserves native/local alternation. Ordered mode follows the selected list. */
     public static Track choose(boolean vanillaEnabled, boolean shuffle) {
-        var tracks = ready;
-        if (tracks.isEmpty()) return null;
+        var catalog = ready;
+        if (catalog.tracks().isEmpty()) return null;
         if (shuffle) {
             if (vanillaEnabled && lastWasLocal) return null;
-            var selected = SHUFFLE.choose(tracks.stream().map(t -> t.sound().getPath()).toList());
-            return tracks.stream().filter(t -> t.sound().getPath().equals(selected)).findFirst().orElse(null);
+            var selected = SHUFFLE.choose(catalog.paths());
+            return selected == null ? null : catalog.find(selected.toString());
         }
-        Map<String, List<String>> byPack = new LinkedHashMap<>();
-        for (Track track : tracks)
-            byPack.computeIfAbsent(track.pack(), ignored -> new ArrayList<>()).add(track.sound().getPath().toString());
-        String nativeSlot = LocalTrackLibrary.MINECRAFT;
-        var sequence = PlaybackSequence.ordered(order, byPack, nativeSlot, nativeSlot, vanillaEnabled);
-        String selected = PlaybackSequence.next(sequence, lastSequential);
-        return tracks.stream().filter(t -> t.sound().getPath().toString().equals(selected)).findFirst().orElse(null);
+        var sequence = vanillaEnabled ? catalog.withNative() : catalog.withoutNative();
+        return catalog.find(PlaybackSequence.next(sequence, lastSequential));
     }
 
     public static void started(SoundInstance instance, MusicInfo info) {

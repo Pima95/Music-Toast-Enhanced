@@ -536,6 +536,22 @@ public final class MusicControllerTest {
             out.write(first); out.write(last);
             var reader = new java.io.ByteArrayInputStream(out.toByteArray());
             check(io.github.pima95.musictoastenhanced.audio.OggVorbisDuration.read(reader) == 185, "EOS granule duration");
+            // Exercise a shorter segment table after a longer one, including an empty EOS table.
+            byte[] middle = new byte[27 + 2 + 5];
+            System.arraycopy(oggPage(0, 0, new byte[0]), 0, middle, 0, 27);
+            middle[26] = 2;
+            middle[27] = 2;
+            middle[28] = 3;
+            byte[] emptyEos = java.util.Arrays.copyOf(last, 27);
+            emptyEos[26] = 0;
+            out.reset();
+            out.write(first); out.write(middle); out.write(emptyEos);
+            check(io.github.pima95.musictoastenhanced.audio.OggVorbisDuration.read(
+                    new java.io.ByteArrayInputStream(out.toByteArray())) == 185, "variable Ogg segment tables");
+            out.reset();
+            out.write(first); out.write(middle, 0, 28);
+            check(Double.isNaN(io.github.pima95.musictoastenhanced.audio.OggVorbisDuration.read(
+                    new java.io.ByteArrayInputStream(out.toByteArray()))), "truncated segment table unknown");
             check(Double.isNaN(io.github.pima95.musictoastenhanced.audio.OggVorbisDuration.read(new java.io.ByteArrayInputStream(first))), "missing EOS unknown");
             check(Double.isNaN(io.github.pima95.musictoastenhanced.audio.OggVorbisDuration.read(new java.io.ByteArrayInputStream(new byte[3]))), "invalid Ogg unknown");
         } catch (java.io.IOException e) {

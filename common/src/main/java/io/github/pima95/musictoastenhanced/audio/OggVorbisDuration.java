@@ -20,17 +20,19 @@ public final class OggVorbisDuration {
     public static double read(InputStream input) throws IOException {
         long serial = -1, sampleRate = 0, consumed = 0;
         boolean first = true;
+        // An Ogg page has a 27-byte header and at most 255 lacing values.
+        // Reuse buffers rather than allocating two arrays for every page.
+        byte[] header = new byte[27];
+        byte[] segments = new byte[255];
         while (consumed < MAX_BYTES) {
-            byte[] header = input.readNBytes(27);
-            if (header.length != 27 || header[0] != 'O' || header[1] != 'g'
+            if (input.readNBytes(header, 0, header.length) != header.length || header[0] != 'O' || header[1] != 'g'
                     || header[2] != 'g' || header[3] != 'S' || header[4] != 0) return Double.NaN;
             int flags = header[5] & 255;
             long granule = little(header, 6, 8), stream = little(header, 14, 4);
             int count = header[26] & 255;
-            byte[] segments = input.readNBytes(count);
-            if (segments.length != count) return Double.NaN;
+            if (input.readNBytes(segments, 0, count) != count) return Double.NaN;
             int size = 0;
-            for (byte b : segments) size += b & 255;
+            for (int i = 0; i < count; i++) size += segments[i] & 255;
             consumed += 27L + count + size;
             if (consumed > MAX_BYTES) return Double.NaN;
             if (first) {

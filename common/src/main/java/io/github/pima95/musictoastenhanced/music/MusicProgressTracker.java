@@ -4,7 +4,6 @@ package io.github.pima95.musictoastenhanced.music;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 import io.github.pima95.musictoastenhanced.audio.MusicPauseChannel;
@@ -91,6 +90,7 @@ public final class MusicProgressTracker {
     public static String format(double seconds) {
         if (!Double.isFinite(seconds) || seconds < 0) return "--:--";
         long s = (long)seconds;
-        return String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
+        long remainder = s % 60;
+        return (s / 60) + ":" + (remainder < 10 ? "0" : "") + remainder;
     }
 }

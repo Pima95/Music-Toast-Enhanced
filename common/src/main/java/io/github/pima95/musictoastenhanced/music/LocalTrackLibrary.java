@@ -104,16 +104,22 @@ public final class LocalTrackLibrary {
             if (Files.isDirectory(child, NO_LINKS)) {
                 if (!child.toRealPath().equals(child.toAbsolutePath().normalize())) continue;
                 List<Path> files;
-                try { files = children(child).stream().filter(LocalTrackLibrary::regular).toList(); }
+                try {
+                    // Ignore unrelated files before doing filesystem validation.
+                    files = children(child).stream().filter(p -> {
+                        String leaf = p.getFileName().toString();
+                        return audio(leaf) || iconName(leaf);
+                    }).filter(LocalTrackLibrary::regular).toList();
+                }
                 catch (IOException | SecurityException ignored) { continue; }
                 var tracks = files.stream().filter(p -> audio(p.getFileName().toString()))
                         .map(p -> new Source(p, null)).toList();
                 var icon = files.stream().filter(p -> iconName(p.getFileName().toString()))
                         .map(p -> new Source(p, null)).findFirst().orElse(null);
                 if (!tracks.isEmpty()) packs.add(new Pack("folder:" + name, name, true, tracks, icon));
-            } else if (regular(child) && audio(name)) {
+            } else if (audio(name) && regular(child)) {
                 packs.add(new Pack("file:" + name, stem(name), false, List.of(new Source(child, null)), null));
-            } else if (regular(child) && extension(name).equals("zip")) {
+            } else if (extension(name).equals("zip") && regular(child)) {
                 try {
                     Pack pack = scanArchive(child);
                     if (pack != null) packs.add(pack);
