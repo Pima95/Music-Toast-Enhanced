@@ -35,6 +35,38 @@ subprojects {
             add('portableFfmpeg', "org.bytedeco:ffmpeg:${decoderVersion}:${platform}")
         }
     }
+    // Inventory resolved native archives without executing or extracting their contents.
+    // Hashes are observations, not independently trusted verification metadata.
+    tasks.register('decoderInventory') {
+        group = 'verification'
+        description = 'Record platform archive SHA-256 and member inventory for security review'
+        inputs.files(decoderArchives)
+        def report = layout.buildDirectory.file('reports/security/decoder-inventory.tsv')
+        outputs.file(report)
+        doLast {
+            def output = report.get().asFile
+            output.parentFile.mkdirs()
+            def lines = ['kind\tarchive\tname\tbytes\tsha256']
+            decoderArchives.files.sort { it.name }.each { archive ->
+                def digest = java.security.MessageDigest.getInstance('SHA-256')
+                archive.withInputStream { input ->
+                    byte[] buffer = new byte[65536]
+                    for (int n = input.read(buffer); n != -1; n = input.read(buffer)) {
+                        digest.update(buffer, 0, n)
+                    }
+                }
+                lines.add(['archive', archive.name, '-', archive.length(),
+                    java.util.HexFormat.of().formatHex(digest.digest())].join('\t'))
+                new java.util.zip.ZipFile(archive).withCloseable { zip ->
+                    java.util.Collections.list(zip.entries()).findAll { !it.directory }.sort { it.name }.each { entry ->
+                        def name = entry.name.replaceAll('[\\r\\n\\t]', '?')
+                        lines.add(['member', archive.name, name, entry.size, '-'].join('\t'))
+                    }
+                }
+            }
+            output.setText(lines.join('\n') + '\n', 'UTF-8')
+        }
+    }
     tasks.named('processResources') {
         from(decoderArchives) { into 'mte-decoder' }
         from(rootProject.file('docs/DECODER_LICENSES.md')) { into 'mte-decoder' }

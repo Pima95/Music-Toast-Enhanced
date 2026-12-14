@@ -4,7 +4,7 @@ Maintainer decision, 2026-12-13: no public release, no public repository visibil
 
 ## 8 — security
 - [x] Initial source review and threat register.
-- [ ] Verify phase 8A registry, bounded diagnostics and parser tests on Linux and Windows.
+- [x] Verify phase 8A registry, bounded diagnostics and parser tests on Linux and Windows (CI 49158087887; subsequent runs 49246692981 and 49253002420 green; maintainer confirmed deletion UI).
 - [ ] Expanded isolated adversarial/fuzz tests of file, ZIP, metadata, icon, network and deletion paths; document results and retest fixes.
 - [ ] Inventory exact binary components, dependencies and versions; scan current advisories, including bundled native libraries; remediate relevant findings.
 - [ ] Evaluate and validate decoder OS isolation on each supported platform; document residual risks and obtain approval.

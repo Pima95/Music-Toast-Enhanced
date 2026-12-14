@@ -62,6 +62,12 @@ public final class MusicControllerTest {
 
     /** Deterministic, offline robustness corpus, not an external network test. */
     private static void testBoundedParserInputs() {
+        for (byte[] invalid : List.of(new byte[0], new byte[4 * 1024 * 1024 + 1])) {
+            try {
+                io.github.pima95.musictoastenhanced.gui.PackIconImage.decode(invalid);
+                throw new AssertionError("Invalid icon size accepted");
+            } catch (java.io.IOException expected) { }
+        }
         var random = new java.util.Random(8026);
         for (int i = 0; i < 2000; i++) {
             byte[] input = new byte[random.nextInt(512)];

@@ -10,9 +10,12 @@ import javax.imageio.stream.MemoryCacheImageInputStream;
 /** Bounded, aspect-preserving nearest-neighbor thumbnail. No native decode of unbounded image data. */
 public final class PackIconImage {
     public static final int SIDE = 32;
+    private static final int MAX_BYTES = 4 * 1024 * 1024;
     private PackIconImage() {}
 
     public static int[] decode(byte[] bytes) throws IOException {
+        if (bytes == null || bytes.length == 0 || bytes.length > MAX_BYTES)
+            throw new IOException("Invalid pack icon size");
         try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) throw new IOException("Unsupported pack icon");
