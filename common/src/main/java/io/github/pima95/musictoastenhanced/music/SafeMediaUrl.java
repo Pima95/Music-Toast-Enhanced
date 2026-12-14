@@ -16,6 +16,25 @@ public final class SafeMediaUrl {
     public static final long FILE_LIMIT = 128L * 1024 * 1024;
     public static final int PLAYLIST_LIMIT = 65536;
     public static final int MAX_TRACKS = 16;
+    private static final int MAX_CHUNKS = 65536;
+    private static final java.util.concurrent.ScheduledThreadPoolExecutor DEADLINES = deadlineExecutor();
+
+    private static java.util.concurrent.ScheduledThreadPoolExecutor deadlineExecutor() {
+        var executor = new java.util.concurrent.ScheduledThreadPoolExecutor(1, task -> {
+            var thread = new Thread(task, "Music Toast HTTPS deadlines");
+            thread.setDaemon(true);
+            return thread;
+        });
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
+    }
+
+    /** Close the underlying socket even during a blocking TLS handshake/read/write. */
+    static java.util.concurrent.ScheduledFuture<?> armDeadline(Socket socket, long deadline) {
+        return DEADLINES.schedule(() -> {
+            try { socket.close(); } catch (IOException ignored) { }
+        }, Math.max(0, deadline - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+    }
 
     public static URI parse(String text) throws IOException {
         try {
@@ -139,6 +158,8 @@ public final class SafeMediaUrl {
         if (chosen == null) throw new IOException("No public IPv4 address");
         checkTime(deadline);
         try (Socket tcp = new Socket(Proxy.NO_PROXY)) {
+            var watchdog = armDeadline(tcp, deadline);
+            try {
             tcp.connect(new InetSocketAddress(chosen, 443), 10000);
             tcp.setSoTimeout(10000);
             var factory = (SSLSocketFactory)SSLSocketFactory.getDefault();
@@ -161,9 +182,12 @@ public final class SafeMediaUrl {
                 tls.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
                 tls.getOutputStream().flush();
                 try (var in = new BufferedInputStream(tls.getInputStream())) {
-                    return readResponse(uri, in, output, limit, deadline);
+                    long count = readResponse(uri, in, output, limit, deadline);
+                    checkTime(deadline);
+                    return count;
                 }
             }
+            } finally { watchdog.cancel(false); }
         }
     }
 
@@ -203,7 +227,9 @@ public final class SafeMediaUrl {
         if (transfer != null) {
             if (length != null || !"chunked".equalsIgnoreCase(transfer)) throw new IOException("Unsupported HTTP framing");
             long total = 0;
+            int chunks = 0;
             while (true) {
+                if (++chunks > MAX_CHUNKS + 1) throw new IOException("Too many HTTP chunks");
                 String size = line(in, 1024, deadline);
                 // Extensions are opaque and bounded by line(); never interpreted.
                 String digits = size.split(";", 2)[0].strip();
@@ -220,6 +246,7 @@ public final class SafeMediaUrl {
                     if (total == 0) throw new IOException("Empty media response");
                     return total;
                 }
+                if (chunks > MAX_CHUNKS) throw new IOException("Too many HTTP chunks");
                 if (n > limit - total) throw new IOException("Download size limit exceeded");
                 total += copy(in, output, n, deadline);
                 if (!line(in, 0, deadline).isEmpty()) throw new IOException("Invalid chunk terminator");

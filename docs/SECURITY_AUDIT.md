@@ -24,3 +24,7 @@ See [SECURITY_REPORT_2026-12-14.md](SECURITY_REPORT_2026-12-14.md). The decoder 
 ## Phase 8C — continued verification
 
 See [SECURITY_VERIFICATION_8C.md](SECURITY_VERIFICATION_8C.md). Maintainer decision: no audio-only repackaging or removal of packaged components; retain current complete FFmpeg archives until a verified compatible update is available, review at subsequent updates. This is not closure of MTE-03 or MTE-04. Actual size/CRC checks and decoder archive baseline enforcement added; CI 49276128610 passed all three jobs; maintainer reports all requested local tests completed on 2026-12-14 (raw local decoder report not supplied in this turn). See [SECURITY_VERIFICATION_8D.md](SECURITY_VERIFICATION_8D.md).
+
+## Phase 8E — transport and decoder resource checks
+
+See [SECURITY_VERIFICATION_8E.md](SECURITY_VERIFICATION_8E.md). CI 49327123557 and 49332128758 succeeded. New socket deadline, HTTP chunk count, decoder output polling and termination changes require fresh CI. No release blocker closed by this increment.

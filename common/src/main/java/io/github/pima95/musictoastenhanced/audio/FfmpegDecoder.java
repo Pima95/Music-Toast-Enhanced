@@ -34,6 +34,7 @@ public final class FfmpegDecoder {
                 byte[] buf = new byte[65536];
                 long total = 0;
                 for (int n; (n = in.read(buf)) >= 0;) {
+                    if (Thread.currentThread().isInterrupted()) throw new IOException("Media preparation interrupted");
                     total += n;
                     if (total > LIMIT) throw new IOException("Media exceeds 256 MiB");
                     out.write(buf, 0, n);
@@ -76,6 +77,8 @@ public final class FfmpegDecoder {
             while (!process.waitFor(200, TimeUnit.MILLISECONDS)) {
                 if (System.nanoTime() - deadline >= 0 || diagnosticLimit.get())
                     throw new IOException("FFmpeg time or diagnostic size limit exceeded");
+                if (!Files.isRegularFile(output, LinkOption.NOFOLLOW_LINKS) || Files.size(output) >= outputLimit)
+                    throw new IOException("FFmpeg output size or file type limit exceeded");
             }
             byte[] diagnosticBytes;
             try { diagnosticBytes = diagnosticReader.get(5, TimeUnit.SECONDS); }
@@ -119,9 +122,16 @@ public final class FfmpegDecoder {
                     + " (media decoder failure)", e);
         } finally {
             if (process != null && process.isAlive()) {
-                process.destroyForcibly();
-                try { process.waitFor(5, TimeUnit.SECONDS); }
-                catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                // Best-effort termination only; not a sandbox or OS-enforced process-tree limit.
+                boolean interrupted = Thread.interrupted();
+                try {
+                    process.descendants().forEach(child -> {
+                        try { child.destroyForcibly(); } catch (RuntimeException ignored) { }
+                    });
+                    process.destroyForcibly();
+                    process.waitFor(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) { interrupted = true; }
+                finally { if (interrupted) Thread.currentThread().interrupt(); }
             }
             cleanup(input);
             if (!success) cleanup(output);

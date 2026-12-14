@@ -8,6 +8,39 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testTransportDeadline() {
+        // Loopback fixture only: never bypass the production public-address policy.
+        try (var listener = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress());
+             var client = new java.net.Socket(listener.getInetAddress(), listener.getLocalPort());
+             var peer = listener.accept()) {
+            client.setSoTimeout(3000);
+            var watchdog = SafeMediaUrl.armDeadline(client, System.nanoTime() + 100_000_000L);
+            try {
+                client.getInputStream().read();
+                throw new AssertionError("Blocked read did not fail");
+            } catch (java.net.SocketException expected) {
+                check(client.isClosed(), "deadline closed blocked socket");
+            } finally { watchdog.cancel(false); }
+            try (var unused = new java.net.Socket()) {
+                var canceled = SafeMediaUrl.armDeadline(unused, System.nanoTime() + 60_000_000_000L);
+                check(canceled.cancel(false), "deadline cancellation");
+                check(!unused.isClosed(), "cancel leaves socket alone");
+            }
+        } catch (java.io.IOException e) { throw new AssertionError("deadline fixture", e); }
+        try {
+            var uri = SafeMediaUrl.parse("https://media.example.org/track.ogg");
+            String prefix = "HTTP/1.1 200 OK\r\nContent-Type: audio/ogg\r\nTransfer-Encoding: chunked\r\n\r\n";
+            byte[] chunks = (prefix + "1\r\nx\r\n".repeat(65537) + "0\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+            try {
+                SafeMediaUrl.readResponse(uri, new java.io.ByteArrayInputStream(chunks), java.io.OutputStream.nullOutputStream(),
+                        128 * 1024, System.nanoTime() + 30_000_000_000L);
+                throw new AssertionError("Excessive chunk count accepted");
+            } catch (java.io.IOException expected) {
+                check(expected.getMessage().contains("Too many HTTP chunks"), "chunk count limit");
+            }
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+        System.out.println("Transport deadline and chunk-count checks passed");
+    }
     private static void testCompactPlacement() {
         var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS
                 .withCorner(io.github.pima95.musictoastenhanced.gui.ToastPreferences.Corner.TOP_RIGHT);
@@ -345,6 +378,7 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
+        testTransportDeadline();
         testCompactPlacement();
         testCompactPreferencesAndAnimation();
         testDuckEnvelope();
