@@ -8,6 +8,18 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testCompactPlacement() {
+        var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS
+                .withCorner(io.github.pima95.musictoastenhanced.gui.ToastPreferences.Corner.TOP_RIGHT);
+        var title = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.compactPlacement(prefs, true, 0, List.of(), 480, 250);
+        check(title.x() == 0 && title.y() == 0 && title.height() == 30, "title fixed upper left");
+        var game = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.compactPlacement(prefs, false, 51, List.of(), 480, 250);
+        check(game.x() == 360 && game.y() == 51 && game.height() == 30, "compact immediately below potion rows");
+        var bounds = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(game.x(), game.y(), game.width(), game.height());
+        check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.compactStackOffset(bounds, 480, 160, true) == 81, "native stack touches compact bottom");
+        check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.compactStackOffset(null, 480, 160, true) == 0, "no visible panel no offset");
+        check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.compactPlacement(prefs, false, 51, List.of(), 480, 200) == null, "short screen preserves native stack");
+    }
     private static void testCompactPreferencesAndAnimation() {
         var p = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS;
         check(p.titleToast() && !p.gameplayToast(), "default compact toast switches");
@@ -333,6 +345,7 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
+        testCompactPlacement();
         testCompactPreferencesAndAnimation();
         testDuckEnvelope();
         testImportedDeletion();

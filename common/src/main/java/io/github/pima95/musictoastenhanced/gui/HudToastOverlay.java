@@ -5,7 +5,6 @@ import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
 import io.github.pima95.musictoastenhanced.mixin.MusicManagerAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.toasts.NowPlayingToast;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
@@ -23,7 +22,8 @@ public final class HudToastOverlay {
     private static Component lastTitle;
     private static MusicToastLayout.Bounds visible;
     private static int frameWidth, frameHeight;
-    private static List<MusicToastLayout.Bounds> obstacles = List.of();
+    private static MusicToastLayout compactLayout;
+    private static boolean stacked;
     private HudToastOverlay() {}
 
     private static Object context(Minecraft client) {
@@ -44,7 +44,7 @@ public final class HudToastOverlay {
         if (controls != null) controls.hide();
     }
     public static MusicToastControls active() { return drawing ? controls : null; }
-    public static List<MusicToastLayout.Bounds> occupied(Minecraft client, GuiGraphics g) { return obstacles; }
+    public static MusicToastLayout layout() { return compactLayout; }
     public static Component title(Component current, boolean idle) {
         if (!idle) lastTitle = current;
         return lastTitle;
@@ -61,16 +61,13 @@ public final class HudToastOverlay {
     public static boolean replacesTransientToast(Minecraft client) {
         Object current = context(client);
         // Keep vanilla fallback if the active track cannot fit in a compact panel.
-        return current != null && current == context && (visible != null || !playing(client));
+        return current != null && (current instanceof TitleScreen || (current == context && (visible != null || !playing(client))));
     }
-    /** Shift the entire native right-hand stack by whole slots only while actual
-     * compact pixels occupy its upper-right region. Preserve vanilla ordering. */
+    /** Shift the native stack by actual visible panel height, without a gap. */
     public static float nativeToastY(Minecraft client, float original, int width, int slotHeight) {
         Object current = context(client);
         if (current == null || current != context || visible == null || client.screen != null) return original;
-        int right = visible.x() + visible.width();
-        if (visible.y() >= slotHeight || right <= frameWidth - Math.max(160, width)) return original;
-        return original + slotHeight * ((visible.y() + visible.height() + slotHeight - 1) / slotHeight);
+        return original + MusicToastLayout.compactStackOffset(visible, frameWidth, Math.max(160, width), stacked);
     }
     public static void render(Minecraft client, GuiGraphics g) {
         Object next = context(client);
@@ -84,26 +81,25 @@ public final class HudToastOverlay {
         frameWidth = g.guiWidth(); frameHeight = g.guiHeight();
         var bounds = new ArrayList<MusicToastLayout.Bounds>();
         int w = frameWidth, h = frameHeight;
-        if (client.screen instanceof TitleScreen title) {
-            for (var child : title.children()) if (child instanceof AbstractWidget widget && widget.visible)
-                bounds.add(new MusicToastLayout.Bounds(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()));
-            // Central logo/splash and bottom version/copyright text.
-            bounds.add(new MusicToastLayout.Bounds(Math.max(0, w / 2 - 150), 0, Math.min(w, 300), 76));
-            bounds.add(new MusicToastLayout.Bounds(0, Math.max(0, h - 12), w, Math.min(h, 12)));
-        } else {
+        boolean title = client.screen instanceof TitleScreen;
+        var prefs = ToastPreferences.get(client.gameDirectory.toPath());
+        int effectsBottom = 0;
+        stacked = !title && prefs.corner() == ToastPreferences.Corner.TOP_RIGHT;
+        if (!title) {
             bounds.add(new MusicToastLayout.Bounds(Math.max(0, w / 2 - 122), Math.max(0, h - 57), Math.min(w, 244), Math.min(h, 57)));
-            if (!client.player.getActiveEffects().isEmpty())
-                bounds.add(new MusicToastLayout.Bounds(Math.max(0, w - 160), 0, Math.min(w, 160), 54));
-            // The compact toast can use the first right-hand slot or a free area
-            // outside the normal five-slot stack. Never relocate it into a middle
-            // slot, where it could cover a second simultaneous advancement.
-            // On short GUI surfaces preserve the entire native stack instead.
-            int stackTop = h < 192 ? 0 : 32;
-            int stackHeight = Math.max(0, Math.min(h, 160) - stackTop);
-            if (stackHeight > 0) bounds.add(new MusicToastLayout.Bounds(Math.max(0, w - 160),
-                    stackTop, Math.min(w, 160), stackHeight));
+            // Vanilla HUD uses two rows of 24px icons with a 26px row pitch.
+            for (var effect : client.player.getActiveEffects()) {
+                if (effect.showIcon()) effectsBottom = Math.max(effectsBottom,
+                        effect.getEffect().value().isBeneficial() ? 25 : 51);
+            }
+            if (client.isDemo() && effectsBottom > 0) effectsBottom += 15;
+            if (effectsBottom > 0)
+                bounds.add(new MusicToastLayout.Bounds(Math.max(0, w - 160), 0, Math.min(w, 160), effectsBottom));
+            if (!stacked)
+                bounds.add(new MusicToastLayout.Bounds(Math.max(0, w - 160), 0, Math.min(w, 160), Math.min(h, 160)));
         }
-        obstacles = List.copyOf(bounds);
+        compactLayout = MusicToastLayout.compactPlacement(prefs, title, effectsBottom, bounds, w, h);
+        if (compactLayout == null) { controls.hide(); return; }
         controls.beginFrame(-1, -1, 0);
         NowPlayingToast.tickMusicNotes();
         drawing = true;

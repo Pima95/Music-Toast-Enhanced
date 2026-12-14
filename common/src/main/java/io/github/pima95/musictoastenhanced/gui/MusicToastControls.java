@@ -169,6 +169,11 @@ public final class MusicToastControls {
         return layout.height();
     }
 
+    public int placeCompact(MusicToastLayout compact) {
+        layout = compact;
+        return layout == null ? 0 : layout.height();
+    }
+
     public boolean showsTitle() {
         return layout != null && layout.showsHeader(mouseX, mouseY);
     }

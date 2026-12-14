@@ -63,6 +63,28 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
         return adaptive(prefs, protectedBounds, screenWidth, screenHeight);
     }
 
+    /** Compact title panel is fixed; gameplay top-right sits immediately below effects.
+     * Reserve enough space for the normal five native slots before using that stack. */
+    public static MusicToastLayout compactPlacement(ToastPreferences.Values prefs, boolean title,
+            int effectsBottom, List<Bounds> occupied, int w, int h) {
+        var small = prefs.withSize(ToastPreferences.Size.SMALL);
+        if (title) return atCorner(small.withCorner(ToastPreferences.Corner.TOP_LEFT), w, h);
+        if (small.corner() == ToastPreferences.Corner.TOP_RIGHT) {
+            var anchor = atCorner(small, w, h);
+            if (anchor == null || effectsBottom + anchor.height() + 160 > h) return null;
+            var panel = new Bounds(anchor.x(), effectsBottom, anchor.width(), anchor.height());
+            if (occupied.stream().anyMatch(panel::overlaps)) return null;
+            return new MusicToastLayout(anchor.x(), effectsBottom, anchor.width(), HEADER_HEIGHT, 0, small.size());
+        }
+        return inventoryPlacement(small, occupied, w, h);
+    }
+
+    /** Native stack begins at the exact bottom of a visible compact panel, not a rounded slot. */
+    public static int compactStackOffset(Bounds visible, int screenWidth, int nativeWidth, boolean stacked) {
+        if (!stacked || visible == null || visible.x() + visible.width() <= screenWidth - nativeWidth) return 0;
+        return visible.y() + visible.height();
+    }
+
     public boolean contains(double mouseX, double mouseY) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height();
     }

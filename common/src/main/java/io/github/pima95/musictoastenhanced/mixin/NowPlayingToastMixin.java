@@ -113,7 +113,7 @@ public abstract class NowPlayingToastMixin {
         graphics.pose().pushMatrix().identity();
         boolean drawn = false;
         try {
-            int height = inHud ? controls.placeInventory(graphics, preferences, HudToastOverlay.occupied(client, graphics))
+            int height = inHud ? controls.placeCompact(HudToastOverlay.layout())
                     : inInventory ? controls.placeInventory(graphics, preferences, InventoryToastOverlay.occupied())
                     : controls.place(graphics, screen, preferences);
             if (height > 0) {
