@@ -7,10 +7,11 @@ Scope: private Music Toast Enhanced code and disposable local fixtures only. Bas
 | MTE-01 | High | Legacy filename alone authorizes deletion | Registry and SHA-256 integrity checks added; regression tests added, automated tests passed in CI 49158087887; maintainer confirmed imported deletion in game |
 | MTE-02 | Medium | Windows temp diagnostic log can remain locked and mask result | Bounded stderr pipe and cleanup retry added; prior run 49150905526 failed; Windows verification passed in CI 49158087887, 49246692981 and 49253002420 |
 | MTE-03 | High | Native decoder processes untrusted bytes with user privileges | Restricted subprocess already present; OS sandbox and native dependency review remain open |
-| MTE-04 | High | Exact native archive components and advisory coverage not independently verified | Inventory, scan and licensing review open |
+| MTE-04 | High | Exact native archive components and advisory coverage not independently verified | Matching inventories and CI 49262002780 confirmed; retain complete package 8.1.2-1.5.14 pending compatible verified update; advisory mapping and licensing open |
 | MTE-05 | Medium | Resource exhaustion and filesystem race residual risks | Bounds implemented; larger isolated stress and concurrency checks open |
 | MTE-06 | Medium | Custom HTTP parser and media/metadata parsing need robustness coverage | Existing framing tests plus 2000 deterministic offline parser samples; live TLS/peer and malformed file checks remain open |
 | MTE-07 | Medium | Cache/session cleanup and partial deletion recovery | Further review and tests open |
+| MTE-08 | Medium | Build integrity and dependency provenance | Gradle ZIP checksum pinned; observed decoder archive baseline enforced in 8C; fresh CI and independent upstream verification pending |
 
 Existing evidence: prior Fabric and NeoForge builds succeeded, Windows codec job failed due locked diagnostic file. Maintainer confirmed linked playback and deletion UI in game. Runs 49158087887, 49246692981 and 49253002420 were inspected and all three jobs succeeded. See the dated phase 8B report for current evidence and open risks. Legacy imports retain playback but deletion is disabled; do not silently register preexisting files. Registry protects against accidental or remote-content-driven deletion; a malicious local process with write access is outside this guarantee.
 
@@ -18,4 +19,8 @@ No full penetration test or independent security certification has been performe
 
 ## Phase 8B — 2026-12-14
 
-See [SECURITY_REPORT_2026-12-14.md](SECURITY_REPORT_2026-12-14.md). The decoder upgrade, exact binary advisory matching and OS isolation remain release blockers. New hardening and inventory task require fresh CI evidence.
+See [SECURITY_REPORT_2026-12-14.md](SECURITY_REPORT_2026-12-14.md). The decoder upgrade, exact binary advisory matching and OS isolation remain release blockers. CI 49262002780 completed successfully for Fabric, NeoForge and Windows. Both maintainer inventories matched in all 241 lines.
+
+## Phase 8C — continued verification
+
+See [SECURITY_VERIFICATION_8C.md](SECURITY_VERIFICATION_8C.md). Maintainer decision: no audio-only repackaging or removal of packaged components; retain current complete FFmpeg archives until a verified compatible update is available, review at subsequent updates. This is not closure of MTE-03 or MTE-04. Actual size/CRC checks and decoder archive baseline enforcement added; new regression execution pending.

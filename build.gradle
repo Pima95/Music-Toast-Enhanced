@@ -35,11 +35,42 @@ subprojects {
             add('portableFfmpeg', "org.bytedeco:ffmpeg:${decoderVersion}:${platform}")
         }
     }
+    // Baseline observed in both maintainer reports, 2026-12-14 (not upstream authentication).
+    def decoderBaseline = [
+        'ffmpeg-8.1.2-1.5.14-linux-arm64.jar': 'c8729978c862b0e2e5643ade1b41266c5ba8c34b791f41104e5794ad3cefd0bf',
+        'ffmpeg-8.1.2-1.5.14-linux-x86_64.jar': '6d0f000c4ddede3b669aa7c5c585e9b71f69b7f621fed7ab28ec01045dc336d0',
+        'ffmpeg-8.1.2-1.5.14-macosx-arm64.jar': 'af57468c0bb7b2e9c8c93547e6d599e2b4faa4117118555be92675850972420c',
+        'ffmpeg-8.1.2-1.5.14-macosx-x86_64.jar': 'b5a8f5124fb2d04412bd01eb5ca469d153d1c396fd0c67a33d3f9a1501c94c0c',
+        'ffmpeg-8.1.2-1.5.14-windows-x86_64.jar': '67ebc3e6940add83b1b8a9dfd337a5c67556f2b72cb3225efe91a26874445c8e'
+    ]
+    def verifyDecoder = tasks.register('verifyDecoderArchives') {
+        group = 'verification'
+        description = 'Reject changed or unexpected decoder archives against the reviewed baseline'
+        inputs.files(decoderArchives)
+        inputs.property('decoderBaseline', decoderBaseline)
+        doLast {
+            def archives = decoderArchives.files
+            if (archives.size() != decoderBaseline.size() || archives.collect { it.name }.toSet() != decoderBaseline.keySet())
+                throw new GradleException('Unexpected packaged decoder archive set')
+            archives.each { archive ->
+                def digest = java.security.MessageDigest.getInstance('SHA-256')
+                archive.withInputStream { input ->
+                    byte[] buffer = new byte[65536]
+                    for (int n = input.read(buffer); n != -1; n = input.read(buffer)) digest.update(buffer, 0, n)
+                }
+                def actual = java.util.HexFormat.of().formatHex(digest.digest())
+                if (actual != decoderBaseline[archive.name])
+                    throw new GradleException("Decoder archive hash mismatch: ${archive.name}; review provenance before updating baseline")
+                logger.lifecycle("Decoder archive verified against baseline: ${archive.name}")
+            }
+        }
+    }
     // Inventory resolved native archives without executing or extracting their contents.
     // Hashes are observations, not independently trusted verification metadata.
     tasks.register('decoderInventory') {
         group = 'verification'
         description = 'Record platform archive SHA-256 and member inventory for security review'
+        dependsOn verifyDecoder
         inputs.files(decoderArchives)
         def report = layout.buildDirectory.file('reports/security/decoder-inventory.tsv')
         outputs.file(report)
@@ -68,6 +99,7 @@ subprojects {
         }
     }
     tasks.named('processResources') {
+        dependsOn verifyDecoder
         from(decoderArchives) { into 'mte-decoder' }
         from(rootProject.file('docs/DECODER_LICENSES.md')) { into 'mte-decoder' }
     }

@@ -60,6 +60,77 @@ public final class MusicControllerTest {
         }
     }
 
+    /** Small disposable fixtures only. No real library or external endpoints touched. */
+    private static void testCheckedMediaReads() {
+        java.nio.file.Path game = null;
+        try {
+            game = java.nio.file.Files.createTempDirectory("mte-media-read-test");
+            var root = LocalTrackLibrary.directory(game);
+            var file = java.nio.file.Files.writeString(root.resolve("sample.ogg"), "sample");
+            var source = new LocalTrackLibrary.Source(file, null);
+            try (var in = source.open()) {
+                check(in.readAllBytes().length == 6, "ordinary complete read");
+            }
+            try (var in = source.open()) {
+                java.nio.file.Files.writeString(file, "more", java.nio.file.StandardOpenOption.APPEND);
+                try { in.readAllBytes(); throw new AssertionError("growing source accepted"); }
+                catch (java.io.IOException expected) {}
+            }
+            try (var in = source.open()) {
+                java.nio.file.Files.writeString(file, "x");
+                try { in.readAllBytes(); throw new AssertionError("truncated source accepted"); }
+                catch (java.io.IOException expected) {}
+            }
+            var archive = root.resolve("Album.zip");
+            byte[] data = "MTE-test-payload".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+            var crc = new java.util.zip.CRC32();
+            crc.update(data);
+            try (var zip = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(archive))) {
+                var member = new java.util.zip.ZipEntry("track.ogg");
+                member.setMethod(java.util.zip.ZipEntry.STORED);
+                member.setSize(data.length);
+                member.setCompressedSize(data.length);
+                member.setCrc(crc.getValue());
+                zip.putNextEntry(member);
+                zip.write(data);
+                zip.closeEntry();
+            }
+            var zipped = new LocalTrackLibrary.Source(archive, "track.ogg");
+            try (var in = zipped.open()) {
+                check(java.util.Arrays.equals(in.readAllBytes(), data), "complete ZIP member");
+            }
+            byte[] contents = java.nio.file.Files.readAllBytes(archive);
+            int position = new String(contents, java.nio.charset.StandardCharsets.ISO_8859_1)
+                    .indexOf("MTE-test-payload");
+            check(position >= 0, "stored fixture payload located");
+            contents[position] ^= 1;
+            java.nio.file.Files.write(archive, contents);
+            try (var in = zipped.open()) {
+                in.readAllBytes();
+                throw new AssertionError("damaged ZIP member accepted");
+            } catch (java.io.IOException expected) {}
+            var over = root.resolve("oversized-entry-count.zip");
+            try (var zip = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(over))) {
+                for (int i = 0; i < 4097; i++) {
+                    zip.putNextEntry(new java.util.zip.ZipEntry("song-" + i + ".ogg"));
+                    zip.closeEntry();
+                }
+            }
+            check(LocalTrackLibrary.scan(game).stream().noneMatch(p -> p.id().equals("zip:" + over.getFileName())),
+                    "over-limit archive skipped");
+            try (var in = new LocalTrackLibrary.Source(over, "song-0.ogg").open()) {
+                throw new AssertionError("over-limit archive opened");
+            } catch (java.io.IOException expected) {}
+            System.out.println("Checked media reads: size, CRC and ZIP entry-count regressions passed");
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+        finally {
+            if (game != null) try (var files = java.nio.file.Files.walk(game)) {
+                for (var file : files.sorted(java.util.Comparator.reverseOrder()).toList())
+                    java.nio.file.Files.deleteIfExists(file);
+            } catch (java.io.IOException e) { throw new AssertionError(e); }
+        }
+    }
+
     /** Deterministic, offline robustness corpus, not an external network test. */
     private static void testBoundedParserInputs() {
         for (byte[] invalid : List.of(new byte[0], new byte[4 * 1024 * 1024 + 1])) {
@@ -231,6 +302,7 @@ public final class MusicControllerTest {
 
     public static void main(String[] args) {
         testImportedDeletion();
+        testCheckedMediaReads();
         testBoundedParserInputs();
         testImportPolicy();
         testHttpFraming();

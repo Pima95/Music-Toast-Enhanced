@@ -20,6 +20,22 @@ public class CodecSmokeTest {
             if (Boolean.getBoolean("musictoastenhanced.requireBundled") && !BundledFfmpeg.owns(executable))
                 throw new AssertionError("System decoder used instead of packaged decoder");
             System.out.println("Codec backend: " + (BundledFfmpeg.owns(executable) ? "bundled " + BundledFfmpeg.platform() : "external"));
+            // Trusted, already selected executable: capture actual version, build flags and library versions.
+            var version = new ProcessBuilder(executable, "-version").inheritIO();
+            BundledFfmpeg.configure(version, executable);
+            var probe = version.start();
+            try {
+                if (!probe.waitFor(15, java.util.concurrent.TimeUnit.SECONDS) || probe.exitValue() != 0)
+                    throw new AssertionError("Decoder version probe failed");
+            } finally { if (probe.isAlive()) probe.destroyForcibly(); }
+            Path invalid = Files.writeString(root.resolve("invalid.ogg"), "Not an audio file.");
+            try {
+                Path unexpected = FfmpegDecoder.convert(new LocalTrackLibrary.Source(invalid, null), game);
+                Files.deleteIfExists(unexpected);
+                throw new AssertionError("Invalid media unexpectedly converted");
+            } catch (java.io.IOException expected) {
+                System.out.println("Invalid media rejected");
+            }
             for (String extension : List.of("mp3", "mp4", "mov")) {
                 Path media = root.resolve("Test file " + extension + "." + extension);
                 if (extension.equals("mp3")) {

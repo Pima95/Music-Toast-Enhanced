@@ -49,7 +49,11 @@ public final class LocalTrackLibrary {
         public String extension() { return LocalTrackLibrary.extension(name()); }
         public InputStream open() throws IOException {
             verifyFile(path);
-            if (entry == null) return Files.newInputStream(path, NO_LINKS);
+            if (entry == null) {
+                long size = Files.size(path);
+                if (size > MAX_MEDIA_BYTES) throw new IOException("Media exceeds size limit");
+                return checkedStream(Files.newInputStream(path, NO_LINKS), size, -1);
+            }
             if (!safeEntry(entry)) throw new IOException("Unsafe ZIP entry");
             ZipFile zip = new ZipFile(path.toFile());
             try {
@@ -57,12 +61,14 @@ public final class LocalTrackLibrary {
                 if (zip.size() > MAX_ARCHIVE_ENTRIES || member == null || member.isDirectory()
                         || member.getSize() < 0 || member.getSize() > MAX_MEDIA_BYTES)
                     throw new IOException("Missing or oversized ZIP member");
+                if (zip.stream().filter(e -> e.getName().equals(entry)).limit(2).count() != 1)
+                    throw new IOException("Ambiguous ZIP member");
                 InputStream stream = zip.getInputStream(member);
-                return new FilterInputStream(stream) {
+                return checkedStream(new FilterInputStream(stream) {
                     @Override public void close() throws IOException {
                         try { super.close(); } finally { zip.close(); }
                     }
-                };
+                }, member.getSize(), member.getCrc());
             } catch (IOException | RuntimeException e) {
                 zip.close();
                 throw e;
@@ -75,6 +81,41 @@ public final class LocalTrackLibrary {
                 return bytes;
             }
         }
+    }
+
+    /** Enforce the observed size on actual reads, not only the filesystem/ZIP header.
+     * Full ZIP reads also verify CRC32 (corruption detection, not authenticity).
+     * InputStream's default skip/transferTo use these bounded reads. */
+    private static InputStream checkedStream(InputStream input, long size, long expectedCrc) {
+        return new InputStream() {
+            private long remaining = size;
+            private final java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+            private int end() throws IOException {
+                if (input.read() != -1) throw new IOException("Media grew or exceeds declared size");
+                if (expectedCrc >= 0 && crc.getValue() != expectedCrc)
+                    throw new IOException("ZIP member checksum mismatch");
+                return -1;
+            }
+            @Override public int read() throws IOException {
+                if (remaining == 0) return end();
+                int value = input.read();
+                if (value < 0) throw new IOException("Truncated media");
+                remaining--;
+                if (expectedCrc >= 0) crc.update(value);
+                return value;
+            }
+            @Override public int read(byte[] b, int off, int len) throws IOException {
+                java.util.Objects.checkFromIndexSize(off, len, b.length);
+                if (len == 0) return 0;
+                if (remaining == 0) return end();
+                int count = input.read(b, off, (int)Math.min(len, remaining));
+                if (count < 0) throw new IOException("Truncated media");
+                remaining -= count;
+                if (expectedCrc >= 0) crc.update(b, off, count);
+                return count;
+            }
+            @Override public void close() throws IOException { input.close(); }
+        };
     }
 
     public record Pack(String id, String title, boolean folder, List<Source> tracks, Source icon) {
@@ -134,6 +175,8 @@ public final class LocalTrackLibrary {
     private static Pack scanArchive(Path archive) throws IOException {
         try (ZipFile zip = new ZipFile(archive.toFile())) {
             if (zip.size() > MAX_ARCHIVE_ENTRIES) throw new IOException("Too many archive entries");
+            if (zip.stream().map(ZipEntry::getName).distinct().count() != zip.size())
+                throw new IOException("Ambiguous duplicate archive entries");
             var entries = zip.stream().filter(e -> !e.isDirectory() && safeEntry(e.getName())
                             && e.getSize() >= 0 && e.getSize() <= MAX_MEDIA_BYTES)
                     .map(ZipEntry::getName).distinct().sorted(NAME_ORDER).toList();
