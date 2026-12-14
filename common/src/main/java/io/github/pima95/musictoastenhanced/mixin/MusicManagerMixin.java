@@ -98,6 +98,7 @@ public abstract class MusicManagerMixin {
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void musictoastenhanced$observeMusic(CallbackInfo ci) {
+        io.github.pima95.musictoastenhanced.music.MusicDucking.tick(minecraft, currentMusic);
         MusicController controller = MusicController.getInstance();
         MusicTrack previous = controller.currentTrack().orElse(null);
         SoundInstance instance = currentMusic;

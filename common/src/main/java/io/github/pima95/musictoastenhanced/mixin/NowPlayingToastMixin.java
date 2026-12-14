@@ -5,6 +5,7 @@ import io.github.pima95.musictoastenhanced.gui.MusicToastControls;
 import io.github.pima95.musictoastenhanced.gui.MusicToastHost;
 import io.github.pima95.musictoastenhanced.gui.ToastPreferences;
 import io.github.pima95.musictoastenhanced.gui.InventoryToastOverlay;
+import io.github.pima95.musictoastenhanced.gui.HudToastOverlay;
 import io.github.pima95.musictoastenhanced.music.TrackTitle;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.locale.Language;
@@ -41,7 +42,8 @@ public abstract class NowPlayingToastMixin {
     private void musictoastenhanced$hideDuplicateInventoryToast(GuiGraphics graphics, Font font, long time, CallbackInfo ci) {
         if (io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST) return;
         Minecraft client = Minecraft.getInstance();
-        if (!musictoastenhanced$visible(client) || InventoryToastOverlay.replacesTransientToast(client)) ci.cancel();
+        if (!musictoastenhanced$visible(client) || InventoryToastOverlay.replacesTransientToast(client)
+                || HudToastOverlay.replacesTransientToast(client)) ci.cancel();
     }
 
     @Unique private static boolean musictoastenhanced$visible(Minecraft client) {
@@ -84,9 +86,12 @@ public abstract class NowPlayingToastMixin {
         }
         MusicToastControls inventory = InventoryToastOverlay.active(client.screen);
         boolean inInventory = inventory != null;
+        MusicToastControls hud = HudToastOverlay.active();
+        boolean inHud = hud != null;
         PauseScreen screen = client.screen instanceof PauseScreen pause ? pause : null;
         MusicToastControls controls;
-        if (inInventory) controls = inventory;
+        if (inHud) controls = hud;
+        else if (inInventory) controls = inventory;
         else {
             if (screen == null || !screen.showsPauseMenu()) return;
             controls = ((MusicToastHost) screen).musictoastenhanced$controls();
@@ -98,11 +103,13 @@ public abstract class NowPlayingToastMixin {
         Component title = idle ? Component.translatable("gui.musictoastenhanced.idle")
                 : musictoastenhanced$title(client, currentSong);
         var preferences = ToastPreferences.get(client.gameDirectory.toPath());
+        if (inHud) preferences = preferences.withSize(ToastPreferences.Size.SMALL);
         controls.beginToast();
         graphics.pose().pushMatrix().identity();
         boolean drawn = false;
         try {
-            int height = inInventory ? controls.placeInventory(graphics, preferences, InventoryToastOverlay.occupied())
+            int height = inHud ? controls.placeInventory(graphics, preferences, HudToastOverlay.occupied(client, graphics))
+                    : inInventory ? controls.placeInventory(graphics, preferences, InventoryToastOverlay.occupied())
                     : controls.place(graphics, screen, preferences);
             if (height > 0) {
                 var size = controls.effectiveSize();
@@ -121,8 +128,8 @@ public abstract class NowPlayingToastMixin {
         } finally {
             graphics.pose().popMatrix();
         }
-        controls.finishToast(graphics, client, idle);
-        if (drawn || inInventory || idle || currentSong == null) ci.cancel();
+        if (!inHud) controls.finishToast(graphics, client, idle);
+        if (drawn || inHud || inInventory || idle || currentSong == null) ci.cancel();
     }
 
     @Unique

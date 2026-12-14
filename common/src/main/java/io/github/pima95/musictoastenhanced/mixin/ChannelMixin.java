@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Audio-thread-local pause flag, only set for the selected music channel. */
 @Mixin(Channel.class)
-public abstract class ChannelMixin implements MusicPauseChannel {
+public abstract class ChannelMixin implements MusicPauseChannel, io.github.pima95.musictoastenhanced.audio.MusicDuckChannel {
     @Shadow public abstract void pause();
     @Shadow public abstract void play();
     @Shadow public abstract void attachBufferStream(AudioStream stream);
@@ -31,6 +31,19 @@ public abstract class ChannelMixin implements MusicPauseChannel {
     @Shadow @Final private int source;
     @Unique private boolean musictoastenhanced$manualPause;
     @Unique private double musictoastenhanced$removedSeconds;
+    @Unique private float musictoastenhanced$baseGain = 1.0F;
+    @Unique private float musictoastenhanced$duckGain = 1.0F;
+
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "setVolume", at = @At("HEAD"), argsOnly = true)
+    private float musictoastenhanced$applyDuck(float volume) {
+        musictoastenhanced$baseGain = volume;
+        return volume * musictoastenhanced$duckGain;
+    }
+
+    @Override public void musictoastenhanced$duck(float factor) {
+        musictoastenhanced$duckGain = factor;
+        AL10.alSourcef(source, AL10.AL_GAIN, musictoastenhanced$baseGain * factor);
+    }
 
     @Inject(method = {"attachStaticBuffer", "attachBufferStream"}, at = @At("HEAD"))
     private void musictoastenhanced$resetPosition(CallbackInfo ci) {
@@ -122,5 +135,6 @@ public abstract class ChannelMixin implements MusicPauseChannel {
     @Inject(method = {"stop", "destroy"}, at = @At("HEAD"))
     private void musictoastenhanced$clearPause(CallbackInfo ci) {
         musictoastenhanced$manualPause = false;
+        musictoastenhanced$duckGain = 1.0F;
     }
 }

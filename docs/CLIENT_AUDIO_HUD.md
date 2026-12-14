@@ -1,0 +1,9 @@
+# Maintainer-approved client changes — 2026-12-14
+
+Explicit exceptions to the feature freeze. No networking, server mod, changes to world data, recipes or blocks. Music ducking observes locally active RECORDS-channel sounds within 32 blocks for vanilla note-block event IDs and 64 blocks for other RECORDS sounds (including jukeboxes). This is a conservative proximity approximation, not exact acoustic attenuation or an inventory check. Nearby other players/redstone can trigger it; muted records do not trigger it. Envelope: 20% of existing gain after approximately four client ticks, note hold 30 ticks, recovery approximately 16 ticks; pause/menu/world reset releases gain. Only the managed MUSIC channel is modified on its sound executor, maintaining base volume and manual pause. No saved options modified. No polling blocks or packets.
+
+HUD: persistent Small 120x30 in normal gameplay, current selected corner if free; no mouse controls while walking. Existing note/title layout, idle state and visibility/zero-volume rules. Hide when F1, F3, menus or inventory open; reserve hotbar/effects area, not comprehensive compatibility with every scoreboard/chat/mod overlay. Existing inventory and pause options unaffected. No changes to FFmpeg.
+
+Tests: envelope regression added; new CI and real client validation pending. Verify notes, repeated redstone notes, disc insert/eject/end, moving out of range, volume sliders, mute records, local tracks and vanilla, pause/seek, world disconnect and ordinary vanilla multiplayer; check HUD corners, UI scaling, effects, F1/F3, menus and no duplicate vanilla notification. Report latest.log on failure. Minecraft 1.21.6 mappings reviewed: https://mappings.dev/1.21.6/net/minecraft/client/gui/Gui.html and https://mappings.dev/1.21.6/com/mojang/blaze3d/audio/Channel.html.
+
+Release gates unchanged. Audit continues; feature change requires its own regression verification.

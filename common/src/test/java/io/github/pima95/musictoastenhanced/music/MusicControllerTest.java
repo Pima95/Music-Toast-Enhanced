@@ -8,6 +8,23 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testDuckEnvelope() {
+        var envelope = new MusicDuckState();
+        check(envelope.gain() == 1F, "initial full gain");
+        for (int i = 0; i < 10; i++) envelope.tick(false, true);
+        check(Math.abs(envelope.gain() - .2F) < .001F, "record duck");
+        for (int i = 0; i < 20; i++) envelope.tick(false, false);
+        check(envelope.gain() == 1F, "record release");
+        envelope.tick(true, false);
+        for (int i = 0; i < 20; i++) envelope.tick(false, false);
+        check(Math.abs(envelope.gain() - .2F) < .001F, "note hold");
+        for (int i = 0; i < 40; i++) envelope.tick(false, false);
+        check(envelope.gain() == 1F, "note release");
+        envelope.tick(true, true);
+        envelope.reset();
+        check(envelope.gain() == 1F, "world reset");
+    }
+
     private static void testImportedDeletion() {
         java.nio.file.Path game = null;
         try {
@@ -301,6 +318,7 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
+        testDuckEnvelope();
         testImportedDeletion();
         testCheckedMediaReads();
         testBoundedParserInputs();
