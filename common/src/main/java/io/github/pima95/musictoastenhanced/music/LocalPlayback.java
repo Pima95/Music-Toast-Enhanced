@@ -21,9 +21,12 @@ import net.minecraft.util.valueproviders.ConstantFloat;
 public final class LocalPlayback {
     public static final String HISTORY_EVENT = MusicToastEnhanced.MOD_ID + ":local";
     public record Track(String pack, Sound sound, String title, LocalAudio.Prepared audio) {}
-    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
+    // At most one running preparation and one pending refresh. New selections
+    // replace obsolete queued work; generation still guards every publication.
+    private static final ThreadPoolExecutor WORKER = new ThreadPoolExecutor(1, 1, 0L,
+            TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), r -> {
         Thread t = new Thread(r, "Music Toast local media"); t.setDaemon(true); return t;
-    });
+    }, new ThreadPoolExecutor.DiscardOldestPolicy());
     private static final Map<ResourceLocation, Track> TRACKS = new ConcurrentHashMap<>();
     /** Publish the playlist and its lookup indexes together, only when its contents/order change. */
     private record Catalog(List<Track> tracks, List<ResourceLocation> paths, Map<String, Track> byPath,
@@ -82,6 +85,7 @@ public final class LocalPlayback {
         order = List.copyOf(ToastPreferences.get(client.gameDirectory.toPath()).musicPackOrder());
         var wanted = order;
         long ticket = ++generation;
+        WORKER.getQueue().clear();
         var wantedSet = Set.copyOf(wanted);
         ready = Catalog.build(ready.tracks().stream().filter(t -> wantedSet.contains(t.pack())).toList(), wanted);
         statuses = Map.of();
@@ -94,6 +98,7 @@ public final class LocalPlayback {
         }
         var dir = client.gameDirectory.toPath();
         WORKER.execute(() -> {
+            if (ticket != generation) return;
             List<Track> next = new ArrayList<>();
             Map<String, PackStatus> report = new LinkedHashMap<>();
             try {
@@ -110,6 +115,7 @@ public final class LocalPlayback {
                     }
                     int playable = 0, failed = 0;
                     String firstError = "";
+                    long lastUpdate = 0;
                     for (var source : pack.tracks()) {
                         if (ticket != generation) return;
                         try {
@@ -128,7 +134,11 @@ public final class LocalPlayback {
                             MusicToastEnhanced.LOGGER.debug("Local music decode failure", e);
                         }
                         report.put(pack.id(), new PackStatus(pack.tracks().size(), playable, failed, true, firstError));
-                        publishStatus(client, ticket, report);
+                        long now = System.nanoTime();
+                        if (lastUpdate == 0 || now - lastUpdate >= TimeUnit.MILLISECONDS.toNanos(100)) {
+                            publishStatus(client, ticket, report);
+                            lastUpdate = now;
+                        }
                     }
                     report.put(pack.id(), new PackStatus(pack.tracks().size(), playable, failed, false, firstError));
                     publishStatus(client, ticket, report);
@@ -154,6 +164,7 @@ public final class LocalPlayback {
     }
 
     private static void publishStatus(Minecraft client, long ticket, Map<String, PackStatus> report) {
+        if (ticket != generation) return;
         var snapshot = Map.copyOf(report);
         client.execute(() -> { if (ticket == generation) statuses = snapshot; });
     }
