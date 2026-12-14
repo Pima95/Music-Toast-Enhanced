@@ -36,7 +36,8 @@ public final class InventoryToastOverlay {
     }
 
     private static boolean enabled(Minecraft client, Screen screen) {
-        return client.screen == screen && client.player != null && screen instanceof AbstractContainerScreen<?>
+        return !io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST
+                && client.screen == screen && client.player != null && screen instanceof AbstractContainerScreen<?>
                 && client.options.showNowPlayingToast().get() && client.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) > 0
                 && ToastPreferences.get(client.gameDirectory.toPath()).inventory()
                 && (!(screen instanceof InventoryToastExclusions extra) || !extra.musictoastenhanced$hideToast());

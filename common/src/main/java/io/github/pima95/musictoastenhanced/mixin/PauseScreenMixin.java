@@ -26,7 +26,8 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
     @Inject(method = "init", at = @At("RETURN"))
     private void musictoastenhanced$initControls(CallbackInfo ci) {
         musictoastenhanced$controls = null;
-        if (((PauseScreen)(Object)this).showsPauseMenu() && minecraft != null) {
+        if (!io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST
+                && ((PauseScreen)(Object)this).showsPauseMenu() && minecraft != null) {
             musictoastenhanced$controls = new MusicToastControls(minecraft, widget -> addWidget(widget));
         }
     }

@@ -21,7 +21,6 @@ public final class MusicToastControls {
     private MusicToastLayout layout;
     private int mouseX, mouseY;
     private float delta;
-    private boolean translated;
     private String frameResult;
     private String lastResult;
     private boolean renderingPauseToast;
@@ -30,6 +29,10 @@ public final class MusicToastControls {
     private java.util.List<MusicToastLayout.Bounds> lastInventoryBounds;
     private ToastPreferences.Values lastInventoryPrefs;
     private int lastInventoryWidth, lastInventoryHeight;
+    private MusicToastLayout lastPauseLayout;
+    private java.util.List<MusicToastLayout.Bounds> lastPauseBounds;
+    private ToastPreferences.Values lastPausePrefs;
+    private int lastPauseWidth, lastPauseHeight;
     public ToastPreferences.Size effectiveSize() { return layout.size(); }
     public boolean hasLayout() { return layout != null; }
     public boolean captureActive() { return captured != null; }
@@ -96,7 +99,6 @@ public final class MusicToastControls {
 
     public void beginToast() {
         hide();
-        translated = false;
         frameResult = "no vanilla background sprite intercepted";
     }
 
@@ -104,20 +106,7 @@ public final class MusicToastControls {
      * Only accept unit-scale translations, keeping hitboxes aligned with the actual GUI.
      */
     public int place(GuiGraphics g, PauseScreen screen, ToastPreferences.Values preferences) {
-        if (layout != null || translated) return 0;
-        var pose = g.pose();
-        if (Math.abs(pose.m00() - 1) > 0.0001f || Math.abs(pose.m11() - 1) > 0.0001f
-                || Math.abs(pose.m01()) > 0.0001f || Math.abs(pose.m10()) > 0.0001f) {
-            frameResult = "non-unit GUI transform";
-            return 0;
-        }
-        int tx = Math.round(pose.m20()), ty = Math.round(pose.m21());
-        float snapX = tx - pose.m20(), snapY = ty - pose.m21();
-        MusicToastLayout fit = MusicToastLayout.atCorner(preferences, g.guiWidth(), g.guiHeight());
-        if (fit == null) {
-            frameResult = "insufficient space for " + preferences.size() + ": GUI=" + g.guiWidth() + "x" + g.guiHeight();
-            return 0;
-        }
+        if (layout != null) return 0;
         // The native pause title spans the full GUI as a widget but paints only
         // centered text. Do not treat its invisible margins as occupied space.
         var occupied = new ArrayList<MusicToastLayout.Bounds>();
@@ -136,19 +125,29 @@ public final class MusicToastControls {
                         widget.getWidth(), widget.getHeight()));
             }
         }
-        fit = fit.avoid(occupied, g.guiWidth(), g.guiHeight());
-        if (fit == null) {
+        if (!preferences.equals(lastPausePrefs) || !occupied.equals(lastPauseBounds)
+                || lastPauseWidth != g.guiWidth() || lastPauseHeight != g.guiHeight()) {
+            var preferred = MusicToastLayout.atCorner(preferences, g.guiWidth(), g.guiHeight());
+            // Bottom corners prefer a smaller exact-corner panel to jumping up the screen.
+            var fit = preferences.corner().bottom()
+                    ? MusicToastLayout.adaptive(preferences, occupied, g.guiWidth(), g.guiHeight())
+                    : preferred == null ? null : preferred.avoid(occupied, g.guiWidth(), g.guiHeight());
+            if (!java.util.Objects.equals(lastPauseLayout, fit)) seekBar.cancelDrag();
+            lastPauseLayout = fit;
+            lastPauseBounds = java.util.List.copyOf(occupied);
+            lastPausePrefs = preferences;
+            lastPauseWidth = g.guiWidth();
+            lastPauseHeight = g.guiHeight();
+        }
+        layout = lastPauseLayout;
+        if (layout == null) {
             frameResult = "no collision-free location for extended toast: GUI=" + g.guiWidth() + "x" + g.guiHeight();
             return 0;
         }
-        layout = fit;
-        frameResult = "controls attached: toast=(" + fit.x() + "," + fit.y() + "," + fit.width() + "," + fit.height() + ")";
-        int moveX = fit.x() - tx, moveY = fit.y() - ty;
-        if (moveX != 0 || moveY != 0 || snapX != 0 || snapY != 0) {
-            pose.translate(snapX + moveX, snapY + moveY);
-            translated = true;
-        }
-        return fit.height();
+        frameResult = "controls attached: requested=" + preferences.corner() + "/" + preferences.size()
+                + ", GUI=" + g.guiWidth() + "x" + g.guiHeight() + ", toast=("
+                + layout.x() + "," + layout.y() + "," + layout.width() + "," + layout.height() + ")";
+        return layout.height();
     }
 
     public int placeInventory(GuiGraphics g, ToastPreferences.Values preferences,
@@ -166,7 +165,6 @@ public final class MusicToastControls {
         }
         layout = lastInventoryLayout;
         if (layout == null) { frameResult = "inventory: no safe space"; return 0; }
-        g.pose().translate(layout.x(), layout.y());
         frameResult = "inventory: " + layout.size() + " at " + layout.x() + "," + layout.y();
         return layout.height();
     }
@@ -190,6 +188,10 @@ public final class MusicToastControls {
         int scroll = ScrollingTitle.offset(textWidth + 1, width, now - titleSince);
         int centered = layout != null && layout.size() != ToastPreferences.Size.LARGE && textWidth + 1 <= width
                 ? (width - textWidth) / 2 : 0;
+        if (textWidth + 1 <= width) {
+            g.drawString(font, title, x + centered, y, color | 0xFF000000);
+            return;
+        }
         g.enableScissor(x, y - 1, x + width, y + 10);
         try {
             g.drawString(font, title, x + centered - scroll, y, color | 0xFF000000);

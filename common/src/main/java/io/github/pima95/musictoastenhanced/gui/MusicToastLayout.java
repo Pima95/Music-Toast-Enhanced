@@ -28,9 +28,9 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
     /** Preferred absolute anchor, independent of title or hover state. */
     public static MusicToastLayout atCorner(ToastPreferences.Values prefs, int screenWidth, int screenHeight) {
         var size = prefs.size();
-        if (screenWidth < size.width() || screenHeight < size.height() + 2) return null;
+        if (screenWidth < size.width() || screenHeight < size.height()) return null;
         int x = prefs.corner().right() ? screenWidth - size.width() : 0;
-        int y = prefs.corner().bottom() ? screenHeight - size.height() - 2 : 0;
+        int y = prefs.corner().bottom() ? screenHeight - size.height() : 0;
         return new MusicToastLayout(x, y, size.width(), HEADER_HEIGHT, 0, size);
     }
     /** Prefer the selected corner, then relocate; never enlarge or persist an effective size. */
@@ -57,7 +57,7 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
     public static MusicToastLayout inventoryPlacement(ToastPreferences.Values prefs, List<Bounds> occupied,
             int screenWidth, int screenHeight) {
         if (screenWidth < ToastPreferences.Size.SMALL.width()
-                || screenHeight < ToastPreferences.Size.SMALL.height() + 2) return null;
+                || screenHeight < ToastPreferences.Size.SMALL.height()) return null;
         var protectedBounds = occupied.stream().filter(b -> b.width() > 0 && b.height() > 0)
                 .map(b -> new Bounds(b.x() - 2, b.y() - 2, b.width() + 4, b.height() + 4)).toList();
         return adaptive(prefs, protectedBounds, screenWidth, screenHeight);
@@ -104,7 +104,7 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
      */
     public MusicToastLayout avoid(List<Bounds> occupied, int screenWidth, int screenHeight) {
         int maxX = screenWidth - width;
-        int maxY = screenHeight - 2 - height();
+        int maxY = screenHeight - height();
         if (maxX < 0 || maxY < 0) return null;
         var xs = new LinkedHashSet<Integer>();
         var ys = new LinkedHashSet<Integer>();
@@ -124,11 +124,14 @@ public record MusicToastLayout(int x, int y, int width, int vanillaHeight, int s
         }
         MusicToastLayout best = null;
         long bestCost = Long.MAX_VALUE;
+        // A bottom corner should stay on its edge whenever a safe slot exists there.
+        boolean bottomAnchor = y == maxY;
         for (int cx : xs) for (int cy : ys) {
             if (cx < 0 || cy < 0 || cx > maxX || cy > maxY) continue;
             Bounds panel = new Bounds(cx, cy, width, height());
             if (occupied.stream().anyMatch(panel::overlaps)) continue;
             long cost = Math.abs((long) cx - x) + Math.abs((long) cy - y);
+            if (bottomAnchor && cy != maxY) cost += (long) screenWidth + screenHeight + 1;
             if (cost < bestCost) {
                 bestCost = cost;
                 best = new MusicToastLayout(cx, cy, width, vanillaHeight, shift + cy - y, size);

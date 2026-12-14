@@ -197,3 +197,10 @@ Maintainer confirmed direct-link playback works in game. The 7C CI failed on the
 ## Phase 8A
 
 Run musicHistoryTest and bundledCodecTest on both loaders. Windows CI now includes history/security regression checks. Tests verify unregistered and modified files survive deletion, additional playlist files prevent removal, registered unchanged imports can be removed, and 2000 deterministic small parser inputs. In game, import a new file, remove it with confirmation, verify old unregistered imports are still playable but not deletable through the UI. No external penetration test or OS sandbox validation has been completed.
+
+
+## Rendering freeze and bottom-corner regression (2026-12-14)
+
+Two Fabric sessions on Java 21 ended with a visual freeze reported by the maintainer, while input/audio remained responsive. Both logs show Dynamic Transforms UBO growth to 2048 and orderly shutdown, without a fatal Java exception. Growth alone does not establish a leak or identify the GPU. Mojang fixed similar graphical freezes for specific Intel devices in 1.21.8 (MC-295947, MC-296585); keep 1.21.6 until an explicit port is agreed. See https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-8 and https://bugs.mojang.com/browse/MC-297883. No driver diagnosis is established.
+
+This change uses absolute GUI coordinates under a scoped identity matrix, skips clipping for fitting titles, merges glyph runs, caches pause collision placement and removes the bottom-edge inset. Bottom pause panels can use a smaller effective size if the preferred corner is obstructed; saved size is unchanged. Check all corners, sizes and GUI scales, long titles, buttons, seeking and inventory. Compare normal mode with a second run using -Dmusictoastenhanced.disableCustomToast=true (set JAVA_TOOL_OPTIONS temporarily in PowerShell; remove it afterward). This retains vanilla toast rendering and audio logic. Also compare vanilla 1.21.6 without mods, same GPU/settings, and vanilla 1.21.8 on a disposable world. Capture F3 GPU information and Windows Reliability Monitor if freezing persists. No in-game validation yet.

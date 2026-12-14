@@ -498,7 +498,7 @@ public final class MusicControllerTest {
                 var panel = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.atCorner(prefs, 500, 300);
                 check(panel != null && panel.width() == size.width() && panel.height() == size.height(), "fixed size");
                 check(panel.x() == (corner.right() ? 500 - size.width() : 0), "horizontal anchor");
-                check(panel.y() == (corner.bottom() ? 298 - size.height() : 0), "vertical anchor");
+                check(panel.y() == (corner.bottom() ? 300 - size.height() : 0), "vertical anchor");
                 check(panel.buttonX(1) + 8 == panel.x() + panel.width() / 2, "center button");
                 check(panel.buttonY() >= panel.y() && panel.buttonY() + 16 <= panel.y() + panel.height(), "button inside panel");
                 check(panel.showsButtons(panel.x(), panel.y()), "hover controls visible");
@@ -511,6 +511,20 @@ public final class MusicControllerTest {
             }
         }
         check(io.github.pima95.musictoastenhanced.gui.MusicToastLayout.atCorner(defaults, 100, 100) == null, "narrow screen fallback");
+        for (var corner : List.of(io.github.pima95.musictoastenhanced.gui.ToastPreferences.Corner.BOTTOM_LEFT,
+                io.github.pima95.musictoastenhanced.gui.ToastPreferences.Corner.BOTTOM_RIGHT)) {
+            var prefs = defaults.withCorner(corner);
+            var panel = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.atCorner(prefs, 500, 300);
+            var obstacle = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(panel.x(), 280, 20, 20);
+            var moved = panel.avoid(List.of(obstacle), 500, 300);
+            check(moved != null && moved.y() + moved.height() == 300, "bottom relocation stays on edge");
+            var tight = new io.github.pima95.musictoastenhanced.gui.MusicToastLayout.Bounds(0, 0, 500, 253);
+            var reduced = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.adaptive(prefs, List.of(tight), 500, 300);
+            check(reduced != null && reduced.size().name().equals("MEDIUM")
+                    && reduced.y() + reduced.height() == 300, "bottom corner adapts to available space");
+            var exact = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.atCorner(prefs, 176, 62);
+            check(exact != null && exact.y() == 0, "exact height fits");
+        }
     }
 
     private static byte[] oggPage(int flags, long granule, byte[] payload) {
