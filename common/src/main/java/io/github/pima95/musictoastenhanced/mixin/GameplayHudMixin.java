@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameplayHudMixin {
     @Inject(method = "render", at = @At("RETURN"))
     private void musictoastenhanced$compactHud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
-        HudToastOverlay.render(Minecraft.getInstance(), graphics);
+        Minecraft client = Minecraft.getInstance();
+        if (client.screen == null) HudToastOverlay.render(client, graphics);
     }
 }

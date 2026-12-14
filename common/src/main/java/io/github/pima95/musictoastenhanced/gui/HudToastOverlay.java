@@ -69,7 +69,7 @@ public final class HudToastOverlay {
         Object current = context(client);
         if (current == null || current != context || visible == null || client.screen != null) return original;
         int right = visible.x() + visible.width();
-        if (visible.y() >= slotHeight || right <= frameWidth - width) return original;
+        if (visible.y() >= slotHeight || right <= frameWidth - Math.max(160, width)) return original;
         return original + slotHeight * ((visible.y() + visible.height() + slotHeight - 1) / slotHeight);
     }
     public static void render(Minecraft client, GuiGraphics g) {
@@ -94,8 +94,14 @@ public final class HudToastOverlay {
             bounds.add(new MusicToastLayout.Bounds(Math.max(0, w / 2 - 122), Math.max(0, h - 57), Math.min(w, 244), Math.min(h, 57)));
             if (!client.player.getActiveEffects().isEmpty())
                 bounds.add(new MusicToastLayout.Bounds(Math.max(0, w - 160), 0, Math.min(w, 160), 54));
-            // On very short GUI surfaces keep the native five-slot stack usable.
-            if (h < 192) bounds.add(new MusicToastLayout.Bounds(Math.max(0, w - 160), 0, Math.min(w, 160), Math.min(h, 160)));
+            // The compact toast can use the first right-hand slot or a free area
+            // outside the normal five-slot stack. Never relocate it into a middle
+            // slot, where it could cover a second simultaneous advancement.
+            // On short GUI surfaces preserve the entire native stack instead.
+            int stackTop = h < 192 ? 0 : 32;
+            int stackHeight = Math.max(0, Math.min(h, 160) - stackTop);
+            if (stackHeight > 0) bounds.add(new MusicToastLayout.Bounds(Math.max(0, w - 160),
+                    stackTop, Math.min(w, 160), stackHeight));
         }
         obstacles = List.copyOf(bounds);
         controls.beginFrame(-1, -1, 0);
