@@ -8,6 +8,21 @@ public final class MusicControllerTest {
     private static final MusicTrack A = new MusicTrack("minecraft:music.game", "minecraft:music/a", "minecraft:sounds/music/a.ogg");
     private static final MusicTrack B = new MusicTrack("minecraft:music.game", "minecraft:music/b", "minecraft:sounds/music/b.ogg");
 
+    private static void testCompactPreferencesAndAnimation() {
+        var p = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS;
+        check(p.titleToast() && !p.gameplayToast(), "default compact toast switches");
+        var changed = p.withTitleToast(false).withGameplayToast(true).withShuffle(false)
+                .withCorner(io.github.pima95.musictoastenhanced.gui.ToastPreferences.Corner.BOTTOM_RIGHT);
+        check(!changed.titleToast() && changed.gameplayToast(), "other options preserve compact switches");
+        check(io.github.pima95.musictoastenhanced.gui.ToastPreferences.parse(
+                io.github.pima95.musictoastenhanced.gui.ToastPreferences.serialize(changed)).equals(changed), "compact preferences round trip");
+        var slide = new io.github.pima95.musictoastenhanced.gui.CompactToastAnimation();
+        check(slide.update(true, 0) == 0, "starts hidden");
+        check(slide.update(true, 600) == 1, "fully shown");
+        check(slide.update(false, 900) > 0, "slides out");
+        check(slide.update(false, 1200) == 0, "hidden between tracks");
+        check(slide.update(true, 1800) == 1, "shows again");
+    }
     private static void testDuckEnvelope() {
         var envelope = new MusicDuckState();
         check(envelope.gain() == 1F, "initial full gain");
@@ -318,6 +333,7 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
+        testCompactPreferencesAndAnimation();
         testDuckEnvelope();
         testImportedDeletion();
         testCheckedMediaReads();

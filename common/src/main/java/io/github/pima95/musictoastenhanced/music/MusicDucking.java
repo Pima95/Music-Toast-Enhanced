@@ -26,12 +26,14 @@ public final class MusicDucking {
             level = client.level;
             ENVELOPE.reset();
         }
-        if (client.level != null && client.player != null && !client.isPaused()
+        // No scan in menus, muted audio or without a managed music channel.
+        if (music != null && channels.containsKey(music) && client.level != null && client.player != null && !client.isPaused()
+                && client.options.getFinalSoundSourceVolume(SoundSource.MUSIC) > 0
                 && client.options.getFinalSoundSourceVolume(SoundSource.RECORDS) > 0) {
             for (var entry : channels.entrySet()) {
                 var sound = entry.getKey();
                 if (sound.getSource() != SoundSource.RECORDS || entry.getValue().isStopped()
-                        || !client.getSoundManager().isActive(sound) || sound.getVolume() <= 0) continue;
+                        || sound.getVolume() <= 0) continue;
                 boolean isNote = sound.getLocation().getPath().startsWith("block.note_block.");
                 double dx = sound.getX() - client.player.getX(), dy = sound.getY() - client.player.getY(),
                         dz = sound.getZ() - client.player.getZ();

@@ -87,5 +87,7 @@
   "options.musictoastenhanced.packs.delete_import.success": "Importazione eliminata.",
   "options.musictoastenhanced.packs.delete_import.failed": "Eliminazione non riuscita: controlla i file o i contenuti aggiunti.",
   "options.musictoastenhanced.packs.imported_count": "Playlist da link · %s brani",
-  "options.musictoastenhanced.packs.imported_single": "Brano da link"
+  "options.musictoastenhanced.packs.imported_single": "Brano da link",
+  "options.musictoastenhanced.titleToast": "Toast menu: %s",
+  "options.musictoastenhanced.gameplayToast": "Toast in gioco: %s"
 }

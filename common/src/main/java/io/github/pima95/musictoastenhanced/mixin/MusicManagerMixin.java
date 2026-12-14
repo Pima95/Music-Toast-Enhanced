@@ -33,6 +33,7 @@ public abstract class MusicManagerMixin {
     @Shadow private int nextSongDelay;
     @Unique private boolean musictoastenhanced$hadLocal;
     @Unique private boolean musictoastenhanced$wasAudible;
+    @Unique private boolean musictoastenhanced$wasPreparing;
     @Unique private net.minecraft.client.multiplayer.ClientLevel musictoastenhanced$lastLevel;
     @Unique private boolean musictoastenhanced$tracksDirectoryInitialized;
 
@@ -40,7 +41,8 @@ public abstract class MusicManagerMixin {
     // (natural transitions, context changes and explicit calls), not other sounds.
     @Inject(method = "startPlaying", at = @At("HEAD"), cancellable = true)
     private void musictoastenhanced$respectPackSelection(MusicInfo info, CallbackInfo ci) {
-        if (!MusicCommands.minecraftPackEnabled(minecraft) && !LocalPlayback.available()) ci.cancel();
+        if (!LocalPlayback.canStart() && (!MusicCommands.minecraftPackEnabled(minecraft)
+                || (LocalPlayback.available() && !LocalPlayback.nativeEligible(minecraft, minecraft.getSituationalMusic())))) ci.cancel();
     }
 
     @Redirect(method = "startPlaying", at = @At(value = "INVOKE",
@@ -79,17 +81,19 @@ public abstract class MusicManagerMixin {
         }
         LocalPlayback.ensure(minecraft);
         boolean local = LocalPlayback.available();
+        boolean preparing = LocalPlayback.preparing();
         boolean audible = minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) > 0;
         boolean worldChanged = minecraft.level != null && minecraft.level != musictoastenhanced$lastLevel;
         // A catalog can finish while muted or in the main menu. Re-evaluate the
         // initial wake when entering a world or unmuting, but leave normal gaps alone.
         if (io.github.pima95.musictoastenhanced.music.LocalStartPolicy.wake(local,
                 musictoastenhanced$hadLocal, audible, musictoastenhanced$wasAudible, worldChanged,
-                currentMusic == null)) {
+                currentMusic == null) || (musictoastenhanced$wasPreparing && !preparing && local && audible && currentMusic == null)) {
             nextSongDelay = 0;
             MusicToastEnhanced.LOGGER.debug("Local music scheduler wake: ready={}, audible={}, worldChanged={}",
                     local, audible, worldChanged);
         }
+        musictoastenhanced$wasPreparing = preparing;
         musictoastenhanced$hadLocal = local;
         musictoastenhanced$wasAudible = audible;
         musictoastenhanced$lastLevel = minecraft.level;

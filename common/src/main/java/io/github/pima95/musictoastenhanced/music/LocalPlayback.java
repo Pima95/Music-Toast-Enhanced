@@ -63,6 +63,8 @@ public final class LocalPlayback {
     }
     private static volatile Map<String, PackStatus> statuses = Map.of();
     private static boolean preparing;
+    private static boolean provisional;
+    private static boolean provisionalPlayed;
     public static PackStatus status(String id) { return statuses.get(id); }
     public static boolean preparing() { return preparing; }
     private static List<String> order = List.of();
@@ -89,6 +91,8 @@ public final class LocalPlayback {
         var wantedSet = Set.copyOf(wanted);
         ready = Catalog.build(ready.tracks().stream().filter(t -> wantedSet.contains(t.pack())).toList(), wanted);
         statuses = Map.of();
+        provisional = false;
+        provisionalPlayed = false;
         preparing = !Boolean.getBoolean("musictoastenhanced.disableLocalAudio")
                 && wanted.stream().anyMatch(id -> !LocalTrackLibrary.MINECRAFT.equals(id));
         if (!preparing) {
@@ -123,6 +127,16 @@ public final class LocalPlayback {
                             var track = prepare(pack.id(), source, TrackMetadata.title(metadata, source), dir);
                             next.add(track);
                             playable++;
+                            if (next.size() == 1) {
+                                var first = Catalog.build(List.of(track), wanted);
+                                client.execute(() -> {
+                                    if (ticket == generation && preparing && ready.tracks().isEmpty()) {
+                                        ready = first;
+                                        provisional = true;
+                                        SHUFFLE.retain(first.paths());
+                                    }
+                                });
+                            }
                         } catch (IOException | RuntimeException e) {
                             failed++;
                             if (firstError.isEmpty()) {
@@ -150,9 +164,10 @@ public final class LocalPlayback {
             var finalReport = Map.copyOf(report);
             client.execute(() -> {
                 if (ticket == generation) {
-                    // Publish a complete playlist once, never a partial prefix that can repeat
-                    // while a later file is being decoded.
+                    // Complete the catalog atomically. The one provisional start cannot loop.
                     ready = snapshot;
+                    provisional = false;
+                    provisionalPlayed = false;
                     SHUFFLE.retain(snapshot.paths());
                     statuses = finalReport;
                     preparing = false;
@@ -202,6 +217,7 @@ public final class LocalPlayback {
         return instance == null || instance.getSound() == null ? null : track(instance.getSound().getPath());
     }
     public static boolean available() { return !ready.tracks().isEmpty(); }
+    public static boolean canStart() { return available() && (!provisional || !provisionalPlayed); }
     public static boolean selected(String path) { return ready.find(path) != null; }
     public static Sound historical(MusicTrack target) {
         Track track = ready.find(target.resourcePath());
@@ -211,7 +227,7 @@ public final class LocalPlayback {
     /** Shuffle preserves native/local alternation. Ordered mode follows the selected list. */
     public static Track choose(boolean vanillaEnabled, boolean shuffle) {
         var catalog = ready;
-        if (catalog.tracks().isEmpty()) return null;
+        if (!canStart()) return null;
         if (shuffle) {
             if (vanillaEnabled && lastWasLocal) return null;
             var selected = SHUFFLE.choose(catalog.paths());
@@ -226,6 +242,7 @@ public final class LocalPlayback {
         lastWasLocal = local != null;
         lastSequential = local == null ? LocalTrackLibrary.MINECRAFT : local.sound().getPath().toString();
         if (local != null) {
+            if (provisional) provisionalPlayed = true;
             SHUFFLE.started(local.sound().getPath());
             pinnedInfo = info;
             pinnedInstance = instance;

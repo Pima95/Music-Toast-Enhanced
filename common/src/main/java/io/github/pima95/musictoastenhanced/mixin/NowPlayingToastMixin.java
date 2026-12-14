@@ -40,9 +40,10 @@ public abstract class NowPlayingToastMixin {
     // persistent inventory panel calls the static renderToast directly.
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void musictoastenhanced$hideDuplicateInventoryToast(GuiGraphics graphics, Font font, long time, CallbackInfo ci) {
-        if (io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST) return;
         Minecraft client = Minecraft.getInstance();
-        if (!musictoastenhanced$visible(client) || InventoryToastOverlay.replacesTransientToast(client)
+        if (!musictoastenhanced$visible(client)) { ci.cancel(); return; }
+        if (io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST) return;
+        if (InventoryToastOverlay.replacesTransientToast(client)
                 || HudToastOverlay.replacesTransientToast(client)) ci.cancel();
     }
 
@@ -78,12 +79,12 @@ public abstract class NowPlayingToastMixin {
     @Inject(method = "renderToast", at = @At("HEAD"), cancellable = true)
     private static void musictoastenhanced$renderFixed(GuiGraphics graphics, Font font, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
-        if (io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST) return;
         // Cancel the vanilla fallback too, not just the custom renderer.
         if (!musictoastenhanced$visible(client)) {
             ci.cancel();
             return;
         }
+        if (io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST) return;
         MusicToastControls inventory = InventoryToastOverlay.active(client.screen);
         boolean inInventory = inventory != null;
         MusicToastControls hud = HudToastOverlay.active();
@@ -102,6 +103,10 @@ public abstract class NowPlayingToastMixin {
         boolean idle = instance == null || !client.getSoundManager().isActive(instance);
         Component title = idle ? Component.translatable("gui.musictoastenhanced.idle")
                 : musictoastenhanced$title(client, currentSong);
+        if (inHud) {
+            title = HudToastOverlay.title(title, idle);
+            if (title == null) { ci.cancel(); return; }
+        }
         var preferences = ToastPreferences.get(client.gameDirectory.toPath());
         if (inHud) preferences = preferences.withSize(ToastPreferences.Size.SMALL);
         controls.beginToast();
@@ -115,12 +120,14 @@ public abstract class NowPlayingToastMixin {
                 var size = controls.effectiveSize();
                 int width = size.width();
                 var panel = controls.headerLayout();
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, panel.x(), panel.y(), width, height);
+                int x = inHud ? HudToastOverlay.animatedX(panel, graphics.guiWidth()) : panel.x();
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, x, panel.y(), width, height);
+                if (inHud) HudToastOverlay.drawn(x, panel.y(), width, height);
                 if (controls.showsTitle()) {
                     var header = controls.headerLayout();
                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE,
-                            panel.x() + header.noteX(), panel.y() + header.noteY(), 16, 16, idle ? 0xFF909090 : musicNoteColor);
-                    controls.drawTitle(graphics, font, title, panel.x() + header.titleX(), panel.y() + header.titleY(),
+                            x + header.noteX(), panel.y() + header.noteY(), 16, 16, idle && !inHud ? 0xFF909090 : musicNoteColor);
+                    controls.drawTitle(graphics, font, title, x + header.titleX(), panel.y() + header.titleY(),
                             header.titleWidth(), TEXT_COLOR);
                 }
                 drawn = true;

@@ -41,7 +41,7 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
             ToastPreferences.set(directory, current.withSize(next));
             button.setMessage(sizeLabel(next));
         }).width(150).build();
-        list.addSmall(List.<AbstractWidget>of(position, size));
+
         Button inventory = Button.builder(inventoryLabel(prefs.inventory()), button -> {
             var current = ToastPreferences.get(directory);
             ToastPreferences.set(directory, current.withInventory(!current.inventory()));
@@ -63,8 +63,25 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
         }).width(150).build();
         shuffle.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
                 Component.translatable("options.musictoastenhanced.shuffle.hint")));
+        Button titleToast = Button.builder(toggleLabel("titleToast", prefs.titleToast()), button -> {
+            var current = ToastPreferences.get(directory);
+            ToastPreferences.set(directory, current.withTitleToast(!current.titleToast()));
+            button.setMessage(toggleLabel("titleToast", !current.titleToast()));
+        }).width(150).build();
+        Button gameplayToast = Button.builder(toggleLabel("gameplayToast", prefs.gameplayToast()), button -> {
+            var current = ToastPreferences.get(directory);
+            ToastPreferences.set(directory, current.withGameplayToast(!current.gameplayToast()));
+            button.setMessage(toggleLabel("gameplayToast", !current.gameplayToast()));
+        }).width(150).build();
+        list.addSmall(List.<AbstractWidget>of(titleToast, gameplayToast));
         list.addSmall(List.<AbstractWidget>of(inventory, shuffle));
+        list.addSmall(List.<AbstractWidget>of(position, size));
         list.addSmall(List.<AbstractWidget>of(colorButton, packs));
+    }
+
+    private static Component toggleLabel(String key, boolean enabled) {
+        return Component.translatable("options.musictoastenhanced." + key,
+                Component.translatable(enabled ? "options.on" : "options.off"));
     }
 
     private static Component shuffleLabel(boolean enabled) {

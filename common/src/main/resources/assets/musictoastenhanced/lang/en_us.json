@@ -87,5 +87,7 @@
   "options.musictoastenhanced.packs.delete_import.success": "Import deleted.",
   "options.musictoastenhanced.packs.delete_import.failed": "Delete failed: check file access or added contents.",
   "options.musictoastenhanced.packs.imported_count": "Linked playlist · %s tracks",
-  "options.musictoastenhanced.packs.imported_single": "Linked track"
+  "options.musictoastenhanced.packs.imported_single": "Linked track",
+  "options.musictoastenhanced.titleToast": "Title screen: %s",
+  "options.musictoastenhanced.gameplayToast": "Gameplay toast: %s"
 }
