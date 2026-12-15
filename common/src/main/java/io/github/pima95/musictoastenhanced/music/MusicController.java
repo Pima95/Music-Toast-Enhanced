@@ -20,6 +20,8 @@ public final class MusicController {
         navigation = new MusicNavigation(historyCapacity);
     }
 
+    public static int historyCapacity() { return HISTORY_CAPACITY; }
+
     public static MusicController getInstance() {
         return INSTANCE;
     }

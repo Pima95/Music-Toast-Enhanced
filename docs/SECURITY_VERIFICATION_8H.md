@@ -32,3 +32,7 @@ References:
 - https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html
 - https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/StandardOpenOption.html
 - https://central.sonatype.com/artifact/org.bytedeco/ffmpeg/versions
+
+## CI and subsequent report
+
+CI [49504593918](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49504593918) passed Fabric, NeoForge and Windows. Maintainer reports intermittent crash in two launches; supplied log reaches history=37 and ends normally, indicating likely pre-8H session. Current build retest pending. See FREEZE_TRIAGE_2026-12-15.md. No high finding closed.
