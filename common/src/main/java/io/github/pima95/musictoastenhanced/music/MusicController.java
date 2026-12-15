@@ -6,7 +6,8 @@ import java.util.Optional;
 
 /** Read-only observation of vanilla music. All calls belong on the client thread. */
 public final class MusicController {
-    private static final MusicController INSTANCE = new MusicController(64);
+    static final int HISTORY_CAPACITY = 16;
+    private static final MusicController INSTANCE = new MusicController(HISTORY_CAPACITY);
     private final MusicHistory history;
     private final MusicNavigation navigation;
     private Object replayInstance;

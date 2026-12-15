@@ -85,6 +85,79 @@ public final class MusicControllerTest {
         check(envelope.gain() == 1F, "world reset");
     }
 
+    private static void testHistoryLimit() {
+        check(MusicController.HISTORY_CAPACITY == 16, "production history limit");
+        var controller = new MusicController(MusicController.HISTORY_CAPACITY);
+        var tracks = new java.util.ArrayList<MusicTrack>();
+        for (int i = 0; i < 20; i++) {
+            var track = new MusicTrack(A.eventId(), "test:track/" + i, "test:sounds/" + i + ".ogg");
+            tracks.add(track);
+            controller.observe(new Object(), track);
+        }
+        check(controller.history().equals(tracks.subList(4, 20)), "last sixteen actual plays retained");
+        for (int i = 18; i >= 4; i--) {
+            var target = controller.previousTarget(A.eventId());
+            check(target != null && target.track().equals(tracks.get(i)), "bounded previous order");
+            var instance = new Object();
+            controller.expectReplay(instance, target);
+            controller.observe(instance, target.track());
+        }
+        check(controller.previousTarget(A.eventId()) == null, "previous cannot exceed sixteen entries");
+        check(controller.forwardTarget(A.eventId()).track().equals(tracks.get(5)), "forward after eviction");
+        check(controller.history().size() == 16, "replays do not exceed cap");
+        // Preserve distinct play events, not duplicate ticks, as before.
+        controller.observe(new Object(), tracks.get(4));
+        check(controller.history().getLast().equals(tracks.get(4)), "actual repeat recorded");
+    }
+
+    private static void testImportStaging() {
+        java.nio.file.Path root = null;
+        try {
+            root = java.nio.file.Files.createTempDirectory("mte-stage-test").toRealPath();
+            var clean = new ImportStage(root);
+            try (clean) {
+                try (var out = clean.create(clean.directory.resolve("input.ogg"))) { out.write(1); }
+                try (var out = clean.create(clean.result.resolve("track.ogg"))) { out.write(2); }
+            }
+            check(!java.nio.file.Files.exists(clean.directory), "ordinary staging cleanup");
+            var preserve = new ImportStage(root);
+            var unknown = preserve.result.resolve("personal.txt");
+            var nested = preserve.result.resolve("unexpected");
+            var own = preserve.result.resolve("own.ogg");
+            try (preserve) {
+                try (var out = preserve.create(own)) { out.write(1); }
+                java.nio.file.Files.writeString(unknown, "keep");
+                java.nio.file.Files.createDirectory(nested);
+                java.nio.file.Files.writeString(nested.resolve("personal.txt"), "keep");
+                try (var out = preserve.create(unknown)) { throw new AssertionError("existing file opened"); }
+                catch (java.nio.file.FileAlreadyExistsException expected) {}
+            }
+            check(!java.nio.file.Files.exists(own), "only owned stage output removed");
+            check(java.nio.file.Files.readString(unknown).equals("keep")
+                    && java.nio.file.Files.readString(nested.resolve("personal.txt")).equals("keep"), "unexpected staging data preserved");
+            check(DirectMediaImport.addWithinLimit(9, 1, 10) == 10, "quota exact boundary");
+            for (long bytes : new long[]{2, Long.MAX_VALUE, -1}) {
+                try { DirectMediaImport.addWithinLimit(9, bytes, 10); throw new AssertionError("quota exceeded"); }
+                catch (java.io.IOException expected) {}
+            }
+            var published = new ImportStage(root);
+            var destination = root.resolve("published");
+            try (published) {
+                try (var out = published.create(published.result.resolve("track.ogg"))) { out.write(3); }
+                java.nio.file.Files.move(published.result, destination);
+            }
+            check(java.nio.file.Files.isRegularFile(destination.resolve("track.ogg"))
+                    && !java.nio.file.Files.exists(published.directory), "publication remains intact");
+            System.out.println("Import staging ownership and quota checks passed");
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+        finally {
+            if (root != null) try (var files = java.nio.file.Files.walk(root)) {
+                for (var file : files.sorted(java.util.Comparator.reverseOrder()).toList())
+                    java.nio.file.Files.deleteIfExists(file);
+            } catch (java.io.IOException e) { throw new AssertionError(e); }
+        }
+    }
+
     private static void testImportedDeletion() {
         java.nio.file.Path game = null;
         try {
@@ -383,6 +456,8 @@ public final class MusicControllerTest {
         testCompactPlacement();
         testCompactPreferencesAndAnimation();
         testDuckEnvelope();
+        testHistoryLimit();
+        testImportStaging();
         testImportedDeletion();
         testCheckedMediaReads();
         testBoundedParserInputs();

@@ -11,3 +11,7 @@ Mojang documents MC-295947 for Intel Gen11 and a rendering hotfix in 1.21.8: htt
 2. Run Fabric client normally; reproduce repeated Next and hover, leave menu idle several minutes. Verify Prev/Pause and animation. Then check ordinary gameplay. If visual freeze recurs, capture thread dump while still frozen from another PowerShell terminal: `& "$env:JAVA_HOME\\bin\\jcmd.exe" -l`; identify the actual Minecraft game JVM, not Gradle daemon; `& "$env:JAVA_HOME\\bin\\jcmd.exe" <PID> Thread.print -l > freeze-threads.txt` (replace PID). If attach fails, note error. Capture latest.log, GPU/driver via Task Manager or dxdiag and Reliability Monitor (perfmon /rel). Redact personal paths if desired. Don't force kill a live real world solely for testing.
 3. Isolate title overlay temporarily via JVM flag above; alternatively set Toast menu OFF in settings, but other rendering paths remain. Compare native-only 1.21.6 and 1.21.8 profiles on the same hardware if necessary. No global execution policy or graphics-driver timeout changes.
 4. Recheck normal decoder shutdown with copied music after the freeze is resolved. No release, no native isolation claim, FFmpeg unchanged.
+
+## Maintainer retest
+
+2026-12-15: maintainer reports no freeze after the corrective rendering commit 6e7a57dd194ceebec77450c7b20999b7a6b18f69. CI 49502571101 passed all three jobs. This confirms the reported retest, not the underlying cause or long-session stability. Continue security work; retain diagnostic switches.

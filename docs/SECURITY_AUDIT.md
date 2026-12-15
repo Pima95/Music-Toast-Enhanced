@@ -38,3 +38,7 @@ See [SECURITY_VERIFICATION_8F.md](SECURITY_VERIFICATION_8F.md). Shared observed 
 See [SECURITY_VERIFICATION_8G.md](SECURITY_VERIFICATION_8G.md). Restricted child environment; packaged decoder required by default, explicit development override only; separate temporary audio session and orderly shutdown process termination. CI 49497680411 and maintainer Windows security/codec report passed. In-game shutdown verification interrupted by reported freeze; Maven comparison blocked by PowerShell policy, replaced by opt-in Gradle task. OS-level isolation and native advisory/provenance remain open.
 
 Stabilization: see [FREEZE_TRIAGE_2026-12-15.md](FREEZE_TRIAGE_2026-12-15.md). No further security gate closed pending gameplay verification.
+
+## Phase 8H — import staging ownership and bounded history (2026-12-15)
+
+See [SECURITY_VERIFICATION_8H.md](SECURITY_VERIFICATION_8H.md). CI 49502571101 passed all three jobs; maintainer reports no recurrence of visual freeze in latest test. All five publisher checksum sidecars returned UNAVAILABLE in supplied TSV; baseline values unchanged, independent verification incomplete. Import cleanup limited to explicitly created files, quota arithmetic/recheck added. New tests pending CI. No high finding closed; release hold unchanged.

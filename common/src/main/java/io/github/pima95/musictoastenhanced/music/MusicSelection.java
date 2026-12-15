@@ -12,7 +12,7 @@ import net.minecraft.util.RandomSource;
 
 /** Client-thread recency tracking; only explicit music commands change resolution. */
 public final class MusicSelection {
-    private static final RecentTrackSelector RECENT = new RecentTrackSelector(64);
+    private static final RecentTrackSelector RECENT = new RecentTrackSelector(MusicController.HISTORY_CAPACITY);
     private static final ThreadLocal<Scope> NEXT = new ThreadLocal<>();
     private static final class Scope {
         SoundInstance instance;

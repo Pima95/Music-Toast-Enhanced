@@ -63,6 +63,12 @@ public final class DirectMediaImport {
         return leaf.isBlank() ? "Music" : leaf;
     }
 
+    static long addWithinLimit(long total, long bytes, long limit) throws IOException {
+        if (limit < 0 || total < 0 || total > limit || bytes < 0 || bytes > limit - total)
+            throw new IOException("Import storage quota reached");
+        return total + bytes;
+    }
+
     private static long existingStorage(Path root) throws IOException {
         // Count only our generated imports, never follow links or scan arbitrary trees.
         long total = 0;
@@ -71,13 +77,15 @@ public final class DirectMediaImport {
             if (entries.size() > 4096) throw new IOException("Too many track entries");
             for (Path child : entries) {
                 if (!child.getFileName().toString().startsWith("MTE-")) continue;
-                if (Files.isRegularFile(child, LinkOption.NOFOLLOW_LINKS)) total += Files.size(child);
+                if (Files.isRegularFile(child, LinkOption.NOFOLLOW_LINKS))
+                    total = addWithinLimit(total, Files.size(child), STORAGE);
                 else if (Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)) {
+                    if (!child.toRealPath().equals(child)) throw new IOException("Linked import folder");
                     try (var files = Files.list(child)) {
                         var members = files.limit(17).toList();
                         if (members.size() > 16) throw new IOException("Import storage limit");
                         for (Path file : members) if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
-                            total += Files.size(file);
+                            total = addWithinLimit(total, Files.size(file), STORAGE);
                     }
                 }
                 if (total >= STORAGE) throw new IOException("Import storage quota reached");
@@ -100,19 +108,18 @@ public final class DirectMediaImport {
         } else tracks = List.of(uri);
 
         String name = "MTE-" + title(uri) + "-" + UUID.randomUUID().toString().substring(0, 8);
-        Path stage = Files.createTempDirectory(root, ".mte-import-");
-        Path result = stage.resolve("result");
-        Files.createDirectory(result);
         long downloaded = 0, convertedBytes = 0;
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
-        try {
+        try (var staging = new ImportStage(root)) {
+            Path stage = staging.directory;
+            Path result = staging.result;
             int index = 0;
             for (URI track : tracks) {
                 if (System.nanoTime() - deadline >= 0) throw new IOException("Import timed out");
                 Path input = stage.resolve("input." + SafeMediaUrl.extension(track));
                 Path converted = null;
                 try {
-                    try (var out = Files.newOutputStream(input, StandardOpenOption.CREATE_NEW)) {
+                    try (var out = staging.create(input)) {
                         downloaded += download(track, out, Math.min(SafeMediaUrl.FILE_LIMIT, TOTAL - downloaded));
                     }
                     try { converted = FfmpegDecoder.convert(new LocalTrackLibrary.Source(input, null), gameDirectory); }
@@ -120,16 +127,22 @@ public final class DirectMediaImport {
                     double duration;
                     try (var in = new BufferedInputStream(Files.newInputStream(converted))) { duration = OggVorbisDuration.read(in); }
                     if (!Double.isFinite(duration) || duration <= 0 || duration > 7200) throw new ImportFailure(Failure.DECODE, 0);
-                    convertedBytes += Files.size(converted);
-                    if (convertedBytes > TOTAL || used + convertedBytes > STORAGE) throw new IOException("Import storage quota reached");
+                    convertedBytes = addWithinLimit(convertedBytes, Files.size(converted), TOTAL);
+                    addWithinLimit(used, convertedBytes, STORAGE);
                     String fileName = group ? String.format(Locale.ROOT, "%02d - %s.ogg", ++index, title(track)) : name + ".ogg";
-                    Files.copy(converted, result.resolve(fileName)); // no replacement
+                    try (var in = new LocalTrackLibrary.Source(converted, null).open();
+                         var out = staging.create(result.resolve(fileName))) {
+                        in.transferTo(out); // bounded source, CREATE_NEW, no replacement
+                    }
                 } finally {
-                    Files.deleteIfExists(input);
-                    if (converted != null) Files.deleteIfExists(converted);
+                    try { staging.remove(input); }
+                    finally { if (converted != null) Files.deleteIfExists(converted); }
                 }
             }
+            if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
             if (!LocalTrackLibrary.directory(gameDirectory).toRealPath().equals(root)) throw new IOException("Tracks directory changed");
+            // Recheck immediately before publication; other applications may have added imports.
+            addWithinLimit(existingStorage(root), convertedBytes, STORAGE);
             Path staged = group ? result : result.resolve(name + ".ogg");
             Path destination = root.resolve(group ? name : name + ".ogg");
             String id = (group ? "folder:" : "file:") + destination.getFileName();
@@ -142,11 +155,6 @@ public final class DirectMediaImport {
                 published = true;
             } finally {
                 if (!published) Files.deleteIfExists(record);
-            }
-        } finally {
-            // Generated staging tree only, no FOLLOW_LINKS.
-            try (var paths = Files.walk(stage)) {
-                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
             }
         }
     }
