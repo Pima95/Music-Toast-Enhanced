@@ -239,12 +239,30 @@ jobs:
         run: ./gradlew :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest "-PexpectedCodecPlatform=$EXPECTED_PLATFORM" --no-daemon
       - name: Record compatibility scope
         run: echo "Native packaged codec baseline passed; in-game playback on this architecture NOT VERIFIED." >> "$GITHUB_STEP_SUMMARY"
+      - name: Diagnose ARM64 host namespace support without changing security policy
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          uname -m
+          /usr/bin/bwrap --version
+          for key in kernel.unprivileged_userns_clone kernel.apparmor_restrict_unprivileged_userns user.max_user_namespaces; do
+            sysctl "$key" 2>/dev/null || true
+          done
+          # Independent of Gradle and the mod. Never disable namespace or AppArmor restrictions.
+          if /usr/bin/bwrap --unshare-user --disable-userns --unshare-pid --unshare-net --unshare-ipc --unshare-uts --cap-drop ALL --die-with-parent --new-session --ro-bind /usr /usr --ro-bind /lib /lib -- /usr/bin/true; then
+            echo "ARM64 minimal namespace preflight passed"
+          else
+            echo "::warning::ARM64 host namespace preflight failed; mandatory isolation test still runs"
+          fi
       - name: Require Linux ARM64 namespace isolation and actual packaged conversion
         if: runner.os == 'Linux'
         run: ./gradlew :fabric:decoderIsolationTest :fabric:bundledCodecTest -PdecoderIsolation=linux-bwrap -PexpectedCodecPlatform=linux-arm64 --no-daemon
       - name: Check macOS App Sandbox synthetic feasibility (not FFmpeg)
         if: runner.os == 'macOS'
         run: python3 tools/macos-isolation/test-app-sandbox.py
+      - name: Verify actual packaged FFmpeg App Sandbox feasibility
+        if: runner.os == 'macOS'
+        run: ./gradlew :fabric:macosIsolationCodecTest --no-daemon
       - name: Record macOS scope
         if: runner.os == 'macOS'
-        run: echo "Synthetic App Sandbox probe passed; actual FFmpeg isolation, signing and production integration NOT VERIFIED." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Synthetic and actual packaged FFmpeg pipe tests passed; hardened runtime, production signing, seekable inputs, lifecycle and integration NOT VERIFIED." >> "$GITHUB_STEP_SUMMARY"

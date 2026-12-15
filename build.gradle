@@ -153,6 +153,15 @@ subprojects {
             supported
         }
     }
+    // Development-only macOS actual packaged decoder App Sandbox feasibility.
+    tasks.register('macosIsolationCodecTest', JavaExec) {
+        group = 'verification'
+        description = 'Test actual packaged decoder with ad hoc signed macOS synthetic app and pipes'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'MacosIsolationCodecTest'
+        args rootProject.file('tools/macos-isolation/test-sandbox-codecs.py').absolutePath
+    }
     // Development-only native Windows probe, built explicitly by CI. Never ship it.
     tasks.register('windowsIsolationCodecTest', JavaExec) {
         group = 'verification'
