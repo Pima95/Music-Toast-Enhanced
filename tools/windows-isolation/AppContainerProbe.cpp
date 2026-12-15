@@ -430,10 +430,23 @@ static void checkOutput(const fs::path& path, std::uintmax_t limit) {
     auto size = (static_cast<std::uintmax_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
     require(size < limit, "isolated output limit");
 }
+// Query the exact job created by this broker, not a system-wide parent-PID
+// snapshot (which can include unrelated or OS-managed processes).
+static bool onlyExpectedJobMember(HANDLE job, DWORD expectedPid) {
+    JOBOBJECT_BASIC_PROCESS_ID_LIST members{};
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
+    return QueryInformationJobObject(job, JobObjectBasicProcessIdList, &members, sizeof(members), nullptr)
+        && members.NumberOfAssignedProcesses == 1
+        && members.NumberOfProcessIdsInList == 1
+        && members.ProcessIdList[0] == static_cast<ULONG_PTR>(expectedPid)
+        && QueryInformationJobObject(job, JobObjectBasicAccountingInformation,
+            &accounting, sizeof(accounting), nullptr)
+        && accounting.ActiveProcesses == 1 && accounting.TotalProcesses == 1;
+}
 static void launch(const Profile& profile, const fs::path& executable, std::wstring args,
                    const fs::path* holdMarker = nullptr, SIZE_T memoryLimit = decoderMemoryLimit,
                    std::string* diagnostic = nullptr, const fs::path* monitoredOutput = nullptr,
-                   std::uintmax_t outputLimit = 0) {
+                   std::uintmax_t outputLimit = 0, bool liveCancellationProbe = false) {
     if (monitoredOutput) checkBrokerInput();
     // Job assigned at creation; no window in which untrusted child instructions run outside it.
     Handle job(CreateJobObjectW(nullptr, nullptr));
@@ -489,7 +502,8 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
             && actual.BasicLimitInformation.ActiveProcessLimit == 1
             && actual.ProcessMemoryLimit == memoryLimit
             && actual.JobMemoryLimit == memoryLimit, "job limits mismatch");
-        std::cout << "AppContainer token, job membership and configured limits verified before resume" << std::endl;
+        require(onlyExpectedJobMember(job.value, process.dwProcessId), "exact single job member before resume");
+        std::cout << "AppContainer token, exact single job member and configured limits verified before resume" << std::endl;
         if (monitoredOutput) checkBrokerInput();
         require(ResumeThread(thread.value) != static_cast<DWORD>(-1), "resume isolated child");
         if (holdMarker) {
@@ -537,6 +551,19 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
             if (code != 0) throw ChildExit(code, pipe.data);
         }
     } catch (...) {
+        // In the dedicated live-cancellation regression, prove the exact child
+        // is alive and is the only member of our own job at EOF, not merely
+        // that some process once wrote a readiness marker.
+        bool cancellationCaught = false, verifiedLive = false;
+        if (liveCancellationProbe) {
+            try { throw; }
+            catch (const BrokerCancelled&) {
+                cancellationCaught = true;
+                verifiedLive = WaitForSingleObject(childProcess.value, 0) == WAIT_TIMEOUT
+                    && onlyExpectedJobMember(job.value, process.dwProcessId);
+            }
+            catch (...) {}
+        }
         // Closing the non-inherited last job handle kills members; wait before touching fixtures.
         job.reset();
         // Do not report cooperative cancellation as successful unless the actual
@@ -548,6 +575,10 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
         // A signaled process handle is the authoritative termination observation;
         // the numeric exit code alone is not a reliable lifetime test.
         std::cout << "Native child handle signaled after job close; exit code=" << exitCode << std::endl;
+        if (cancellationCaught) {
+            require(verifiedLive, "live cancellation exact job membership");
+            std::cout << "Native cancellation: exact single live job member at pipe EOF, then handle signaled" << std::endl;
+        }
         throw;
     }
 }
@@ -812,7 +843,7 @@ static int cancellationProbe() {
         try {
             // Same cancellation loop, job teardown and output checks as runtimeConvert.
             launch(profile, executable, L"--hold " + quote(marker), nullptr,
-                decoderMemoryLimit, &diagnostic, &marker, 1024);
+                decoderMemoryLimit, &diagnostic, &marker, 1024, true);
         } catch (const BrokerCancelled&) {
             require(readFixture(marker) == "holding", "cancelled child did not reach hold or completed normally");
             cancelled = true;

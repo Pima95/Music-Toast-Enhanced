@@ -29,7 +29,6 @@ public final class WindowsIsolationCancellationTest {
         Path root = Files.createTempDirectory("mte-native-cancel-test-").toRealPath();
         Path log = root.resolve("broker.log");
         Process broker = null;
-        List<ProcessHandle> children = List.of();
         boolean clean = false;
         try {
             var builder = new ProcessBuilder(helper.toString(), "--cancel-probe")
@@ -46,26 +45,17 @@ public final class WindowsIsolationCancellationTest {
             }
             if (marker == null || !broker.isAlive())
                 throw new AssertionError("Native hold fixture not ready");
-            // AppContainer processes may be omitted by the Java/OS snapshot.
-            // The marker proves the child reached the hold branch; the broker
-            // owns its native process handle and verifies termination directly.
-            try {
-                children = broker.descendants().filter(ProcessHandle::isAlive).toList();
-            } catch (SecurityException unavailable) {
-                System.out.println("Java descendant enumeration unavailable");
-            }
-            if (children.size() > 1) throw new AssertionError("Unexpected additional live child");
-            if (children.isEmpty())
-                System.out.println("Java did not enumerate isolated child; require native handle evidence");
+            // The broker verifies the exact native Job Object membership and the
+            // live process handle at EOF. Java descendant snapshots are not
+            // authoritative for AppContainer and nested jobs.
             broker.getOutputStream().close();
             if (!broker.waitFor(10, TimeUnit.SECONDS) || broker.exitValue() != 42)
                 throw new AssertionError("Broker did not acknowledge cooperative cancellation");
-            if (children.stream().anyMatch(ProcessHandle::isAlive))
-                throw new AssertionError("Isolated child remains alive");
             if (Files.size(log) > 65536) throw new AssertionError("Unexpected test log size");
             String evidence = Files.readString(log);
             System.out.print(evidence);
-            if (!evidence.contains("Native child handle signaled after job close; exit code=")
+            if (!evidence.contains("Native cancellation: exact single live job member at pipe EOF, then handle signaled")
+                    || !evidence.contains("Native child handle signaled after job close; exit code=")
                     || !evidence.contains("Live AppContainer child terminated on broker stdin EOF; native fixture removed")
                     || evidence.contains("cleanup failed") || evidence.contains("preserved after")
                     || evidence.contains("NOT VERIFIED"))
@@ -74,7 +64,7 @@ public final class WindowsIsolationCancellationTest {
                 if (!paths.toList().equals(List.of(log))) throw new AssertionError("Native test directory residue");
             }
             clean = true;
-            System.out.println("Java-to-native cancellation: native handle exit, native directory cleanup and profile cleanup call confirmed");
+            System.out.println("Java-to-native cancellation: exact job membership, native handle exit, native directory and profile cleanup call confirmed");
         } finally {
             if (broker != null && broker.isAlive()) {
                 try { broker.getOutputStream().close(); } catch (java.io.IOException ignored) {}
