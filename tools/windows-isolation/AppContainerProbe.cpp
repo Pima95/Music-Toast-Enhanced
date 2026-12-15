@@ -822,6 +822,13 @@ static int cancellationProbe() {
 }
 int wmain(int argc, wchar_t** argv) {
     try {
+#ifdef MTE_RUNTIME_ONLY
+        // Candidate executable has exactly one entry point; no diagnostic,
+        // arbitrary-command or synthetic fixture switches in its dispatch.
+        if (argc == 7 && std::wstring(argv[1]) == L"--convert")
+            return runtimeConvert(argv[2], argv[3], argv[4], argv[5], argv[6]);
+        return 2;
+#else
         if (argc == 3 && std::wstring(argv[1]) == L"--hold") {
             if (!checkpoint(argv[2], "holding")) return 21;
             Sleep(60000);
@@ -957,6 +964,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         std::cout << "Windows AppContainer prototype checks completed; FFmpeg runtime isolation NOT VERIFIED\n";
         return 0;
+#endif
     } catch (const std::exception& e) {
         std::cerr << "Windows isolation NOT VERIFIED: " << e.what() << "\n";
         return 1;

@@ -168,7 +168,8 @@ subprojects {
         systemProperty 'musictoastenhanced.requireBundled', 'true'
         systemProperty 'musictoastenhanced.decoderIsolation', 'windows-appcontainer'
         doFirst {
-            def helper = rootProject.file('build/windows-isolation/AppContainerProbe.exe').canonicalFile
+            def candidate = providers.gradleProperty('windowsHelperCandidate').getOrElse('false') == 'true'
+            def helper = rootProject.file(candidate ? 'build/windows-isolation/MteDecoderBroker.exe' : 'build/windows-isolation/AppContainerProbe.exe').canonicalFile
             if (!helper.isFile() || helper.length() > 16L * 1024 * 1024) throw new GradleException('Trusted local development helper missing or too large')
             def sha = java.security.MessageDigest.getInstance('SHA-256').digest(helper.bytes).encodeHex().toString()
             systemProperty 'musictoastenhanced.windowsHelper', helper.absolutePath

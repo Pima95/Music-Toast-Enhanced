@@ -76,7 +76,7 @@ jobs:
         run: ./gradlew :fabric:decoderIsolationTest :fabric:bundledCodecTest -PdecoderIsolation=linux-bwrap --no-daemon
   windows-isolation-probe:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Compile native AppContainer fixture
@@ -108,3 +108,74 @@ jobs:
       - name: Verify live native child cancellation and native fixture cleanup
         shell: pwsh
         run: .\gradlew.bat :fabric:windowsIsolationCancellationTest --no-daemon
+      - name: Compile conversion-only Windows broker candidate
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC not available' }
+          $dev = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+          cmd /d /c "call ""$dev"" -arch=x64 && cl /nologo /std:c++17 /EHsc /MT /W4 /O2 /Gy /GS /guard:cf /DMTE_RUNTIME_ONLY /Fe:build\windows-isolation\MteDecoderBroker.exe /Fo:build\windows-isolation\MteDecoderBroker.obj tools\windows-isolation\AppContainerProbe.cpp userenv.lib advapi32.lib ole32.lib ws2_32.lib /link /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /GUARD:CF /OPT:REF"
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime-only broker compilation failed' }
+          cmd /d /c "call ""$dev"" -arch=x64 && dumpbin /headers /loadconfig build\windows-isolation\MteDecoderBroker.exe > build\windows-isolation\broker-pe.txt"
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate PE inspection failed' }
+          $candidate = Get-Item -LiteralPath 'build/windows-isolation/MteDecoderBroker.exe'
+          if ($candidate.Length -le 0 -or $candidate.Length -gt 16MB) { throw 'Candidate size out of bounds' }
+          $stream = [IO.File]::OpenRead($candidate.FullName)
+          $reader = [IO.BinaryReader]::new($stream)
+          try {
+            if ($reader.ReadUInt16() -ne 0x5A4D) { throw 'Invalid DOS header' }
+            $stream.Position = 0x3c
+            $pe = $reader.ReadUInt32()
+            if ($pe -gt $stream.Length - 96) { throw 'Invalid PE offset' }
+            $stream.Position = $pe
+            if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x8664) { throw 'Not an x64 PE image' }
+            $stream.Position = $pe + 24
+            if ($reader.ReadUInt16() -ne 0x20b) { throw 'Expected PE32+' }
+            $stream.Position = $pe + 24 + 70
+            $flags = $reader.ReadUInt16()
+            if (($flags -band 0x4160) -ne 0x4160) { throw 'Missing CFG, DEP or ASLR PE flags' }
+          } finally { $reader.Dispose() }
+          $headers = Get-Content -Raw -LiteralPath 'build/windows-isolation/broker-pe.txt'
+          if ($headers -notmatch 'CF Instrumented' -or $headers -notmatch 'FID table present') { throw 'CFG instrumentation not confirmed' }
+          Write-Host 'Broker PE verified: x64, CFG, DEP compatibility, dynamic base and high-entropy ASLR'
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $candidate.FullName).Hash.ToLowerInvariant()
+          @("commit=$env:GITHUB_SHA", "architecture=windows-x86_64", "sha256=$sha", "bytes=$($candidate.Length)", "build=runtime-only; MSVC /O2 /Gy /GS /guard:cf", "status=development candidate; not signed or released") | Set-Content -Encoding utf8 build/windows-isolation/broker-manifest.txt
+      - name: Reject all test entry points in candidate
+        shell: pwsh
+        run: |
+          $exe = '.\build\windows-isolation\MteDecoderBroker.exe'
+          & $exe
+          if ($LASTEXITCODE -ne 2) { throw 'Candidate accepted empty request' }
+          foreach ($mode in @('--hold','--diagnostic-child','--diagnostic-overflow','--memory-child','--child','--cancel-probe','--codec-probe')) {
+            & $exe $mode
+            if ($LASTEXITCODE -ne 2) { throw "Candidate exposed development mode: $mode" }
+          }
+          & $exe '--hold' 'unused.txt'
+          if ($LASTEXITCODE -ne 2) { throw 'Candidate accepted hold fixture arguments' }
+          & $exe '--memory-child' 'unused.txt'
+          if ($LASTEXITCODE -ne 2) { throw 'Candidate accepted memory fixture arguments' }
+          & $exe '--codec-probe' 'unused.exe' 'unused-dir'
+          if ($LASTEXITCODE -ne 2) { throw 'Candidate accepted codec fixture arguments' }
+          & $exe '--child' 'unused-in' 'unused-out' 'unused-secret' '0'
+          if ($LASTEXITCODE -ne 2) { throw 'Candidate accepted filesystem fixture arguments' }
+          Write-Host 'Runtime-only candidate rejects development modes'
+      - name: Verify the exact conversion-only candidate with both loaders
+        shell: pwsh
+        run: .\gradlew.bat :fabric:windowsIsolationRuntimeTest :neoforge:windowsIsolationRuntimeTest -PwindowsHelperCandidate=true --no-daemon
+      - name: Record candidate verification evidence
+        shell: pwsh
+        run: |
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath build/windows-isolation/MteDecoderBroker.exe).Hash.ToLowerInvariant()
+          if (-not ((Get-Content -LiteralPath build/windows-isolation/broker-manifest.txt) -contains "sha256=$sha")) { throw 'Candidate changed during verification' }
+          Add-Content -Encoding utf8 build/windows-isolation/broker-manifest.txt 'verification=both loader runtime tests and entrypoint rejection passed'
+          Get-Content -LiteralPath build/windows-isolation/broker-manifest.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-broker-private-candidate
+          path: |
+            build/windows-isolation/MteDecoderBroker.exe
+            build/windows-isolation/broker-manifest.txt
+            build/windows-isolation/broker-pe.txt
+          if-no-files-found: error
+          retention-days: 7
