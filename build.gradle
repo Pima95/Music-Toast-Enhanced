@@ -149,6 +149,15 @@ subprojects {
             (os.contains('win') && x64) || ((os.contains('linux') || os.contains('mac')) && (x64 || arm64))
         }
     }
+    // Development-only native Windows probe, built explicitly by CI. Never ship it.
+    tasks.register('windowsIsolationCodecTest', JavaExec) {
+        group = 'verification'
+        description = 'Verify real bundled FFmpeg conversion within the native AppContainer test fixture'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'WindowsIsolationCodecTest'
+        args rootProject.file('build/windows-isolation/AppContainerProbe.exe').absolutePath
+    }
     // Explicit isolated Linux fixture; not silently skipped by the task.
     tasks.register('decoderIsolationTest', JavaExec) {
         group = 'verification'

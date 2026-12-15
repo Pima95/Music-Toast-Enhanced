@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Development-only Win32 containment fixture. Never launch user-supplied media or programs.
+// Development-only Win32 containment fixtures. Codec mode is called only with the verified bundled decoder and synthetic media by the Gradle test.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #define _WIN32_WINNT 0x0A00
@@ -11,6 +11,7 @@
 #include <aclapi.h>
 #include <objbase.h>
 #include <filesystem>
+#include <cwctype>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -420,6 +421,100 @@ struct Fixture {
         return p;
     }
 };
+// Development-only codec fixture: copy only fixed synthetic files and native
+// decoder resources from the verified extraction directory. Never change ACLs
+// on the source directory, the original decoder or a user's media library.
+static void copyOwned(Fixture& fixture, const fs::path& source,
+                      const fs::path& destination, const std::wstring& acl) {
+    DWORD attributes = GetFileAttributesW(source.c_str());
+    require(attributes != INVALID_FILE_ATTRIBUTES
+        && !(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)),
+        "ordinary source fixture");
+    require(CopyFileW(source.c_str(), destination.c_str(), TRUE), "copy owned codec fixture");
+    fixture.created.push_back(destination);
+    setFileAcl(destination, acl);
+}
+static void copyResult(const fs::path& source, const fs::path& destination) {
+    DWORD attributes = GetFileAttributesW(source.c_str());
+    require(attributes != INVALID_FILE_ATTRIBUTES
+        && !(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)),
+        "ordinary codec output");
+    auto bytes = fs::file_size(source);
+    require(bytes > 44 && bytes <= 8ULL * 1024 * 1024, "synthetic codec output size");
+    require(CopyFileW(source.c_str(), destination.c_str(), TRUE), "copy synthetic result for Java validation");
+}
+static int codecProbe(const fs::path& bundled, const fs::path& testRoot) {
+    if (!bundled.is_absolute() || !testRoot.is_absolute()
+        || bundled.filename() != L"ffmpeg.exe" || !fs::is_directory(testRoot))
+        throw std::runtime_error("Expected verified decoder and synthetic fixture directory");
+    Profile profile;
+    verifyNoLoopbackExemption(profile.sid);
+    auto user = currentUser(), package = sidText(profile.sid), acl = ownerAcl(user);
+    auto readAcl = acl + L"(A;;GRGX;;;" + package + L")";
+    auto writeAcl = acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)";
+    Fixture fixture(user, package);
+    std::uintmax_t total = 0;
+    unsigned count = 0;
+    // The test JVM has already checked the complete archive SHA-256 before extraction.
+    for (const auto& member : fs::directory_iterator(bundled.parent_path())) {
+        if (++count > 256) throw std::runtime_error("Too many native test resources");
+        auto name = member.path().filename().wstring();
+        auto ext = member.path().extension().wstring();
+        for (auto& ch : ext) ch = static_cast<wchar_t>(std::towlower(ch));
+        if (name != L"ffmpeg.exe" && ext != L".dll") continue;
+        DWORD attrs = GetFileAttributesW(member.path().c_str());
+        require(attrs != INVALID_FILE_ATTRIBUTES
+            && !(attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)),
+            "ordinary native resource");
+        auto bytes = fs::file_size(member.path());
+        if (!bytes || bytes > 512ULL * 1024 * 1024 - total)
+            throw std::runtime_error("Native fixture size limit");
+        total += bytes;
+        copyOwned(fixture, member.path(), fixture.root / name, readAcl);
+    }
+    auto executable = fixture.root / L"ffmpeg.exe";
+    require(fs::is_regular_file(executable), "copied bundled FFmpeg");
+    auto convert = [&](const fs::path& input, const fs::path& output,
+                       const std::wstring& format, bool pcm) {
+        std::wstring args = L"-nostdin -loglevel error -y -max_alloc 67108864 -hwaccel none -threads 1"
+            L" -probesize 8388608 -analyzeduration 10000000 -protocol_whitelist file"
+            L" -format_whitelist " + format + L" -f " + format;
+        if (format == L"mov") args += L" -enable_drefs 0 -use_absolute_path 0";
+        args += L" -i " + quote(input)
+            + L" -map 0:a:0 -vn -sn -dn -map_metadata -1 -map_chapters -1 -ac 2 -ar 44100 -t 2";
+        args += pcm ? L" -c:a pcm_s16le -threads 1 -f wav"
+                    : L" -c:a vorbis -strict -2 -q:a 5 -threads 1 -f ogg";
+        args += L" -fs 8388608 " + quote(output);
+        launch(profile, executable, args);
+    };
+    fs::path lastOgg;
+    for (const std::wstring extension : {L"mp3", L"mp4", L"mov"}) {
+        auto filename = L"input." + extension;
+        auto input = fixture.root / filename;
+        auto src = testRoot / filename;
+        DWORD attrs = GetFileAttributesW(src.c_str());
+        require(attrs != INVALID_FILE_ATTRIBUTES
+            && !(attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)),
+            "ordinary synthetic media");
+        require(fs::file_size(src) > 0 && fs::file_size(src) <= 8ULL * 1024 * 1024,
+            "synthetic media size");
+        copyOwned(fixture, src, input, readAcl);
+        auto output = fixture.make(L"out-" + extension + L".ogg", writeAcl, "");
+        convert(input, output, extension == L"mp3" ? L"mp3" : L"mov", false);
+        copyResult(output, testRoot / output.filename());
+        lastOgg = output;
+        std::wcout << L"Bundled FFmpeg AppContainer conversion completed: " << extension << L" to Vorbis\n";
+    }
+    // Use a separate read-only copy of generated Vorbis for the PCM path.
+    auto imported = fixture.root / L"imported.ogg";
+    copyOwned(fixture, lastOgg, imported, readAcl);
+    auto wave = fixture.make(L"out-pcm.wav", writeAcl, "");
+    convert(imported, wave, L"ogg", true);
+    copyResult(wave, testRoot / wave.filename());
+    verifyNoLoopbackExemption(profile.sid);
+    std::cout << "Bundled FFmpeg AppContainer PCM conversion completed; outputs pending Java validation\n";
+    return 0;
+}
 int wmain(int argc, wchar_t** argv) {
     try {
         if (argc == 3 && std::wstring(argv[1]) == L"--hold") {
@@ -430,6 +525,8 @@ int wmain(int argc, wchar_t** argv) {
         }
         if (argc == 6 && std::wstring(argv[1]) == L"--child")
             return child(argv[2], argv[3], argv[4], static_cast<unsigned short>(std::stoul(argv[5])));
+        if (argc == 4 && std::wstring(argv[1]) == L"--codec-probe")
+            return codecProbe(argv[2], argv[3]);
         if (argc != 1) return 2;
         // A non-secret marker, scoped to this disposable process.
         require(SetEnvironmentVariableW(L"MTE_PROBE_PARENT_ONLY", L"synthetic-marker") != FALSE,

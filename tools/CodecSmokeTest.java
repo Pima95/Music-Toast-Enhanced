@@ -39,11 +39,7 @@ public class CodecSmokeTest {
             for (String extension : List.of("mp3", "mp4", "mov")) {
                 Path media = root.resolve("Test file " + extension + "." + extension);
                 if (extension.equals("mp3")) {
-                    byte[] fixture = Base64.getDecoder().decode(MP3_FIXTURE);
-                    String hash = HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(fixture));
-                    if (!hash.equals("b0375fda71a79201d4c7f1d8fdc775bf94cecf01c89631e300c3044d94d44c40"))
-                        throw new AssertionError("Corrupt MP3 test fixture: " + hash);
-                    Files.write(media, fixture);
+                    writeMp3Fixture(media);
                 } else {
                     var builder = new ProcessBuilder(executable, "-nostdin", "-loglevel", "error", "-y",
                             "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5", "-c:a", "aac", media.toString());
@@ -122,6 +118,14 @@ public class CodecSmokeTest {
             }
         }
     }
+    static void writeMp3Fixture(Path media) throws Exception {
+        byte[] fixture = Base64.getDecoder().decode(MP3_FIXTURE);
+        String hash = HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(fixture));
+        if (!hash.equals("b0375fda71a79201d4c7f1d8fdc775bf94cecf01c89631e300c3044d94d44c40"))
+            throw new AssertionError("Corrupt MP3 test fixture: " + hash);
+        Files.write(media, fixture, StandardOpenOption.CREATE_NEW);
+    }
+
     private static void verify(LocalTrackLibrary.Source source, Path game) throws Exception {
         Path converted = FfmpegDecoder.convert(source, game);
         try (var in = Files.newInputStream(converted)) {
