@@ -155,6 +155,48 @@ public final class MusicControllerTest {
             }
         System.out.println("Toast fold geometry, idle tab, directions and reversible animation passed");
     }
+    private static void testToastPeek() {
+        var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS;
+        for (var corner : io.github.pima95.musictoastenhanced.gui.ToastPreferences.Corner.values())
+            for (var size : io.github.pima95.musictoastenhanced.gui.ToastPreferences.Size.values()) {
+                var layout = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.atCorner(
+                        prefs.withCorner(corner).withSize(size), 500, 300);
+                var fold = new io.github.pima95.musictoastenhanced.gui.MusicToastFold();
+                var rest = fold.update(layout, 500, false, 0);
+                int base = rest.visible().width();
+                check(!rest.arrowFits(), "resting tab has no crowded arrow");
+                int x = rest.visible().x() + base / 2, y = rest.visible().y() + 5;
+                var mid = fold.update(layout, 500, false, 70, x, y);
+                check(mid.visible().width() > base && mid.visible().width() < base + 12, "animated peek");
+                var peek = fold.update(layout, 500, false, 140, x, y);
+                check(peek.collapsed() && peek.visible().width() == base + 12 && peek.arrowFits(), "hover only reveals tab");
+                var a = peek.arrow();
+                check(a.x() - peek.visible().x() >= 5
+                        && peek.visible().x() + peek.visible().width() - a.x() - a.width() >= 5,
+                        "peek arrow has lateral margin");
+                check(a.y() - layout.y() >= 5, "peek arrow has top margin");
+                int ax = a.x() + a.width() / 2, ay = a.y() + a.height() / 2;
+                check(peek.toggleAt(ax, ay), "revealed arrow clickable");
+                check(fold.update(layout, 500, false, 160, ax, ay).visible().width() == base + 12,
+                        "moving onto revealed arrow retains peek");
+                fold.update(layout, 500, false, 300, -1, -1);
+                check(fold.update(layout, 500, false, 301).visible().width() == base, "mouse exit retracts tab");
+                peek = fold.update(layout, 500, false, 441, x, y);
+                check(peek.arrowFits(), "peek can reopen");
+                fold.toggle();
+                var first = fold.update(layout, 500, false, 451, x, y);
+                check(first.visible().width() >= peek.visible().width(), "click never retracts first");
+                var full = fold.update(layout, 500, false, 691, x, y);
+                check(full.expanded() && full.arrowFits(), "click fully opens");
+                check(full.arrow().x() - layout.x() >= 5
+                        && layout.x() + layout.width() - full.arrow().x() - full.arrow().width() >= 5,
+                        "open arrow has lateral margin");
+                check(full.visible().x() >= layout.x()
+                        && full.visible().x() + full.visible().width() <= layout.x() + layout.width(),
+                        "peek and open stay inside safe anchor");
+            }
+        System.out.println("Toast hover peek and inset arrow checks passed");
+    }
     private static void testDuckEnvelope() {
         var envelope = new MusicDuckState();
         check(envelope.gain() == 1F, "initial full gain");
@@ -546,6 +588,7 @@ public final class MusicControllerTest {
         testCompactPlacement();
         testCompactPreferencesAndAnimation();
         testToastFold();
+        testToastPeek();
         testDuckEnvelope();
         testHistoryLimit();
         testImportStaging();

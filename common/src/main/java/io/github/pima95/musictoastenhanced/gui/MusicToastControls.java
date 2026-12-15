@@ -188,7 +188,7 @@ public final class MusicToastControls {
     public void resetFold() { fold.reset(); foldFrame = null; }
     public MusicToastFold.Frame updateFold(int screenWidth, boolean playing) {
         if (layout == null) return null;
-        foldFrame = fold.update(layout, screenWidth, playing, System.nanoTime() / 1_000_000L);
+        foldFrame = fold.update(layout, screenWidth, playing, System.nanoTime() / 1_000_000L, mouseX, mouseY);
         if (!foldFrame.expanded()) { cancelCapture(); hideWidgets(); }
         return foldFrame;
     }
@@ -205,14 +205,14 @@ public final class MusicToastControls {
     }
     public int foldHeaderInset() {
         return foldFrame != null && foldFrame.right() && layout.size() != ToastPreferences.Size.SMALL
-                && foldFrame.hovered(mouseX, mouseY) ? 10 : 0;
+                && foldFrame.hovered(mouseX, mouseY) ? 14 : 0;
     }
     public int foldTitleReserve() {
         return foldFrame != null && !foldFrame.right() && layout.size() != ToastPreferences.Size.SMALL
-                && foldFrame.hovered(mouseX, mouseY) ? 10 : 0;
+                && foldFrame.hovered(mouseX, mouseY) ? 14 : 0;
     }
     public void drawFoldArrow(GuiGraphics g) {
-        if (foldFrame == null || !foldFrame.hovered(mouseX, mouseY)) return;
+        if (foldFrame == null || !foldFrame.arrowFits() || !foldFrame.hovered(mouseX, mouseY)) return;
         var a = foldFrame.arrow();
         int cx = a.x() + a.width() / 2, cy = a.y() + a.height() / 2;
         int radius = layout.size() == ToastPreferences.Size.SMALL ? 4 : 3;
