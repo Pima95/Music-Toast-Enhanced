@@ -135,7 +135,7 @@ public abstract class NowPlayingToastMixin {
         } finally {
             graphics.pose().popMatrix();
         }
-        if (!inHud) controls.finishToast(graphics, client, idle);
+        if (!inHud || HudToastOverlay.interactiveTitle()) controls.finishToast(graphics, client, idle);
         if (drawn || inHud || inInventory || idle || currentSong == null) ci.cancel();
     }
 

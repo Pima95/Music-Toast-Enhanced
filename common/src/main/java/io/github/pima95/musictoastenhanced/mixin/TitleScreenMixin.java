@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class TitleScreenMixin {
     @Inject(method = "render", at = @At("RETURN"))
     private void musictoastenhanced$titleToast(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        HudToastOverlay.render(Minecraft.getInstance(), graphics);
+        HudToastOverlay.render(Minecraft.getInstance(), graphics, mouseX, mouseY, delta);
     }
 }

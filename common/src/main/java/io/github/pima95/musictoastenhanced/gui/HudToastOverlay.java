@@ -7,12 +7,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.toasts.NowPlayingToast;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Shared read-only compact panel for title screen and opt-in gameplay. */
+/** Interactive compact title panel; read-only opt-in gameplay HUD. */
 public final class HudToastOverlay {
     private static MusicToastControls controls;
     private static boolean drawing;
@@ -24,6 +25,8 @@ public final class HudToastOverlay {
     private static int frameWidth, frameHeight;
     private static MusicToastLayout compactLayout;
     private static boolean stacked;
+    private static boolean titleInteractive;
+    private static Screen pressOwner;
     private HudToastOverlay() {}
 
     private static Object context(Minecraft client) {
@@ -41,9 +44,11 @@ public final class HudToastOverlay {
     }
     private static void reset(Object next) {
         context = next; visible = null; lastTitle = null; portion = 0; ANIMATION.reset();
-        if (controls != null) controls.hide();
+        titleInteractive = false;
+        if (controls != null) { controls.cancelCapture(); controls.hide(); }
     }
     public static MusicToastControls active() { return drawing ? controls : null; }
+    public static boolean interactiveTitle() { return drawing && titleInteractive; }
     public static MusicToastLayout layout() { return compactLayout; }
     public static Component title(Component current, boolean idle) {
         if (!idle) lastTitle = current;
@@ -69,14 +74,45 @@ public final class HudToastOverlay {
         if (current == null || current != context || visible == null || client.screen != null) return original;
         return original + MusicToastLayout.compactStackOffset(visible, frameWidth, Math.max(160, width), stacked);
     }
-    public static void render(Minecraft client, GuiGraphics g) {
+    private static boolean acceptsInput(Screen screen) {
+        Minecraft client = Minecraft.getInstance();
+        return screen instanceof TitleScreen && context(client) == screen && context == screen
+                && titleInteractive && playing(client) && controls != null && controls.hasLayout()
+                && visible != null && screen.width == frameWidth && screen.height == frameHeight;
+    }
+    public static boolean click(Screen screen, double x, double y, int button) {
+        if (button != 0) return false;
+        pressOwner = null;
+        if (!acceptsInput(screen)) return false;
+        if (!controls.click(x, y, button)) return false;
+        pressOwner = screen;
+        return true;
+    }
+    public static boolean drag(Screen screen, double x, double y, int button, double dx, double dy) {
+        if (button != 0 || pressOwner != screen) return false;
+        if (acceptsInput(screen)) controls.drag(x, y, button, dx, dy);
+        return true;
+    }
+    public static boolean release(Screen screen, double x, double y, int button) {
+        if (button != 0 || pressOwner == null) return false;
+        boolean owned = pressOwner == screen;
+        pressOwner = null;
+        if (controls != null) {
+            if (owned && acceptsInput(screen)) controls.release(x, y, button);
+            else controls.cancelCapture();
+        }
+        return owned;
+    }
+    public static void render(Minecraft client, GuiGraphics g) { render(client, g, -1, -1, 0); }
+    public static void render(Minecraft client, GuiGraphics g, int mouseX, int mouseY, float delta) {
         Object next = context(client);
         if (next != context) reset(next);
         visible = null;
+        titleInteractive = false;
         if (next == null) return;
         boolean playing = playing(client);
         portion = ANIMATION.update(playing, System.nanoTime() / 1_000_000L);
-        if (portion <= 0 && !playing) { lastTitle = null; return; }
+        if (portion <= 0 && !playing) { lastTitle = null; if (controls != null) { controls.cancelCapture(); controls.hide(); } return; }
         if (controls == null) controls = new MusicToastControls(client, widget -> {});
         frameWidth = g.guiWidth(); frameHeight = g.guiHeight();
         var bounds = new ArrayList<MusicToastLayout.Bounds>();
@@ -99,8 +135,11 @@ public final class HudToastOverlay {
                 bounds.add(new MusicToastLayout.Bounds(Math.max(0, w - 160), 0, Math.min(w, 160), Math.min(h, 160)));
         }
         compactLayout = MusicToastLayout.compactPlacement(prefs, title, effectsBottom, bounds, w, h);
-        if (compactLayout == null) { controls.hide(); return; }
-        controls.beginFrame(-1, -1, 0);
+        if (compactLayout == null) { controls.cancelCapture(); controls.hide(); return; }
+        // Static hitboxes are valid only at the completed animation anchor.
+        titleInteractive = title && playing && portion >= 1.0;
+        if (!titleInteractive) controls.cancelCapture();
+        controls.beginFrame(titleInteractive ? mouseX : -1, titleInteractive ? mouseY : -1, delta);
         NowPlayingToast.tickMusicNotes();
         drawing = true;
         g.pose().pushMatrix().identity();
