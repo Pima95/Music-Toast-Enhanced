@@ -18,3 +18,16 @@ References:
 - https://learn.microsoft.com/en-us/windows/win32/fileio/file-security-and-access-rights
 
 CI pending at report creation. No release or version change. No local maintainer test needed for the development-only probe yet.
+
+## Follow-up — first CI result and bootstrap environment fix
+
+CI [49513644185](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49513644185): Fabric, NeoForge, Windows codecs and Linux isolation succeeded; native Windows fixture compiled but [failed](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49513644185/job/152434579958) at CreateProcessW with Win32 203 (ERROR_ENVVAR_NOT_FOUND). No AppContainer child or restriction checks verified in that run. Do not mark the gate complete.
+
+The original explicit environment contained only SystemRoot/WINDIR. Microsoft documents profile-local LOCALAPPDATA and redirected TEMP/TMP; Chromium's Windows sandbox implementation retains LOCALAPPDATA for AppContainer creation along with normal system bootstrap entries. Updated the probe to build a sorted, explicit environment from LOCALAPPDATA, TEMP/TMP and trusted system directory values. Windows is expected to redirect the profile variables during creation. No parent environment wholesale inheritance, no change to global settings, no expansion of filesystem ACLs or capabilities. A synthetic parent-only marker must be absent in the child. This is a targeted hypothesis for error 203, not proof of cause until CI succeeds. The test still checks token, job, file and loopback restrictions and fails rather than weakening them.
+
+Additional references:
+- https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer
+- https://chromium.googlesource.com/chromium/src/+/refs/heads/main/sandbox/win/src/broker_services.cc
+- https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw
+
+New CI pending; still development-only, not a packaged FFmpeg launcher.

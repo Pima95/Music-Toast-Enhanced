@@ -144,6 +144,10 @@ static sockaddr_in loopback(unsigned short port) {
 }
 static int child(const fs::path& input, const fs::path& output, const fs::path& secret,
                  unsigned short port) {
+    // Ensure the filtered environment does not leak even a synthetic parent secret.
+    SetLastError(ERROR_SUCCESS);
+    if (GetEnvironmentVariableW(L"MTE_PROBE_PARENT_ONLY", nullptr, 0) != 0
+            || GetLastError() != ERROR_ENVVAR_NOT_FOUND) return 19;
     if (readFixture(input) != "input-only") return 11;
     if (!denied(input, GENERIC_WRITE)) return 12;
     if (!denied(secret, GENERIC_READ)) return 13;
@@ -197,6 +201,44 @@ static void verifyToken(HANDLE process, PSID expectedSid, HANDLE job) {
     BOOL member = FALSE;
     require(IsProcessInJob(process, job, &member) && member, "child is outside job");
 }
+// Filter explicit environment rather than inheriting the CI runner's credentials.
+// Windows uses the caller's LocalAppData to initialize the AppContainer profile
+// and redirects LOCALAPPDATA, TEMP and TMP into that profile on process creation.
+static std::wstring requiredEnvironment(const wchar_t* name) {
+    DWORD size = GetEnvironmentVariableW(name, nullptr, 0);
+    if (!size || size > 32767)
+        throw std::runtime_error("Required Windows environment variable unavailable");
+    std::wstring value(size, L'\0');
+    DWORD copied = GetEnvironmentVariableW(name, value.data(), size);
+    require(copied > 0 && copied < size, "read Windows environment variable");
+    value.resize(copied);
+    return value;
+}
+static std::wstring childEnvironment() {
+    wchar_t windows[MAX_PATH]{}, system[MAX_PATH]{};
+    UINT size = GetWindowsDirectoryW(windows, MAX_PATH);
+    require(size > 0 && size < MAX_PATH, "Windows directory");
+    size = GetSystemDirectoryW(system, MAX_PATH);
+    require(size > 0 && size < MAX_PATH, "Windows system directory");
+    // Match the narrow Windows/AppContainer bootstrap allowlist. Do not copy
+    // arbitrary PATH, USERPROFILE, CI/GitHub variables, proxy or loader settings.
+    std::wstring environment;
+    auto append = [&](const wchar_t* key, const std::wstring& value) {
+        environment += key;
+        environment += L'=';
+        environment += value;
+        environment += L'\0';
+    };
+    append(L"LOCALAPPDATA", requiredEnvironment(L"LOCALAPPDATA"));
+    append(L"PATH", std::wstring(system) + L";" + windows);
+    append(L"SystemDrive", fs::path(windows).root_name().wstring());
+    append(L"SystemRoot", windows);
+    append(L"TEMP", requiredEnvironment(L"TEMP"));
+    append(L"TMP", requiredEnvironment(L"TMP"));
+    append(L"WINDIR", windows);
+    environment += L'\0';
+    return environment;
+}
 static std::wstring quote(const fs::path& path) { return L"\"" + path.wstring() + L"\""; }
 static void launch(const Profile& profile, const fs::path& executable, std::wstring args, bool killTest) {
     // Job assigned at creation; no window in which untrusted child instructions run outside it.
@@ -223,15 +265,8 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     startup.lpAttributeList = attributes.value;
     PROCESS_INFORMATION process{};
     auto command = quote(executable) + L" " + args;
-    // Minimal environment, never pass parent credentials. No inherited handles.
-    wchar_t windows[MAX_PATH]{};
-    UINT size = GetWindowsDirectoryW(windows, MAX_PATH);
-    require(size > 0 && size < MAX_PATH, "Windows directory");
-    std::wstring environment = L"SystemRoot=" + std::wstring(windows);
-    environment += L'\0';
-    environment += L"WINDIR=" + std::wstring(windows);
-    environment += L'\0';
-    environment += L'\0';
+    // Explicit, sorted allowlist; no inherited handles or arbitrary parent environment.
+    auto environment = childEnvironment();
     require(CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE,
         EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
         environment.data(), executable.parent_path().c_str(), &startup.StartupInfo, &process),
@@ -289,6 +324,9 @@ int wmain(int argc, wchar_t** argv) {
         if (argc == 6 && std::wstring(argv[1]) == L"--child")
             return child(argv[2], argv[3], argv[4], static_cast<unsigned short>(std::stoul(argv[5])));
         if (argc != 1) return 2;
+        // A non-secret marker, scoped to this disposable process.
+        require(SetEnvironmentVariableW(L"MTE_PROBE_PARENT_ONLY", L"synthetic-marker") != FALSE,
+            "set parent-only fixture marker");
         Profile profile;
         auto user = currentUser(), package = sidText(profile.sid), acl = ownerAcl(user);
         auto readAcl = acl + L"(A;;GRGX;;;" + package + L")";
@@ -320,7 +358,7 @@ int wmain(int argc, wchar_t** argv) {
             + quote(secret) + L" " + std::to_wstring(ntohs(address.sin_port)), false);
         require(readFixture(input) == "input-only" && readFixture(secret) == "not-exposed"
             && readFixture(output) == "verified", "fixture output verification");
-        std::cout << "AppContainer probe: low integrity, zero capabilities, private read and input write denied, output writable, loopback denied\n";
+        std::cout << "AppContainer probe: low integrity, zero capabilities, private read and input write denied, output writable, loopback denied, parent marker absent\n";
         launch(profile, executable, L"--hold", true);
         std::cout << "Job Object probe: child assigned before resume; closing job terminated child\n";
         return 0;
