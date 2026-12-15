@@ -10,6 +10,7 @@ import resource
 import shutil
 import subprocess
 import sys
+import struct
 import tempfile
 import uuid
 
@@ -20,12 +21,18 @@ def limit_output():
     # Applies only to this synthetic child. Bound both redirected regular files.
     resource.setrlimit(resource.RLIMIT_FSIZE, (1024 * 1024, 1024 * 1024))
 
-def execute(exe, args, data, root, expect_success=True):
+def execute(exe, args, data, root, expect_success=True, input_file=None):
     env = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
     with tempfile.TemporaryFile(dir=root) as out, tempfile.TemporaryFile(dir=root) as err:
-        result = subprocess.run([str(exe), *args], input=data, stdout=out, stderr=err,
-                                env=env, cwd=exe.parent, timeout=20,
-                                preexec_fn=limit_output)
+        options = dict(stdout=out, stderr=err, env=env, cwd=exe.parent,
+                       timeout=20, preexec_fn=limit_output, close_fds=True)
+        if input_file is None:
+            result = subprocess.run([str(exe), *args], input=data, **options)
+        else:
+            # Only the read-only, already-open input descriptor crosses the
+            # boundary; no input pathname or arbitrary directory grant.
+            with input_file.open("rb") as source:
+                result = subprocess.run([str(exe), *args], stdin=source, **options)
         out.seek(0)
         err.seek(0)
         audio = out.read(1024 * 1024 + 1)
@@ -43,17 +50,50 @@ def execute(exe, args, data, root, expect_success=True):
                 raise AssertionError("Expected explicit denied external file read: " + message[:4096])
         return audio
 
-def arguments(fmt, source, pcm=False):
+def arguments(fmt, source, pcm=False, wave_output=False):
+    # The file protocol is enabled only for the explicit external-file
+    # positive/negative control. Ordinary inherited inputs need no path access.
+    protocol = "fd" if source == "fd:" else "pipe" if source == "pipe:0" else "file"
+    mov_options = ["-enable_drefs", "0", "-use_absolute_path", "0"] if fmt == "mov" else []
     return ["-nostdin", "-loglevel", "error", "-max_alloc", "67108864",
             "-hwaccel", "none", "-threads", "1", "-probesize", "8388608",
-            "-analyzeduration", "10000000", "-protocol_whitelist", "pipe,file",
-            "-format_whitelist", fmt, "-f", fmt, "-i", source,
+            "-analyzeduration", "10000000", "-protocol_whitelist", protocol,
+            "-format_whitelist", fmt, "-f", fmt, *mov_options, "-i", source,
             "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1",
             "-map_chapters", "-1", "-ac", "2", "-ar", "44100", "-t", "1",
             "-c:a", "pcm_s16le" if pcm else "vorbis",
-            *( [] if pcm else ["-strict", "-2", "-q:a", "5"] ),
-            "-threads", "1", "-f", "s16le" if pcm else "ogg",
-            "-fs", "1048576", "pipe:1"]
+            *([] if pcm else ["-strict", "-2", "-q:a", "5"]),
+            "-threads", "1", "-f", "wav" if wave_output else "s16le" if pcm else "ogg",
+            "-fs", "1048576", "fd:" if wave_output else "pipe:1"]
+
+def padded_tail_index(path):
+    # Synthetic ordinary MOV/MP4 (no faststart). Insert a legal free box
+    # immediately before the final moov; media offsets in earlier mdat remain
+    # unchanged. This separates the index and media by > 256 KiB and exercises
+    # seeking on the inherited regular file rather than a stream-only fixture.
+    if path.stat().st_size > 1024 * 1024:
+        raise AssertionError("Synthetic MOV/MP4 exceeds fixture limit")
+    data = path.read_bytes()
+    offset = 0
+    mdat = None
+    moov = None
+    while offset < len(data):
+        if len(data) - offset < 8:
+            raise AssertionError("Truncated synthetic atom")
+        size, kind = struct.unpack_from(">I4s", data, offset)
+        if size < 8 or offset + size > len(data):
+            raise AssertionError("Unexpected synthetic atom layout")
+        if kind == b"mdat":
+            mdat = offset
+        if kind == b"moov":
+            moov = offset
+        offset += size
+    if mdat is None or moov is None or mdat >= moov:
+        raise AssertionError("Expected ordinary tail-index media")
+    length = 256 * 1024
+    padding = struct.pack(">I4s", length, b"free") + bytes(length - 8)
+    path.write_bytes(data[:moov] + padding + data[moov:])
+    return path
 
 def main():
     if os.uname().sysname != "Darwin" or len(sys.argv) != 3:
@@ -126,6 +166,15 @@ def main():
         wav = (media / "input.wav").read_bytes()
         external.write_bytes(wav)
         execute(executable, arguments("wav", str(external)), b"", root)
+        seekable = []
+        for extension in ("mp4", "mov"):
+            fixture = root / ("tail-index." + extension)
+            # Trusted synthetic sine only, produced before sandbox signing.
+            run([executable, "-nostdin", "-loglevel", "error",
+                 "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5",
+                 "-c:a", "aac", "-threads", "1", "-fs", "1048576", fixture],
+                cwd=macos, env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"})
+            seekable.append((extension, padded_tail_index(fixture)))
         run(["/usr/bin/codesign", "--force", "--sign", "-", "--identifier", ident,
              "--entitlements", entitlements, app])
         run(["/usr/bin/codesign", "--verify", "--strict", "--verbose=2", app])
@@ -144,6 +193,21 @@ def main():
                       (media / "out-wav.ogg").read_bytes(), root)
         with (media / "out-pcm.raw").open("xb") as output:
             output.write(pcm)
+        for extension, fixture in seekable:
+            original_bytes = fixture.read_bytes()
+            # First show that the same file cannot be reopened by pathname.
+            execute(executable, arguments("mov", str(fixture)), b"", root, expect_success=False)
+            audio = execute(executable, arguments("mov", "fd:"), None, root,
+                            input_file=fixture)
+            with (media / ("out-" + extension + ".ogg")).open("xb") as output:
+                output.write(audio)
+            if fixture.read_bytes() != original_bytes:
+                raise AssertionError("Read-only inherited source changed")
+            print("Sandboxed " + extension + ": tail-index conversion via read-only inherited descriptor", flush=True)
+        wave = execute(executable, arguments("ogg", "pipe:0", pcm=True, wave_output=True),
+                       (media / "out-wav.ogg").read_bytes(), root)
+        with (media / "out-seek.wav").open("xb") as output:
+            output.write(wave)
         if external.read_bytes() != wav:
             raise AssertionError("External synthetic input modified")
         # No cleanup of OS-managed app containers outside this owned fixture.
