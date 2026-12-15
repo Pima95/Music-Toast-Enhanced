@@ -31,4 +31,8 @@ See [SECURITY_VERIFICATION_8E.md](SECURITY_VERIFICATION_8E.md). CI 49327123557 a
 
 ## Phase 8F — installed decoder integrity
 
-See [SECURITY_VERIFICATION_8F.md](SECURITY_VERIFICATION_8F.md). Shared observed archive baseline enforced at build and before runtime extraction; rejected prepared audio is discarded if cache accounting fails. New CI pending. No high finding closed.
+See [SECURITY_VERIFICATION_8F.md](SECURITY_VERIFICATION_8F.md). Shared observed archive baseline enforced at build and before runtime extraction; rejected prepared audio is discarded if cache accounting fails. CI 49496261420 succeeded on Fabric, NeoForge and Windows. No high finding closed.
+
+## Phase 8G — decoder launch and session lifecycle (2026-12-15)
+
+See [SECURITY_VERIFICATION_8G.md](SECURITY_VERIFICATION_8G.md). Restricted child environment; packaged decoder required by default, explicit development override only; separate temporary audio session and orderly shutdown process termination. New CI pending. OS-level isolation and native advisory/provenance remain open.

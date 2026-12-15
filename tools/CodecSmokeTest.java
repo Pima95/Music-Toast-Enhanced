@@ -7,7 +7,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.zip.*;
 
-/** Standalone real-media regression, not a catalog-only mock. Requires FFmpeg on PATH. */
+/** Real-media regression using packaged FFmpeg or an explicitly configured development executable. */
 public class CodecSmokeTest {
     // Original synthetic tone; no MP3 encoder needed on the test host.
     private static final String MP3_FIXTURE = "SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/4zjAAAAAAAAAAAAASW5mbwAAAA8AAAAGAAACiABxcXFxcXFxcXFxcXFxcXFxjo6Ojo6Ojo6Ojo6Ojo6Ojo6qqqqqqqqqqqqqqqqqqqqqx8fHx8fHx8fHx8fHx8fHx8fj4+Pj4+Pj4+Pj4+Pj4+Pj4/////////////////////8AAAAATGF2YzYxLjE5AAAAAAAAAAAAAAAAJANwAAAAAAAAAogbFf3FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/4xjEAAxIkpR5TwAABAkoAve973ve9KUpSlKUve79/ffvEqny3i3ibi5lzVYbEAIBisH3//5T39H+BDnP9ComhzhZxDf8ZUT/4xjECQ7w8pABlFAAKjlCFv8G3g/UD3IAMqIk4B8TAcyOsDvUw98CUAqAqKwihFf/kI9HpEPh8Cv+EgaEoSBq///+TQdEDYL/4xjECAyYpkQB1gAAg6YCIAAMDYQgMLYSgMMI9gMY/9gMqQ6AMUIPgMFIKgFALhfMBQAoZFHA9f///izADACBmQMAYBQMCgH/4xjEEA0YpjwBVgAAQCgSQMU42wMhp6wOovGwN/QmAUAsAKCsDBOAMA0BoKADMRNiCgDMXDCDDANmNS8YlH9BY5AuccQgjXn/4xjEFhIpHq2RlFAAPj2APBDnkOC/QGJCCAdVqnvgRAIhfAtCWKi//yw2JR6UIzy3/SFWGgk3/1mQqKIc3/9dCnAIzaqvFCr/4xjECAqoqbw5wxgAkwpqpquzMdDAQEYUBEwMAgKkwEFQ34iPCVx7/O/7P87//0pMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqo=";
@@ -87,6 +87,12 @@ public class CodecSmokeTest {
                 System.out.println("Imported OGG: PCM compatibility fallback passed");
             } finally { Files.deleteIfExists(wave); }
             System.out.println("MP3, MP4, MOV, ZIP MOV and imported OGG conversion passed");
+            // Only synthetic conversions in this JVM; all explicitly deleted output files
+            // and copied inputs must have been removed from the current session.
+            try (var files = Files.list(wave.getParent())) {
+                if (files.findAny().isPresent()) throw new AssertionError("Temporary conversion files remain");
+            }
+            System.out.println("Temporary conversion cleanup passed");
         } finally {
             try (var files = Files.walk(game)) {
                 for (Path file : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);

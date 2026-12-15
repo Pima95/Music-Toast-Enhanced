@@ -121,14 +121,45 @@ public final class BundledFfmpeg {
     }
 
     public static void configure(ProcessBuilder process, String path) {
-        if (!owns(path)) return;
-        String dir = Path.of(path).getParent().toString();
-        process.directory(Path.of(dir).toFile());
-        String platform = platform();
-        String key = platform.startsWith("windows") ? "PATH"
-                : platform.startsWith("macosx") ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH";
-        var env = process.environment();
-        String old = env.get(key);
-        env.put(key, dir + (old == null || old.isEmpty() ? "" : File.pathSeparator + old));
+        configure(process, path, Path.of(path).toAbsolutePath().getParent());
+    }
+
+    /** Do not pass arbitrary inherited credentials, proxy or dynamic-loader settings.
+     * This is environment hygiene, not a restriction on OS permissions. */
+    public static void configure(ProcessBuilder process, String path, Path workspace) {
+        Path directory = Path.of(path).toAbsolutePath().getParent();
+        process.directory(workspace.toFile());
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        configureEnvironment(process.environment(), os, directory.toString(), workspace.toString());
+    }
+
+    static void configureEnvironment(java.util.Map<String, String> env, String os, String directory, String workspace) {
+        boolean windows = os.contains("win");
+        boolean mac = os.contains("mac");
+        var system = new java.util.HashMap<String, String>();
+        if (windows) {
+            for (var entry : env.entrySet()) {
+                String key = entry.getKey();
+                if (key.equalsIgnoreCase("SystemRoot") || key.equalsIgnoreCase("WINDIR")
+                        || key.equalsIgnoreCase("SystemDrive"))
+                    system.put(key, entry.getValue());
+            }
+        }
+        env.clear();
+        env.putAll(system);
+        if (windows) {
+            String root = system.entrySet().stream()
+                    .filter(e -> e.getKey().equalsIgnoreCase("SystemRoot"))
+                    .map(java.util.Map.Entry::getValue).findFirst().orElse("");
+            env.put("PATH", directory + (root.isEmpty() ? "" : ";" + root + "\\System32;" + root));
+            env.put("TEMP", workspace);
+            env.put("TMP", workspace);
+        } else {
+            env.put("PATH", directory + ":/usr/bin:/bin");
+            env.put(mac ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH", directory);
+            env.put("TMPDIR", workspace);
+            env.put("LANG", "C");
+            env.put("LC_ALL", "C");
+        }
     }
 }

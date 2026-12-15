@@ -10,7 +10,59 @@ import io.github.pima95.musictoastenhanced.music.LocalTrackLibrary;
 /** External, CPU-only converter; independently testable without Minecraft or native OpenAL. */
 public final class FfmpegDecoder {
     private static final long LIMIT = 256L * 1024 * 1024;
+    private static Path session;
+    private static final Object PROCESS_LOCK = new Object();
+    private static Process activeProcess;
+    private static boolean shuttingDown;
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            Process running;
+            synchronized (PROCESS_LOCK) {
+                shuttingDown = true;
+                running = activeProcess;
+            }
+            stopProcess(running);
+        }, "Music Toast decoder shutdown"));
+    }
     private FfmpegDecoder() {}
+
+    // One new private directory per JVM, never reuse or sweep someone else's temp files.
+    private static Path sessionDirectory() throws IOException {
+        if (session == null) {
+            session = Files.createTempDirectory("mte-audio-session-");
+            session.toFile().deleteOnExit();
+        }
+        if (!Files.isDirectory(session, LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("Audio session directory unavailable");
+        return session;
+    }
+
+    private static Process startManaged(ProcessBuilder builder) throws IOException {
+        synchronized (PROCESS_LOCK) {
+            if (shuttingDown) throw new IOException("Audio decoder is shutting down");
+            if (activeProcess != null && activeProcess.isAlive())
+                throw new IOException("Previous decoder process has not exited");
+            activeProcess = builder.start();
+            return activeProcess;
+        }
+    }
+
+    private static void stopProcess(Process process) {
+        if (process == null || !process.isAlive()) return;
+        // Best effort, not a kernel-enforced process-tree boundary.
+        boolean interrupted = Thread.interrupted();
+        try {
+            try {
+                process.descendants().forEach(child -> {
+                    try { child.destroyForcibly(); } catch (RuntimeException ignored) { }
+                });
+            } catch (RuntimeException ignored) { }
+            process.destroyForcibly();
+            process.waitFor(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) { interrupted = true; }
+        catch (RuntimeException ignored) { }
+        finally { if (interrupted) Thread.currentThread().interrupt(); }
+    }
 
     public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
         return convert(source, gameDirectory, false);
@@ -29,7 +81,9 @@ public final class FfmpegDecoder {
         try {
             String format = format(source.extension());
             // Copy via bounded, checked Source.open; no untrusted filenames passed to the CLI.
-            input = Files.createTempFile("mte-input-", "." + source.extension());
+            Path workspace = sessionDirectory();
+            input = Files.createTempFile(workspace, "mte-input-", "." + source.extension());
+            input.toFile().deleteOnExit();
             try (var in = source.open(); var out = Files.newOutputStream(input)) {
                 byte[] buf = new byte[65536];
                 long total = 0;
@@ -40,7 +94,8 @@ public final class FfmpegDecoder {
                     out.write(buf, 0, n);
                 }
             }
-            output = Files.createTempFile("mte-audio-", pcm ? ".wav" : ".ogg");
+            output = Files.createTempFile(workspace, "mte-audio-", pcm ? ".wav" : ".ogg");
+            output.toFile().deleteOnExit();
             // No shell, no network protocols, only first audio stream, no video output.
             String executable = executable(gameDirectory);
             boolean bundled = BundledFfmpeg.owns(executable);
@@ -59,8 +114,9 @@ public final class FfmpegDecoder {
             ProcessBuilder builder = new ProcessBuilder(command)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.PIPE);
-            BundledFfmpeg.configure(builder, executable);
-            process = builder.start();
+            BundledFfmpeg.configure(builder, executable, workspace);
+            process = startManaged(builder);
+            process.getOutputStream().close();
             Process running = process;
             var diagnosticLimit = new java.util.concurrent.atomic.AtomicBoolean();
             var diagnosticReader = new java.util.concurrent.FutureTask<byte[]>(() -> {
@@ -86,7 +142,8 @@ public final class FfmpegDecoder {
                 throw new IOException("Decoder diagnostics unavailable", e);
             }
             if (diagnosticBytes.length > 65536) throw new IOException("Decoder diagnostic size limit exceeded");
-            if (process.exitValue() != 0 || Files.size(output) <= 44 || Files.size(output) >= outputLimit - 65536) {
+            if (process.exitValue() != 0 || !Files.isRegularFile(output, LinkOption.NOFOLLOW_LINKS)
+                    || Files.size(output) <= 44 || Files.size(output) >= outputLimit - 65536) {
                 String detail = new String(diagnosticBytes, 0, Math.min(4096, diagnosticBytes.length),
                         java.nio.charset.StandardCharsets.UTF_8).replaceAll("[\\p{Cntrl}\\p{Cf}]", " ").strip();
                 throw new IOException("FFmpeg exit " + process.exitValue() + ": "
@@ -121,17 +178,9 @@ public final class FfmpegDecoder {
             throw new IOException("Cannot decode " + source.name() + ": " + e.getMessage()
                     + " (media decoder failure)", e);
         } finally {
-            if (process != null && process.isAlive()) {
-                // Best-effort termination only; not a sandbox or OS-enforced process-tree limit.
-                boolean interrupted = Thread.interrupted();
-                try {
-                    process.descendants().forEach(child -> {
-                        try { child.destroyForcibly(); } catch (RuntimeException ignored) { }
-                    });
-                    process.destroyForcibly();
-                    process.waitFor(5, TimeUnit.SECONDS);
-                } catch (InterruptedException e) { interrupted = true; }
-                finally { if (interrupted) Thread.currentThread().interrupt(); }
+            stopProcess(process);
+            synchronized (PROCESS_LOCK) {
+                if (activeProcess == process && (process == null || !process.isAlive())) activeProcess = null;
             }
             cleanup(input);
             if (!success) cleanup(output);
@@ -175,49 +224,21 @@ public final class FfmpegDecoder {
         String explicit = System.getProperty("musictoastenhanced.ffmpeg");
         if (explicit != null && !explicit.isBlank()) {
             Path configured;
-            try { configured = Path.of(explicit).toAbsolutePath().normalize(); }
-            catch (InvalidPathException e) { throw new IOException("Invalid FFmpeg JVM override", e); }
-            if (!Files.isRegularFile(configured)) throw new IOException("Configured FFmpeg not found: " + configured);
+            try {
+                configured = Path.of(explicit);
+                if (!configured.isAbsolute()) throw new IOException("Configured FFmpeg must use an absolute path");
+                configured = configured.toRealPath();
+            } catch (InvalidPathException e) { throw new IOException("Invalid FFmpeg JVM override", e); }
+            boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+            if (!Files.isRegularFile(configured, LinkOption.NOFOLLOW_LINKS)
+                    || (!windows && !Files.isExecutable(configured)))
+                throw new IOException("Configured FFmpeg is not an executable file");
             return configured.toString();
         }
         Path bundled = BundledFfmpeg.resolve();
         if (bundled != null) return bundled.toString();
-        boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
-        String name = windows ? "ffmpeg.exe" : "ffmpeg";
-        // Optional portable copy, never downloaded or executed from tracks/ZIP contents.
-        Path tools = gameDirectory.toAbsolutePath().normalize().resolve("tools").resolve(name);
-        if (Files.isRegularFile(tools)) return tools.toString();
-        if (windows) {
-            String local = System.getenv("LOCALAPPDATA");
-            if (local != null) {
-                Path link = Path.of(local, "Microsoft", "WinGet", "Links", name);
-                if (Files.isRegularFile(link)) return link.toString();
-                Path packages = Path.of(local, "Microsoft", "WinGet", "Packages");
-                if (Files.isDirectory(packages)) try (var dirs = Files.list(packages)) {
-                    for (Path dir : dirs.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT)
-                            .startsWith("gyan.ffmpeg")).sorted().toList()) {
-                        try (var files = Files.find(dir, 5, (p, attrs) -> attrs.isRegularFile()
-                                && p.getFileName().toString().equalsIgnoreCase(name))) {
-                            var executable = files.findFirst();
-                            if (executable.isPresent()) return executable.get().toString();
-                        }
-                    }
-                } catch (IOException | SecurityException ignored) { }
-            }
-        }
-        // Resolve an absolute executable from PATH. On Windows this also avoids
-        // accidentally running a same-named executable from the current directory.
-        String env = System.getenv("PATH");
-        if (env != null) for (String part : env.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
-            if (part.isBlank()) continue;
-            try {
-                Path candidate = Path.of(part.replace("\"", "")).resolve(name).toAbsolutePath().normalize();
-                if (Files.isRegularFile(candidate) && (windows || Files.isExecutable(candidate)))
-                    return candidate.toString();
-            } catch (InvalidPathException | SecurityException ignored) { }
-        }
-        throw new IOException("No compatible packaged decoder. Optional external FFmpeg path: "
-                + gameDirectory.toAbsolutePath().normalize().resolve("tools").resolve(name));
+        // Fail closed. A missing package must not cause an unexpected executable
+        // from the instance tools directory, WinGet or PATH to run automatically.
+        throw new IOException("No compatible packaged decoder; an explicitly trusted absolute FFmpeg path is required");
     }
-
 }
