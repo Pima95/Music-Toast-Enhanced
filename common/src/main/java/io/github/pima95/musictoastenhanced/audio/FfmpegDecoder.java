@@ -92,6 +92,44 @@ public final class FfmpegDecoder {
         finally { if (interrupted) Thread.currentThread().interrupt(); }
     }
 
+    /** Byte-preserving session snapshot, without launching a decoder. */
+    public static NativeAudioFormat.Snapshot snapshotNative(LocalTrackLibrary.Source source,
+                                     java.util.function.BooleanSupplier cancelled) throws IOException {
+        String ext = source.extension();
+        if (!NativeAudioFormat.supports(ext)) return null;
+        boolean locked = false, success = false;
+        Path path = null;
+        try {
+            checkRequest(null, cancelled);
+            while (!(locked = CONVERSION.tryLock(100, TimeUnit.MILLISECONDS))) checkRequest(null, cancelled);
+            checkRequest(null, cancelled);
+            sessionDirectory();
+            path = session.create("mte-native-", "." + ext);
+            long total = 0, limit = NativeAudioFormat.limit(ext);
+            try (var in = source.open(); var out = Files.newOutputStream(path)) {
+                byte[] buffer = new byte[65536];
+                for (int n; (n = in.read(buffer)) != -1;) {
+                    checkRequest(null, cancelled);
+                    if (n == 0 || n > limit - total) throw new IOException("Native media size or read limit");
+                    total += n;
+                    out.write(buffer, 0, n);
+                }
+            }
+            var snapshot = NativeAudioFormat.inspect(path, ext, cancelled);
+            checkRequest(null, cancelled);
+            success = true;
+            return snapshot;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("Native audio preparation interrupted");
+        } finally {
+            if (locked) {
+                try { if (!success) cleanup(path); }
+                finally { CONVERSION.unlock(); }
+            }
+        }
+    }
+
     public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
         return convert(source, gameDirectory, false, null, () -> false);
     }

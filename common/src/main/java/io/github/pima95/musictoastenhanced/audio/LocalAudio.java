@@ -37,8 +37,28 @@ public final class LocalAudio {
 
     public static Prepared prepare(LocalTrackLibrary.Source source, Path gameDirectory,
                                    java.util.function.BooleanSupplier cancelled) throws IOException {
-        // Normalize every input in the bounded separate decoder. Vorbis is preferred,
-        // but a valid Ogg container is not proof that the game's JOrbis decoder accepts it.
+        // Native fast path for compatible local (including previously saved) audio.
+        // HTTPS import itself still normalizes with the separate decoder.
+        if (!Boolean.getBoolean("musictoastenhanced.forceTranscodeLocal")) {
+            NativeAudioFormat.Snapshot nativeAudio = null;
+            boolean accepted = false;
+            try {
+                nativeAudio = FfmpegDecoder.snapshotNative(source, cancelled);
+                if (nativeAudio != null) {
+                    var result = new Prepared(source, nativeAudio.file(), nativeAudio.vorbis(), nativeAudio.duration());
+                    validate(result);
+                    FfmpegDecoder.checkRequest(null, cancelled);
+                    accepted = true;
+                    return result;
+                }
+            } catch (InterruptedIOException e) { throw e; }
+            catch (IOException | RuntimeException incompatible) {
+                FfmpegDecoder.checkRequest(null, cancelled);
+            } finally {
+                if (!accepted && nativeAudio != null) Files.deleteIfExists(nativeAudio.file());
+            }
+        }
+        // Normalize incompatible inputs in the bounded separate decoder.
         Path converted = null;
         Exception vorbisFailure;
         try {
@@ -48,15 +68,7 @@ public final class LocalAudio {
                 duration = OggVorbisDuration.read(in);
             }
             var result = new Prepared(source, converted, true, duration);
-            try (var stream = result.open()) {
-                var format = stream.getFormat();
-                if (format.getChannels() < 1 || format.getChannels() > 2
-                        || !Float.isFinite(format.getSampleRate()) || format.getSampleRate() <= 0
-                        || format.getSampleRate() > 192000)
-                    throw new IOException("Unsupported normalized Vorbis format");
-                var data = stream.read(4096);
-                if (data == null || !data.hasRemaining()) throw new IOException("Normalized Vorbis is empty");
-            }
+            validate(result);
             FfmpegDecoder.checkRequest(null, cancelled);
             return result;
         } catch (IOException | RuntimeException e) {
@@ -65,8 +77,8 @@ public final class LocalAudio {
             if (e instanceof InterruptedIOException interrupted) throw interrupted;
             FfmpegDecoder.checkRequest(null, cancelled);
         }
-        // Never feed original bytes to Java Sound. Retry from the checked source
-        // using FFmpeg's fixed demuxer and the same resource/protocol restrictions.
+        // Noncanonical/unsupported inputs are never given to Java Sound directly.
+        // Retry through FFmpeg's fixed demuxer and resource/protocol restrictions.
         // PCM files exceeding the existing 256 MiB cache-input ceiling are rejected.
         Path wave = null;
         try {
@@ -83,6 +95,18 @@ public final class LocalAudio {
                     + "); PCM fallback failed (" + e.getMessage() + ")", e);
             failure.addSuppressed(vorbisFailure);
             throw failure;
+        }
+    }
+
+    private static void validate(Prepared result) throws IOException {
+        try (var stream = result.open()) {
+            var format = stream.getFormat();
+            if (format.getChannels() < 1 || format.getChannels() > 2
+                    || !Float.isFinite(format.getSampleRate()) || format.getSampleRate() <= 0
+                    || format.getSampleRate() > 192000 || format.getFrameSize() <= 0)
+                throw new IOException("Unsupported prepared audio format");
+            var data = stream.read(4096);
+            if (data == null || !data.hasRemaining()) throw new IOException("Prepared audio is empty");
         }
     }
 

@@ -82,3 +82,7 @@ CI 49550275160 all five jobs passed, experimental Windows Java decoder tested bo
 Run 49561865411 still active at inspection, boundary/standalone codec steps passed. Added separately compiled conversion-only Windows broker candidate, PE CFG/DEP/ASLR checks, fixture entrypoint rejection, exact-candidate both-loader codec regression and short-retention private CI artifact conditioned on success. Not signed, shipped or enabled; forced crash residue and platform verification still open. New CI pending.
 
 CI 49561865411 completed: four jobs succeeded, Windows probe failed at Java live-descendant count assertion, with cleanup log confirming native termination/removal in finally. Both-loader runtime steps succeeded. Test now requires native signaled-handle evidence and all cancellation/cleanup conditions, with Java enumeration supplemental; new CI pending. No runtime fallback or release-gate change.
+
+## Local native playback optimization (maintainer-approved 2026-12-15)
+
+Replaces unconditional local normalization for compatible Ogg Vorbis and canonical PCM WAV with a byte-preserving current-session snapshot. See [NATIVE_LOCAL_PLAYBACK.md](NATIVE_LOCAL_PLAYBACK.md). Import from HTTPS still normalizes via FFmpeg; other codecs and rejected native formats still use the previous converter. Native decoders now see original local bytes in the Java process after structural checks; native path is not a sandbox and has a different residual-risk profile. Release gates remain open.

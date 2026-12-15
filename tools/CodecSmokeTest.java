@@ -84,6 +84,42 @@ public class CodecSmokeTest {
             try { Files.copy(first, imported); }
             finally { Files.deleteIfExists(first); }
             var importedSource = new LocalTrackLibrary.Source(imported, null);
+            var nativeOgg = FfmpegDecoder.snapshotNative(importedSource, () -> false);
+            if (nativeOgg == null || !nativeOgg.vorbis() || Files.mismatch(imported, nativeOgg.file()) != -1
+                    || Math.abs(nativeOgg.duration() - 1.5) > 0.20)
+                throw new AssertionError("Native OGG snapshot failed");
+            Files.delete(nativeOgg.file());
+            Path nativeZip = root.resolve("native.zip");
+            try (var zip = new ZipOutputStream(Files.newOutputStream(nativeZip))) {
+                zip.putNextEntry(new ZipEntry("Music/test.ogg"));
+                Files.copy(imported, zip);
+                zip.closeEntry();
+            }
+            var fromZip = FfmpegDecoder.snapshotNative(new LocalTrackLibrary.Source(nativeZip, "Music/test.ogg"), () -> false);
+            if (fromZip == null || Files.mismatch(imported, fromZip.file()) != -1)
+                throw new AssertionError("Native ZIP snapshot failed");
+            Files.delete(fromZip.file());
+            Path nativeWav = root.resolve("native.wav");
+            writePcmFixture(nativeWav);
+            var pcmNative = FfmpegDecoder.snapshotNative(new LocalTrackLibrary.Source(nativeWav, null), () -> false);
+            if (pcmNative == null || pcmNative.vorbis() || Files.mismatch(nativeWav, pcmNative.file()) != -1
+                    || Math.abs(pcmNative.duration() - 0.25) > 0.001)
+                throw new AssertionError("Native WAV snapshot failed");
+            Files.delete(pcmNative.file());
+            Path damaged = root.resolve("damaged.ogg");
+            byte[] data = Files.readAllBytes(imported);
+            data[data.length - 1] ^= 1;
+            Files.write(damaged, data);
+            try {
+                var bad = FfmpegDecoder.snapshotNative(new LocalTrackLibrary.Source(damaged, null), () -> false);
+                if (bad != null) Files.delete(bad.file());
+                throw new AssertionError("Native Ogg CRC corruption accepted");
+            } catch (java.io.IOException expected) {}
+            try {
+                FfmpegDecoder.snapshotNative(importedSource, () -> true);
+                throw new AssertionError("Cancelled native snapshot accepted");
+            } catch (java.io.InterruptedIOException expected) {}
+            System.out.println("Native OGG, ZIP OGG and canonical PCM WAV snapshots preserved original bytes; CRC and cancellation checks passed");
             // The experimental bundled Vorbis encoder can assert on a
             // previously encoded stream. This is precisely why runtime retries PCM.
             try { verify(importedSource, game); }
@@ -137,6 +173,17 @@ public class CodecSmokeTest {
             }
         }
     }
+    static void writePcmFixture(Path path) throws Exception {
+        int frames = 11025, data = frames * 2;
+        var b = java.nio.ByteBuffer.allocate(44 + data).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        var ascii = java.nio.charset.StandardCharsets.US_ASCII;
+        b.put("RIFF".getBytes(ascii)).putInt(36 + data).put("WAVEfmt ".getBytes(ascii))
+                .putInt(16).putShort((short)1).putShort((short)1).putInt(44100).putInt(88200)
+                .putShort((short)2).putShort((short)16).put("data".getBytes(ascii)).putInt(data);
+        for (int i = 0; i < frames; i++) b.putShort((short)(Math.sin(i * 2 * Math.PI * 440 / 44100) * 4000));
+        Files.write(path, b.array(), StandardOpenOption.CREATE_NEW);
+    }
+
     static void writeMp3Fixture(Path media) throws Exception {
         byte[] fixture = Base64.getDecoder().decode(MP3_FIXTURE);
         String hash = HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(fixture));
