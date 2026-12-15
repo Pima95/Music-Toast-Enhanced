@@ -36,13 +36,12 @@ subprojects {
         }
     }
     // Baseline observed in both maintainer reports, 2026-12-14 (not upstream authentication).
-    def decoderBaseline = [
-        'ffmpeg-8.1.2-1.5.14-linux-arm64.jar': 'c8729978c862b0e2e5643ade1b41266c5ba8c34b791f41104e5794ad3cefd0bf',
-        'ffmpeg-8.1.2-1.5.14-linux-x86_64.jar': '6d0f000c4ddede3b669aa7c5c585e9b71f69b7f621fed7ab28ec01045dc336d0',
-        'ffmpeg-8.1.2-1.5.14-macosx-arm64.jar': 'af57468c0bb7b2e9c8c93547e6d599e2b4faa4117118555be92675850972420c',
-        'ffmpeg-8.1.2-1.5.14-macosx-x86_64.jar': 'b5a8f5124fb2d04412bd01eb5ca469d153d1c396fd0c67a33d3f9a1501c94c0c',
-        'ffmpeg-8.1.2-1.5.14-windows-x86_64.jar': '67ebc3e6940add83b1b8a9dfd337a5c67556f2b72cb3225efe91a26874445c8e'
-    ]
+    def decoderBaselineFile = rootProject.file('common/src/main/resources/mte-decoder/archive-sha256.properties')
+    def baselineProperties = new Properties()
+    decoderBaselineFile.withInputStream { baselineProperties.load(it) }
+    def decoderBaseline = baselineProperties.collectEntries { key, value -> [(key.toString()): value.toString()] }
+    if (decoderBaseline.size() != 5 || !decoderBaseline.values().every { it ==~ /[0-9a-f]{64}/ })
+        throw new GradleException('Invalid decoder archive baseline')
     def verifyDecoder = tasks.register('verifyDecoderArchives') {
         group = 'verification'
         description = 'Reject changed or unexpected decoder archives against the reviewed baseline'

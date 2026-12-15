@@ -378,6 +378,7 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
+        io.github.pima95.musictoastenhanced.audio.DecoderArchiveTest.run();
         testTransportDeadline();
         testCompactPlacement();
         testCompactPreferencesAndAnimation();

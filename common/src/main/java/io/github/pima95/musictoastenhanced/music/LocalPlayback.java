@@ -200,10 +200,14 @@ public final class LocalPlayback {
         if (TRACKS.size() >= 512 || cachedBytes >= MAX_CACHE_BYTES)
             throw new IOException("Session audio cache limit reached; restart to clear");
         var audio = LocalAudio.prepare(source, gameDirectory);
-        long bytes = Files.size(audio.converted());
-        if (bytes > MAX_CACHE_BYTES - cachedBytes) {
+        long bytes;
+        try {
+            bytes = Files.size(audio.converted());
+            if (bytes > MAX_CACHE_BYTES - cachedBytes)
+                throw new IOException("Session audio cache limit reached; restart to clear");
+        } catch (IOException | RuntimeException e) {
             audio.discard();
-            throw new IOException("Session audio cache limit reached; restart to clear");
+            throw e;
         }
         cachedBytes += bytes;
         var track = new Track(pack, sound, title, audio);

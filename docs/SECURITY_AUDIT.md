@@ -27,4 +27,8 @@ See [SECURITY_VERIFICATION_8C.md](SECURITY_VERIFICATION_8C.md). Maintainer decis
 
 ## Phase 8E — transport and decoder resource checks
 
-See [SECURITY_VERIFICATION_8E.md](SECURITY_VERIFICATION_8E.md). CI 49327123557 and 49332128758 succeeded. New socket deadline, HTTP chunk count, decoder output polling and termination changes require fresh CI. No release blocker closed by this increment.
+See [SECURITY_VERIFICATION_8E.md](SECURITY_VERIFICATION_8E.md). CI 49327123557 and 49332128758 succeeded. CI 49386152533 passed all three jobs. Maintainer approved the previous changes on 2026-12-15. No release blocker closed by this increment.
+
+## Phase 8F — installed decoder integrity
+
+See [SECURITY_VERIFICATION_8F.md](SECURITY_VERIFICATION_8F.md). Shared observed archive baseline enforced at build and before runtime extraction; rejected prepared audio is discarded if cache accounting fails. New CI pending. No high finding closed.
