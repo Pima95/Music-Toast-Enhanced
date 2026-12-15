@@ -171,6 +171,9 @@ jobs:
           & $exe '--child' 'unused-in' 'unused-out' 'unused-secret' '0'
           if ($LASTEXITCODE -ne 2) { throw 'Candidate accepted filesystem fixture arguments' }
           Write-Host 'Runtime-only candidate rejects development modes'
+          # All deliberately nonzero child exits were checked above. GitHub's
+          # PowerShell wrapper otherwise propagates the final expected exit 2.
+          exit 0
       - name: Verify the exact conversion-only candidate with both loaders
         shell: pwsh
         run: .\gradlew.bat :fabric:windowsIsolationRuntimeTest :neoforge:windowsIsolationRuntimeTest -PwindowsHelperCandidate=true --no-daemon

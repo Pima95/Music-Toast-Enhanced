@@ -523,8 +523,13 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     auto command = quote(executable) + L" " + args;
     // Explicit, sorted allowlist; no inherited handles or arbitrary parent environment.
     auto environment = childEnvironment();
+    // CREATE_NO_WINDOW still produced a conhost.exe job member in the live
+    // AppContainer fixture. DETACHED_PROCESS starts without a console connection;
+    // do not combine it with CREATE_NO_WINDOW. The explicit diagnostic handle
+    // allowlist remains unchanged. This is not a guarantee against a later
+    // AllocConsole by a compromised process, hence retain exact membership checks.
     require(CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, diagnostic ? TRUE : FALSE,
-        EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+        EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | DETACHED_PROCESS | CREATE_UNICODE_ENVIRONMENT,
         environment.data(), executable.parent_path().c_str(), &startup.StartupInfo, &process),
         "create AppContainer process");
     Handle childProcess(process.hProcess), thread(process.hThread);
