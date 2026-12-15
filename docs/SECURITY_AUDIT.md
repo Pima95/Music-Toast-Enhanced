@@ -58,3 +58,7 @@ CI 49509180380 passed all three jobs for 8J; maintainer reports no errors in loc
 ## Phase 8L — initial Linux OS isolation (2026-12-15)
 
 CI 49510186424 passed Fabric, NeoForge and Windows for phase 8K; maintainer reports all checks work. See [SECURITY_VERIFICATION_8L.md](SECURITY_VERIFICATION_8L.md). Explicit strict Linux Bubblewrap profile added, no fallback on failure; optional development test and runner capability gate. Compatibility mode remains default until platform verification and maintainer approval. Windows/macOS OS isolation unimplemented; MTE-03 remains high/open. New CI pending.
+
+## Phase 8L — Windows native probe
+
+Linux x64 sandbox and packaged conversion actually passed in CI 49511953734 (job 152428723375); all four jobs green. See [SECURITY_VERIFICATION_8L_WINDOWS.md](SECURITY_VERIFICATION_8L_WINDOWS.md). Added development-only native AppContainer/Job Object probe with dedicated Windows CI. No integration into decoder runtime yet; Windows and macOS isolation remain unresolved. MTE-03 remains high/open. New CI pending.

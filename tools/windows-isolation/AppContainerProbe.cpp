@@ -1,0 +1,331 @@
+// SPDX-License-Identifier: Apache-2.0
+// Development-only Win32 containment fixture. Never launch user-supplied media or programs.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#define _WIN32_WINNT 0x0A00
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <userenv.h>
+#include <sddl.h>
+#include <aclapi.h>
+#include <objbase.h>
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+static void require(bool ok, const char* stage) {
+    if (!ok) {
+        DWORD code = GetLastError();
+        throw std::runtime_error(std::string(stage) + " (Win32 " + std::to_string(code) + ")");
+    }
+}
+struct Handle {
+    HANDLE value = nullptr;
+    explicit Handle(HANDLE h = nullptr) : value(h) {}
+    ~Handle() { reset(); }
+    Handle(const Handle&) = delete;
+    Handle& operator=(const Handle&) = delete;
+    bool valid() const { return value && value != INVALID_HANDLE_VALUE; }
+    void reset() { if (valid()) CloseHandle(value); value = nullptr; }
+};
+struct Descriptor {
+    PSECURITY_DESCRIPTOR value = nullptr;
+    explicit Descriptor(const std::wstring& sddl) {
+        require(ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.c_str(), SDDL_REVISION_1, &value, nullptr) != FALSE, "security descriptor");
+    }
+    ~Descriptor() { if (value) LocalFree(value); }
+};
+static std::wstring sidText(PSID sid) {
+    LPWSTR text = nullptr;
+    require(ConvertSidToStringSidW(sid, &text) != FALSE, "SID conversion");
+    std::wstring result(text);
+    LocalFree(text);
+    return result;
+}
+static std::vector<BYTE> tokenInfo(HANDLE token, TOKEN_INFORMATION_CLASS type) {
+    DWORD bytes = 0;
+    GetTokenInformation(token, type, nullptr, 0, &bytes);
+    require(bytes > 0 && GetLastError() == ERROR_INSUFFICIENT_BUFFER, "token information size");
+    std::vector<BYTE> result(bytes);
+    require(GetTokenInformation(token, type, result.data(), bytes, &bytes) != FALSE, "token information");
+    return result;
+}
+static std::wstring currentUser() {
+    Handle token;
+    require(OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token.value) != FALSE, "current token");
+    auto data = tokenInfo(token.value, TokenUser);
+    return sidText(reinterpret_cast<TOKEN_USER*>(data.data())->User.Sid);
+}
+static std::wstring uniqueName() {
+    GUID id{};
+    require(SUCCEEDED(CoCreateGuid(&id)), "unique fixture identifier");
+    wchar_t buffer[40]{};
+    require(StringFromGUID2(id, buffer, 40) > 0, "identifier formatting");
+    std::wstring name = L"MusicToastEnhanced.Probe.";
+    for (wchar_t ch : std::wstring(buffer))
+        if (ch != L'{' && ch != L'}' && ch != L'-') name += ch;
+    return name;
+}
+struct Profile {
+    std::wstring name = uniqueName();
+    PSID sid = nullptr;
+    Profile() {
+        HRESULT hr = CreateAppContainerProfile(name.c_str(), L"MTE disposable test",
+            L"Isolated security regression fixture", nullptr, 0, &sid);
+        if (FAILED(hr)) throw std::runtime_error("CreateAppContainerProfile HRESULT " + std::to_string(hr));
+    }
+    ~Profile() {
+        if (sid) FreeSid(sid);
+        if (FAILED(DeleteAppContainerProfile(name.c_str())))
+            std::cerr << "AppContainer fixture profile cleanup failed\n";
+    }
+};
+static std::wstring ownerAcl(const std::wstring& user) {
+    return L"D:P(A;;FA;;;SY)(A;;FA;;;" + user + L")";
+}
+static void setFileAcl(const fs::path& path, const std::wstring& sddl) {
+    Descriptor descriptor(sddl);
+    PACL acl = nullptr;
+    BOOL present = FALSE, defaulted = FALSE;
+    require(GetSecurityDescriptorDacl(descriptor.value, &present, &acl, &defaulted)
+        && present && acl, "fixture file ACL");
+    auto name = path.wstring();
+    DWORD result = SetNamedSecurityInfoW(name.data(), SE_FILE_OBJECT,
+        DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+        nullptr, nullptr, acl, nullptr);
+    if (result != ERROR_SUCCESS) { SetLastError(result); require(false, "set fixture file ACL"); }
+}
+static void createFixture(const fs::path& path, const std::wstring& sddl, const std::string& data) {
+    Descriptor descriptor(sddl);
+    SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), descriptor.value, FALSE};
+    Handle file(CreateFileW(path.c_str(), GENERIC_WRITE, 0, &security, CREATE_NEW,
+        FILE_ATTRIBUTE_NORMAL, nullptr));
+    require(file.valid(), "create owned fixture file");
+    DWORD written = 0;
+    require(WriteFile(file.value, data.data(), static_cast<DWORD>(data.size()), &written, nullptr)
+        && written == data.size(), "write fixture");
+}
+static std::string readFixture(const fs::path& path) {
+    Handle file(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+        OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    require(file.valid(), "read fixture");
+    char buffer[128]{};
+    DWORD count = 0;
+    require(ReadFile(file.value, buffer, sizeof(buffer), &count, nullptr), "read fixture bytes");
+    return std::string(buffer, count);
+}
+static bool denied(const fs::path& path, DWORD access) {
+    Handle file(CreateFileW(path.c_str(), access, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    return !file.valid() && GetLastError() == ERROR_ACCESS_DENIED;
+}
+struct Winsock {
+    Winsock() {
+        WSADATA info{};
+        if (WSAStartup(MAKEWORD(2,2), &info) != 0) throw std::runtime_error("WSAStartup");
+    }
+    ~Winsock() { WSACleanup(); }
+};
+struct Sock {
+    SOCKET value = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    ~Sock() { if (value != INVALID_SOCKET) closesocket(value); }
+};
+static sockaddr_in loopback(unsigned short port) {
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_port = htons(port);
+    return address;
+}
+static int child(const fs::path& input, const fs::path& output, const fs::path& secret,
+                 unsigned short port) {
+    if (readFixture(input) != "input-only") return 11;
+    if (!denied(input, GENERIC_WRITE)) return 12;
+    if (!denied(secret, GENERIC_READ)) return 13;
+    Winsock network;
+    Sock connection;
+    if (connection.value == INVALID_SOCKET) {
+        if (WSAGetLastError() != WSAEACCES) return 14;
+    } else {
+        auto address = loopback(port);
+        if (connect(connection.value, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0)
+            return 15;
+        if (WSAGetLastError() != WSAEACCES) return 16;
+    }
+    Handle file(CreateFileW(output.c_str(), GENERIC_WRITE, 0, nullptr,
+        TRUNCATE_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    if (!file.valid()) return 17;
+    constexpr char result[] = "verified";
+    DWORD written = 0;
+    if (!WriteFile(file.value, result, sizeof(result)-1, &written, nullptr) || written != sizeof(result)-1)
+        return 18;
+    return 0;
+}
+struct Attributes {
+    std::vector<BYTE> storage;
+    LPPROC_THREAD_ATTRIBUTE_LIST value = nullptr;
+    Attributes() {
+        SIZE_T bytes = 0;
+        InitializeProcThreadAttributeList(nullptr, 2, 0, &bytes);
+        require(bytes > 0, "attribute list size");
+        storage.resize(bytes);
+        auto list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+        require(InitializeProcThreadAttributeList(list, 2, 0, &bytes), "attribute list");
+        value = list;
+    }
+    ~Attributes() { if (value) DeleteProcThreadAttributeList(value); }
+};
+static void verifyToken(HANDLE process, PSID expectedSid, HANDLE job) {
+    Handle token;
+    require(OpenProcessToken(process, TOKEN_QUERY, &token.value), "child token");
+    auto ac = tokenInfo(token.value, TokenIsAppContainer);
+    require(*reinterpret_cast<DWORD*>(ac.data()) != 0, "child is not AppContainer");
+    auto sid = tokenInfo(token.value, TokenAppContainerSid);
+    require(EqualSid(reinterpret_cast<TOKEN_APPCONTAINER_INFORMATION*>(sid.data())->TokenAppContainer, expectedSid),
+        "unexpected AppContainer SID");
+    auto caps = tokenInfo(token.value, TokenCapabilities);
+    require(reinterpret_cast<TOKEN_GROUPS*>(caps.data())->GroupCount == 0, "unexpected capabilities");
+    auto il = tokenInfo(token.value, TokenIntegrityLevel);
+    PSID integrity = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(il.data())->Label.Sid;
+    require(*GetSidSubAuthority(integrity, *GetSidSubAuthorityCount(integrity)-1) == SECURITY_MANDATORY_LOW_RID,
+        "unexpected integrity level");
+    BOOL member = FALSE;
+    require(IsProcessInJob(process, job, &member) && member, "child is outside job");
+}
+static std::wstring quote(const fs::path& path) { return L"\"" + path.wstring() + L"\""; }
+static void launch(const Profile& profile, const fs::path& executable, std::wstring args, bool killTest) {
+    // Job assigned at creation; no window in which untrusted child instructions run outside it.
+    Handle job(CreateJobObjectW(nullptr, nullptr));
+    require(job.valid(), "job creation");
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        | JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_JOB_MEMORY;
+    limits.BasicLimitInformation.ActiveProcessLimit = 1;
+    limits.ProcessMemoryLimit = 768ULL * 1024 * 1024;
+    limits.JobMemoryLimit = limits.ProcessMemoryLimit;
+    require(SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)),
+        "job limits");
+    Attributes attributes;
+    SECURITY_CAPABILITIES capabilities{};
+    capabilities.AppContainerSid = profile.sid;
+    require(UpdateProcThreadAttribute(attributes.value, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+        &capabilities, sizeof(capabilities), nullptr, nullptr), "AppContainer attributes");
+    HANDLE jobs[] = {job.value};
+    require(UpdateProcThreadAttribute(attributes.value, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST,
+        jobs, sizeof(jobs), nullptr, nullptr), "job attribute");
+    STARTUPINFOEXW startup{};
+    startup.StartupInfo.cb = sizeof(startup);
+    startup.lpAttributeList = attributes.value;
+    PROCESS_INFORMATION process{};
+    auto command = quote(executable) + L" " + args;
+    // Minimal environment, never pass parent credentials. No inherited handles.
+    wchar_t windows[MAX_PATH]{};
+    UINT size = GetWindowsDirectoryW(windows, MAX_PATH);
+    require(size > 0 && size < MAX_PATH, "Windows directory");
+    std::wstring environment = L"SystemRoot=" + std::wstring(windows);
+    environment += L'\0';
+    environment += L"WINDIR=" + std::wstring(windows);
+    environment += L'\0';
+    environment += L'\0';
+    require(CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE,
+        EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+        environment.data(), executable.parent_path().c_str(), &startup.StartupInfo, &process),
+        "create AppContainer process");
+    Handle childProcess(process.hProcess), thread(process.hThread);
+    try {
+        verifyToken(childProcess.value, profile.sid, job.value);
+        require(ResumeThread(thread.value) != static_cast<DWORD>(-1), "resume isolated child");
+        if (killTest) {
+            job.reset();
+            require(WaitForSingleObject(childProcess.value, 5000) == WAIT_OBJECT_0, "job-close termination");
+            DWORD code = 0;
+            require(GetExitCodeProcess(childProcess.value, &code) && code != 0 && code != STILL_ACTIVE,
+                "job-close fixture was not terminated");
+        } else {
+            require(WaitForSingleObject(childProcess.value, 15000) == WAIT_OBJECT_0, "isolated probe deadline");
+            DWORD code = 0;
+            require(GetExitCodeProcess(childProcess.value, &code), "probe exit status");
+            if (code != 0) throw std::runtime_error("isolated child rejected a check, exit " + std::to_string(code));
+        }
+    } catch (...) {
+        // Closing the non-inherited last job handle kills members; wait before touching fixtures.
+        job.reset();
+        WaitForSingleObject(childProcess.value, 5000);
+        throw;
+    }
+}
+struct Fixture {
+    fs::path root;
+    std::vector<fs::path> created;
+    explicit Fixture(const std::wstring& user, const std::wstring& package) {
+        root = fs::temp_directory_path() / uniqueName();
+        Descriptor desc(ownerAcl(user) + L"(A;;GRGX;;;" + package + L")");
+        SECURITY_ATTRIBUTES sa{sizeof(SECURITY_ATTRIBUTES), desc.value, FALSE};
+        require(CreateDirectoryW(root.c_str(), &sa), "create private test directory");
+    }
+    ~Fixture() {
+        // No recursive deletion and no re-use of an existing directory.
+        for (const auto& file : created) {
+            if (!DeleteFileW(file.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND)
+                std::cerr << "Fixture file preserved after cleanup failure\n";
+        }
+        if (!RemoveDirectoryW(root.c_str())) std::cerr << "Fixture directory preserved after cleanup failure\n";
+    }
+    fs::path make(const std::wstring& name, const std::wstring& sddl, const std::string& data) {
+        auto p = root / name;
+        createFixture(p, sddl, data);
+        created.push_back(p);
+        return p;
+    }
+};
+int wmain(int argc, wchar_t** argv) {
+    try {
+        if (argc == 2 && std::wstring(argv[1]) == L"--hold") { Sleep(INFINITE); return 99; }
+        if (argc == 6 && std::wstring(argv[1]) == L"--child")
+            return child(argv[2], argv[3], argv[4], static_cast<unsigned short>(std::stoul(argv[5])));
+        if (argc != 1) return 2;
+        Profile profile;
+        auto user = currentUser(), package = sidText(profile.sid), acl = ownerAcl(user);
+        auto readAcl = acl + L"(A;;GRGX;;;" + package + L")";
+        Fixture fixture(user, package);
+        wchar_t self[32768]{};
+        DWORD length = GetModuleFileNameW(nullptr, self, 32768);
+        require(length > 0 && length < 32768, "fixture executable path");
+        auto executable = fixture.root / L"probe.exe";
+        require(CopyFileW(self, executable.c_str(), TRUE), "copy trusted fixture executable");
+        fixture.created.push_back(executable);
+        setFileAcl(executable, readAcl);
+        auto input = fixture.make(L"input.txt", readAcl, "input-only");
+        auto output = fixture.make(L"output.txt", acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)", "");
+        auto secret = fixture.make(L"private.txt", acl, "not-exposed");
+        Winsock network;
+        Sock listener;
+        require(listener.value != INVALID_SOCKET, "loopback listener");
+        auto address = loopback(0);
+        require(bind(listener.value, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0
+            && listen(listener.value, 4) == 0, "bind disposable listener");
+        int bytes = sizeof(address);
+        require(getsockname(listener.value, reinterpret_cast<sockaddr*>(&address), &bytes) == 0, "listener port");
+        // Verify the exact listener is reachable before entering AppContainer.
+        { Sock ordinary;
+          require(ordinary.value != INVALID_SOCKET
+            && connect(ordinary.value, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0,
+            "ordinary loopback baseline"); }
+        launch(profile, executable, L"--child " + quote(input) + L" " + quote(output) + L" "
+            + quote(secret) + L" " + std::to_wstring(ntohs(address.sin_port)), false);
+        require(readFixture(input) == "input-only" && readFixture(secret) == "not-exposed"
+            && readFixture(output) == "verified", "fixture output verification");
+        std::cout << "AppContainer probe: low integrity, zero capabilities, private read and input write denied, output writable, loopback denied\n";
+        launch(profile, executable, L"--hold", true);
+        std::cout << "Job Object probe: child assigned before resume; closing job terminated child\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "Windows isolation NOT VERIFIED: " << e.what() << "\n";
+        return 1;
+    }
+}

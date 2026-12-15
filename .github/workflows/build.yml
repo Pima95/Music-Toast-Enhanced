@@ -74,3 +74,23 @@ jobs:
       - name: Verify isolation boundaries and packaged conversion
         if: steps.namespaces.outputs.available == 'true'
         run: ./gradlew :fabric:decoderIsolationTest :fabric:bundledCodecTest -PdecoderIsolation=linux-bwrap --no-daemon
+  windows-isolation-probe:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile native AppContainer fixture
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC not available' }
+          $dev = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+          New-Item -ItemType Directory -Force build\windows-isolation | Out-Null
+          cmd /d /c "call ""$dev"" -arch=x64 && cl /nologo /std:c++17 /EHsc /MT /W4 /Fe:build\windows-isolation\AppContainerProbe.exe /Fo:build\windows-isolation\AppContainerProbe.obj tools\windows-isolation\AppContainerProbe.cpp userenv.lib advapi32.lib ole32.lib ws2_32.lib"
+          if ($LASTEXITCODE -ne 0) { throw "Native fixture compile failed: $LASTEXITCODE" }
+      - name: Check Windows AppContainer and Job Object restrictions
+        shell: pwsh
+        run: |
+          & .\build\windows-isolation\AppContainerProbe.exe
+          if ($LASTEXITCODE -ne 0) { throw "Windows isolation probe NOT VERIFIED: $LASTEXITCODE" }
