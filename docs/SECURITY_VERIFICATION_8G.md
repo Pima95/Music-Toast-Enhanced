@@ -38,3 +38,7 @@ Run `.\gradlew.bat :fabric:runClient`. In a test instance, use copied trusted au
 
 ## Remaining
 Independent publisher hash/signature and exact native CVE/licensing review, OS sandbox design and validation, crash recovery without unsafe deletion, actual TLS certificate/peer rejection tests, large-library stress. All release gates remain in force; no version, visibility or release changes.
+
+## Separate Maven checksum comparison
+
+Direct HTTPS .sha256 sidecars for all five exact archives were inaccessible from the review environment on 2026-12-15. No independent match is claimed. The optional read-only `tools/Verify-DecoderPublisherHashes.ps1` compares the checked-in manifest to Maven Central's sidecars, with no executable download, no baseline writes, no redirects and no SHA-1 substitution. Run `& .\tools\Verify-DecoderPublisherHashes.ps1` from the repository root in an ordinary PowerShell terminal. The TSV `decoder-publisher-check.tsv` distinguishes MATCH, MISMATCH, UNAVAILABLE and INVALID_RESPONSE. A match is corroboration against repository HTTPS metadata, not trusted signing-key verification. Send the report even if the endpoints are unavailable; never bypass a mismatch. No weakening of execution policy or TLS settings is required.
