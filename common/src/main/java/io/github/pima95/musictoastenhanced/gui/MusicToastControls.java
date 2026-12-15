@@ -25,6 +25,8 @@ public final class MusicToastControls {
     private String lastResult;
     private boolean renderingPauseToast;
     private AbstractWidget captured;
+    private final MusicToastFold fold = new MusicToastFold();
+    private MusicToastFold.Frame foldFrame;
     private MusicToastLayout lastInventoryLayout;
     private java.util.List<MusicToastLayout.Bounds> lastInventoryBounds;
     private ToastPreferences.Values lastInventoryPrefs;
@@ -38,7 +40,9 @@ public final class MusicToastControls {
     public boolean captureActive() { return captured != null; }
 
     public boolean click(double x, double y, int button) {
-        if (layout == null || button != 0 || !layout.contains(x, y)) return false;
+        if (clickFold(x, y, button)) return true;
+        if (layout == null || button != 0 || !layout.contains(x, y)
+                || (foldFrame != null && !foldFrame.expanded())) return false;
         if (captured != null) cancelCapture();
         if (seekBar.mouseClicked(x, y, button)) captured = seekBar;
         else for (var control : buttons) if (control.mouseClicked(x, y, button)) { captured = control; break; }
@@ -89,6 +93,11 @@ public final class MusicToastControls {
 
     public void hide() {
         layout = null;
+        foldFrame = null;
+        hideWidgets();
+    }
+
+    private void hideWidgets() {
         seekBar.visible = false;
         seekBar.active = false;
         for (var button : buttons) {
@@ -176,8 +185,45 @@ public final class MusicToastControls {
         return layout == null ? 0 : layout.height();
     }
 
+    public void resetFold() { fold.reset(); foldFrame = null; }
+    public MusicToastFold.Frame updateFold(int screenWidth, boolean playing) {
+        if (layout == null) return null;
+        foldFrame = fold.update(layout, screenWidth, playing, System.nanoTime() / 1_000_000L);
+        if (!foldFrame.expanded()) { cancelCapture(); hideWidgets(); }
+        return foldFrame;
+    }
+    public boolean clickFold(double x, double y, int button) {
+        if (button != 0 || foldFrame == null || !foldFrame.toggleAt(x, y)) return false;
+        fold.toggle();
+        cancelCapture();
+        hideWidgets();
+        return true;
+    }
     public boolean showsTitle() {
-        return layout != null && layout.showsHeader(mouseX, mouseY);
+        return layout != null && (foldFrame == null ? layout.showsHeader(mouseX, mouseY)
+                : !foldFrame.collapsed() && (!foldFrame.expanded() || layout.showsHeader(mouseX, mouseY)));
+    }
+    public int foldHeaderInset() {
+        return foldFrame != null && foldFrame.right() && layout.size() != ToastPreferences.Size.SMALL
+                && foldFrame.hovered(mouseX, mouseY) ? 10 : 0;
+    }
+    public int foldTitleReserve() {
+        return foldFrame != null && !foldFrame.right() && layout.size() != ToastPreferences.Size.SMALL
+                && foldFrame.hovered(mouseX, mouseY) ? 10 : 0;
+    }
+    public void drawFoldArrow(GuiGraphics g) {
+        if (foldFrame == null || !foldFrame.hovered(mouseX, mouseY)) return;
+        var a = foldFrame.arrow();
+        int cx = a.x() + a.width() / 2, cy = a.y() + a.height() / 2;
+        int radius = layout.size() == ToastPreferences.Size.SMALL ? 4 : 3;
+        int direction = foldFrame.pointsLeft() ? -1 : 1;
+        g.pose().pushMatrix().identity();
+        try {
+            for (int dy = -radius; dy <= radius; dy++) {
+                int px = cx + direction * (radius / 2 - Math.abs(dy));
+                g.fill(px, cy + dy, px + 2, cy + dy + 1, 0xFFE5E9E5);
+            }
+        } finally { g.pose().popMatrix(); }
     }
 
     /** Geometry for the shared note/title header in every effective size. */
@@ -232,6 +278,7 @@ public final class MusicToastControls {
             lastResult = frameResult;
         }
         if (layout == null) return;
+        if (foldFrame != null && !foldFrame.expanded()) { hideWidgets(); return; }
         // Vanilla is finished; restore the caller's matrix in the mixin before drawing
         // native widgets in absolute GUI coordinates.
         boolean showButtons = layout.showsButtons(mouseX, mouseY);

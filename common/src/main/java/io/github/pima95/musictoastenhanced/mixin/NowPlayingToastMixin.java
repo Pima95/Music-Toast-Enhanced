@@ -120,22 +120,36 @@ public abstract class NowPlayingToastMixin {
                 var size = controls.effectiveSize();
                 int width = size.width();
                 var panel = controls.headerLayout();
-                int x = inHud ? HudToastOverlay.animatedX(panel, graphics.guiWidth()) : panel.x();
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, x, panel.y(), width, height);
-                if (inHud) HudToastOverlay.drawn(x, panel.y(), width, height);
-                if (controls.showsTitle()) {
-                    var header = controls.headerLayout();
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE,
-                            x + header.noteX(), panel.y() + header.noteY(), 16, 16, idle && !inHud ? 0xFF909090 : musicNoteColor);
-                    controls.drawTitle(graphics, font, title, x + header.titleX(), panel.y() + header.titleY(),
-                            header.titleWidth(), TEXT_COLOR);
-                }
+                boolean interactive = !inHud || HudToastOverlay.interactiveTitle();
+                var fold = interactive ? controls.updateFold(graphics.guiWidth(), !idle) : null;
+                int x = fold != null ? fold.drawX() : inHud ? HudToastOverlay.animatedX(panel, graphics.guiWidth()) : panel.x();
+                var clip = fold == null ? null : fold.visible();
+                boolean clipped = fold != null && !fold.expanded();
+                if (clipped) graphics.enableScissor(clip.x(), clip.y(), clip.x() + clip.width(), clip.y() + clip.height());
+                try {
+                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, x, panel.y(), width, height);
+                    if (inHud) {
+                        if (clip == null) HudToastOverlay.drawn(x, panel.y(), width, height);
+                        else HudToastOverlay.drawn(clip.x(), clip.y(), clip.width(), clip.height());
+                    }
+                    if (controls.showsTitle()) {
+                        var header = controls.headerLayout();
+                        int inset = controls.foldHeaderInset(), reserve = controls.foldTitleReserve();
+                        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE,
+                                x + header.noteX() + inset, panel.y() + header.noteY(), 16, 16, idle && interactive ? 0xFF909090 : musicNoteColor);
+                        controls.drawTitle(graphics, font, title, x + header.titleX() + inset, panel.y() + header.titleY(),
+                                header.titleWidth() - inset - reserve, TEXT_COLOR);
+                    }
+                } finally { if (clipped) graphics.disableScissor(); }
                 drawn = true;
             }
         } finally {
             graphics.pose().popMatrix();
         }
-        if (!inHud || HudToastOverlay.interactiveTitle()) controls.finishToast(graphics, client, idle);
+        if (!inHud || HudToastOverlay.interactiveTitle()) {
+            controls.finishToast(graphics, client, idle);
+            controls.drawFoldArrow(graphics);
+        }
         if (drawn || inHud || inInventory || idle || currentSong == null) ci.cancel();
     }
 

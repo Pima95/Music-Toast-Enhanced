@@ -120,6 +120,41 @@ public final class MusicControllerTest {
         check(slide.update(false, 1200) == 0, "hidden between tracks");
         check(slide.update(true, 1800) == 1, "shows again");
     }
+    private static void testToastFold() {
+        var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS;
+        for (var corner : io.github.pima95.musictoastenhanced.gui.ToastPreferences.Corner.values())
+            for (var size : io.github.pima95.musictoastenhanced.gui.ToastPreferences.Size.values()) {
+                var layout = io.github.pima95.musictoastenhanced.gui.MusicToastLayout.atCorner(
+                        prefs.withCorner(corner).withSize(size), 500, 300);
+                var fold = new io.github.pima95.musictoastenhanced.gui.MusicToastFold();
+                var tab = fold.update(layout, 500, false, 0);
+                int expected = switch (size) { case SMALL -> 10; case MEDIUM -> 12; case LARGE -> 14; };
+                check(tab.collapsed() && tab.visible().width() == expected, "size-specific idle tab");
+                check(tab.toggleAt(tab.visible().x(), tab.visible().y()), "whole tab reopens");
+                check(!tab.toggleAt(layout.x() - 1, layout.y()), "no invisible hitbox");
+                check(tab.pointsLeft() == corner.right(), "idle arrow points inward");
+                fold.update(layout, 500, true, 0);
+                var opened = fold.update(layout, 500, true, 240);
+                check(opened.expanded() && opened.visible().width() == size.width(), "opens on new music");
+                check(opened.pointsLeft() != corner.right(), "open arrow points toward edge");
+                fold.toggle();
+                var partial = fold.update(layout, 500, true, 360);
+                check(partial.visible().width() > expected && partial.visible().width() < size.width(), "animated close");
+                check(partial.visible().x() >= layout.x()
+                        && partial.visible().x() + partial.visible().width() <= layout.x() + layout.width(),
+                        "animation stays within safe anchor");
+                fold.toggle();
+                check(fold.update(layout, 500, true, 480).expanded(), "reversible animation");
+                fold.update(layout, 500, false, 480);
+                check(fold.update(layout, 500, false, 720).collapsed(), "song end leaves tab");
+                fold.toggle();
+                check(fold.update(layout, 500, false, 960).expanded(), "idle manual reopen");
+                fold.toggle();
+                check(fold.update(layout, 500, false, 1200).collapsed(), "manual collapse");
+                check(fold.update(layout, 500, true, 1440).collapsed(), "manual choice survives new track");
+            }
+        System.out.println("Toast fold geometry, idle tab, directions and reversible animation passed");
+    }
     private static void testDuckEnvelope() {
         var envelope = new MusicDuckState();
         check(envelope.gain() == 1F, "initial full gain");
@@ -510,6 +545,7 @@ public final class MusicControllerTest {
         io.github.pima95.musictoastenhanced.audio.AudioSessionTest.run();
         testCompactPlacement();
         testCompactPreferencesAndAnimation();
+        testToastFold();
         testDuckEnvelope();
         testHistoryLimit();
         testImportStaging();

@@ -46,14 +46,14 @@ public final class HudToastOverlay {
     private static void reset(Object next) {
         context = next; visible = null; lastTitle = null; portion = 0; ANIMATION.reset();
         titleInteractive = false;
-        if (controls != null) { controls.cancelCapture(); controls.hide(); }
+        if (controls != null) { controls.cancelCapture(); controls.hide(); controls.resetFold(); }
     }
     public static MusicToastControls active() { return drawing ? controls : null; }
     public static boolean interactiveTitle() { return drawing && titleInteractive; }
     public static MusicToastLayout layout() { return compactLayout; }
     public static Component title(Component current, boolean idle) {
         if (!idle) lastTitle = current;
-        return lastTitle;
+        return titleInteractive && idle ? current : lastTitle;
     }
     public static int animatedX(MusicToastLayout layout, int width) {
         int distance = layout.x() + layout.width() / 2 >= width / 2
@@ -78,7 +78,7 @@ public final class HudToastOverlay {
     private static boolean acceptsInput(Screen screen) {
         Minecraft client = Minecraft.getInstance();
         return screen instanceof TitleScreen && context(client) == screen && context == screen
-                && titleInteractive && playing(client) && controls != null && controls.hasLayout()
+                && titleInteractive && controls != null && controls.hasLayout()
                 && visible != null && screen.width == frameWidth && screen.height == frameHeight;
     }
     public static boolean click(Screen screen, double x, double y, int button) {
@@ -112,7 +112,8 @@ public final class HudToastOverlay {
         titleInteractive = false;
         if (next == null) return;
         boolean playing = playing(client);
-        portion = ANIMATION.update(playing, System.nanoTime() / 1_000_000L);
+        boolean title = client.screen instanceof TitleScreen;
+        portion = title ? 1.0 : ANIMATION.update(playing, System.nanoTime() / 1_000_000L);
         if (portion <= 0) {
             if (!playing) lastTitle = null;
             if (controls != null) { controls.cancelCapture(); controls.hide(); }
@@ -122,7 +123,6 @@ public final class HudToastOverlay {
         frameWidth = g.guiWidth(); frameHeight = g.guiHeight();
         var bounds = new ArrayList<MusicToastLayout.Bounds>();
         int w = frameWidth, h = frameHeight;
-        boolean title = client.screen instanceof TitleScreen;
         var prefs = ToastPreferences.get(client.gameDirectory.toPath());
         int effectsBottom = 0;
         stacked = !title && prefs.corner() == ToastPreferences.Corner.TOP_RIGHT;
@@ -145,8 +145,8 @@ public final class HudToastOverlay {
         if (x + compactLayout.width() <= 0 || x >= w) {
             controls.cancelCapture(); controls.hide(); return;
         }
-        // Static hitboxes are valid only at the completed animation anchor.
-        titleInteractive = title && playing && portion >= 1.0;
+        // Fold hitboxes use actual visible geometry.
+        titleInteractive = title;
         if (!titleInteractive) controls.cancelCapture();
         controls.beginFrame(titleInteractive ? mouseX : -1, titleInteractive ? mouseY : -1, delta);
         NowPlayingToast.tickMusicNotes();
