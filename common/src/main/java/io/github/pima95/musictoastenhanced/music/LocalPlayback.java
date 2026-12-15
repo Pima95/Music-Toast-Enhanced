@@ -124,7 +124,8 @@ public final class LocalPlayback {
                         if (ticket != generation) return;
                         try {
                             if (next.size() >= 512) throw new IOException("Selected track limit reached");
-                            var track = prepare(pack.id(), source, TrackMetadata.title(metadata, source), dir);
+                            var track = prepare(pack.id(), source, TrackMetadata.title(metadata, source), dir, ticket);
+                            if (ticket != generation) return;
                             next.add(track);
                             playable++;
                             if (next.size() == 1) {
@@ -138,6 +139,7 @@ public final class LocalPlayback {
                                 });
                             }
                         } catch (IOException | RuntimeException e) {
+                            if (ticket != generation) return;
                             failed++;
                             if (firstError.isEmpty()) {
                                 String message = source.name() + ": " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
@@ -184,7 +186,8 @@ public final class LocalPlayback {
         client.execute(() -> { if (ticket == generation) statuses = snapshot; });
     }
 
-    private static Track prepare(String pack, LocalTrackLibrary.Source source, String title, java.nio.file.Path gameDirectory) throws IOException {
+    private static Track prepare(String pack, LocalTrackLibrary.Source source, String title,
+                                 java.nio.file.Path gameDirectory, long ticket) throws IOException {
         LocalTrackLibrary.verifyFile(source.path());
         String identity = pack + "|" + source.path() + "|" + source.entry() + "|" + Files.size(source.path())
                 + "|" + Files.getLastModifiedTime(source.path()).toMillis();
@@ -199,9 +202,10 @@ public final class LocalPlayback {
         }
         if (TRACKS.size() >= 512 || cachedBytes >= MAX_CACHE_BYTES)
             throw new IOException("Session audio cache limit reached; restart to clear");
-        var audio = LocalAudio.prepare(source, gameDirectory);
+        var audio = LocalAudio.prepare(source, gameDirectory, () -> ticket != generation);
         long bytes;
         try {
+            if (ticket != generation) throw new java.io.InterruptedIOException("Obsolete local preparation");
             bytes = Files.size(audio.converted());
             if (bytes > MAX_CACHE_BYTES - cachedBytes)
                 throw new IOException("Session audio cache limit reached; restart to clear");

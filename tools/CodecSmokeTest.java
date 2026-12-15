@@ -93,6 +93,19 @@ public class CodecSmokeTest {
                 if (files.findAny().isPresent()) throw new AssertionError("Temporary conversion files remain");
             }
             System.out.println("Temporary conversion cleanup passed");
+            // Cancel during the first copied input (not a synthetic assertion alone).
+            var checks = new java.util.concurrent.atomic.AtomicInteger();
+            try {
+                FfmpegDecoder.convert(importedSource, game, () -> checks.incrementAndGet() >= 3);
+                throw new AssertionError("Cancelled conversion unexpectedly completed");
+            } catch (java.io.InterruptedIOException expected) {}
+            try (var files = Files.list(wave.getParent())) {
+                if (files.findAny().isPresent()) throw new AssertionError("Cancelled conversion left temporary files");
+            }
+            // Following conversion must still work; cancellation is per request.
+            Path after = FfmpegDecoder.convertPcm(importedSource, game);
+            Files.delete(after);
+            System.out.println("Cancelled conversion cleanup and subsequent decoder recovery passed");
         } finally {
             try (var files = Files.walk(game)) {
                 for (Path file : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);

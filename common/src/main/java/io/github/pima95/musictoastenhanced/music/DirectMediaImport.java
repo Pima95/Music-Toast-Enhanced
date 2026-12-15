@@ -123,7 +123,8 @@ public final class DirectMediaImport {
                         downloaded += download(track, out, Math.min(SafeMediaUrl.FILE_LIMIT, TOTAL - downloaded), deadline);
                     }
                     if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
-                    try { converted = FfmpegDecoder.convert(new LocalTrackLibrary.Source(input, null), gameDirectory); }
+                    try { converted = FfmpegDecoder.convert(new LocalTrackLibrary.Source(input, null), gameDirectory, deadline); }
+                    catch (FfmpegDecoder.ConversionTimeoutException e) { throw new ImportFailure(Failure.TIMEOUT, 0); }
                     catch (IOException | RuntimeException e) { throw new ImportFailure(Failure.DECODE, 0); }
                     if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
                     double duration;

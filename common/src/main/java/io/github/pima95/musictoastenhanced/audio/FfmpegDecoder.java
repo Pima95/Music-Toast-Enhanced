@@ -10,10 +10,11 @@ import io.github.pima95.musictoastenhanced.music.LocalTrackLibrary;
 /** External, CPU-only converter; independently testable without Minecraft or native OpenAL. */
 public final class FfmpegDecoder {
     private static final long LIMIT = 256L * 1024 * 1024;
-    private static Path session;
+    private static AudioSession session;
+    private static final java.util.concurrent.locks.ReentrantLock CONVERSION = new java.util.concurrent.locks.ReentrantLock(true);
     private static final Object PROCESS_LOCK = new Object();
     private static Process activeProcess;
-    private static boolean shuttingDown;
+    private static volatile boolean shuttingDown;
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             Process running;
@@ -22,19 +23,38 @@ public final class FfmpegDecoder {
                 running = activeProcess;
             }
             stopProcess(running);
+            try {
+                if (CONVERSION.tryLock(5, TimeUnit.SECONDS)) {
+                    try {
+                        // Do not remove files if a decoder may still be using them.
+                        synchronized (PROCESS_LOCK) {
+                            if (activeProcess != null && activeProcess.isAlive()) return;
+                        }
+                        if (session != null && !session.close())
+                            System.getLogger("musictoastenhanced").log(System.Logger.Level.WARNING,
+                                    "Audio session cleanup incomplete; residual files preserved");
+                    } finally { CONVERSION.unlock(); }
+                }
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }, "Music Toast decoder shutdown"));
     }
     private FfmpegDecoder() {}
 
     // One new private directory per JVM, never reuse or sweep someone else's temp files.
     private static Path sessionDirectory() throws IOException {
-        if (session == null) {
-            session = Files.createTempDirectory("mte-audio-session-");
-            session.toFile().deleteOnExit();
-        }
-        if (!Files.isDirectory(session, LinkOption.NOFOLLOW_LINKS))
-            throw new IOException("Audio session directory unavailable");
-        return session;
+        if (session == null) session = new AudioSession(Path.of(System.getProperty("java.io.tmpdir")));
+        return session.directory();
+    }
+
+    public static final class ConversionTimeoutException extends IOException {
+        ConversionTimeoutException() { super("Media conversion deadline exceeded"); }
+    }
+
+    static void checkRequest(Long deadline, java.util.function.BooleanSupplier cancelled) throws IOException {
+        if (shuttingDown || Thread.currentThread().isInterrupted() || cancelled.getAsBoolean())
+            throw new InterruptedIOException("Media preparation cancelled");
+        if (deadline != null && System.nanoTime() - deadline >= 0)
+            throw new ConversionTimeoutException();
     }
 
     private static Process startManaged(ProcessBuilder builder) throws IOException {
@@ -65,15 +85,46 @@ public final class FfmpegDecoder {
     }
 
     public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
-        return convert(source, gameDirectory, false);
+        return convert(source, gameDirectory, false, null, () -> false);
+    }
+
+    public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory, long deadline) throws IOException {
+        return convert(source, gameDirectory, false, deadline, () -> false);
+    }
+
+    public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory,
+                               java.util.function.BooleanSupplier cancelled) throws IOException {
+        return convert(source, gameDirectory, false, null, cancelled);
     }
 
     /** Compatibility fallback: bounded, stereo signed 16-bit PCM, no original media in JVM. */
     public static Path convertPcm(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
-        return convert(source, gameDirectory, true);
+        return convert(source, gameDirectory, true, null, () -> false);
     }
 
-    private static synchronized Path convert(LocalTrackLibrary.Source source, Path gameDirectory, boolean pcm) throws IOException {
+    public static Path convertPcm(LocalTrackLibrary.Source source, Path gameDirectory,
+                                  java.util.function.BooleanSupplier cancelled) throws IOException {
+        return convert(source, gameDirectory, true, null, cancelled);
+    }
+
+    private static Path convert(LocalTrackLibrary.Source source, Path gameDirectory, boolean pcm,
+                                Long deadline, java.util.function.BooleanSupplier cancelled) throws IOException {
+        // Waiting for another conversion must also honor cancellation and the import deadline.
+        boolean locked = false;
+        try {
+            checkRequest(deadline, cancelled);
+            while (!(locked = CONVERSION.tryLock(100, TimeUnit.MILLISECONDS)))
+                checkRequest(deadline, cancelled);
+            checkRequest(deadline, cancelled);
+            return convertLocked(source, gameDirectory, pcm, deadline, cancelled);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("Media preparation interrupted");
+        } finally { if (locked) CONVERSION.unlock(); }
+    }
+
+    private static Path convertLocked(LocalTrackLibrary.Source source, Path gameDirectory, boolean pcm,
+                                      Long requestDeadline, java.util.function.BooleanSupplier cancelled) throws IOException {
         long outputLimit = pcm ? LIMIT : 128L * 1024 * 1024;
         Path input = null, output = null;
         Process process = null;
@@ -82,20 +133,19 @@ public final class FfmpegDecoder {
             String format = format(source.extension());
             // Copy via bounded, checked Source.open; no untrusted filenames passed to the CLI.
             Path workspace = sessionDirectory();
-            input = Files.createTempFile(workspace, "mte-input-", "." + source.extension());
-            input.toFile().deleteOnExit();
+            input = session.create("mte-input-", "." + source.extension());
             try (var in = source.open(); var out = Files.newOutputStream(input)) {
                 byte[] buf = new byte[65536];
                 long total = 0;
                 for (int n; (n = in.read(buf)) >= 0;) {
-                    if (Thread.currentThread().isInterrupted()) throw new IOException("Media preparation interrupted");
+                    checkRequest(requestDeadline, cancelled);
                     total += n;
                     if (total > LIMIT) throw new IOException("Media exceeds 256 MiB");
                     out.write(buf, 0, n);
                 }
             }
-            output = Files.createTempFile(workspace, "mte-audio-", pcm ? ".wav" : ".ogg");
-            output.toFile().deleteOnExit();
+            checkRequest(requestDeadline, cancelled);
+            output = session.create("mte-audio-", pcm ? ".wav" : ".ogg");
             // No shell, no network protocols, only first audio stream, no video output.
             String executable = executable(gameDirectory);
             boolean bundled = BundledFfmpeg.owns(executable);
@@ -115,6 +165,7 @@ public final class FfmpegDecoder {
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.PIPE);
             BundledFfmpeg.configure(builder, executable, workspace);
+            checkRequest(requestDeadline, cancelled);
             process = startManaged(builder);
             process.getOutputStream().close();
             Process running = process;
@@ -131,11 +182,13 @@ public final class FfmpegDecoder {
             reader.start();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
             while (!process.waitFor(200, TimeUnit.MILLISECONDS)) {
+                checkRequest(requestDeadline, cancelled);
                 if (System.nanoTime() - deadline >= 0 || diagnosticLimit.get())
                     throw new IOException("FFmpeg time or diagnostic size limit exceeded");
                 if (!Files.isRegularFile(output, LinkOption.NOFOLLOW_LINKS) || Files.size(output) >= outputLimit)
                     throw new IOException("FFmpeg output size or file type limit exceeded");
             }
+            checkRequest(requestDeadline, cancelled);
             byte[] diagnosticBytes;
             try { diagnosticBytes = diagnosticReader.get(5, TimeUnit.SECONDS); }
             catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
@@ -168,12 +221,16 @@ public final class FfmpegDecoder {
                 if (!Double.isFinite(duration) || duration <= 0 || duration > 7200)
                     throw new IOException("Invalid or oversized decoded audio");
             }
-            output.toFile().deleteOnExit();
+            checkRequest(requestDeadline, cancelled);
             success = true;
             return output;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Media preparation interrupted", e);
+            var failure = new InterruptedIOException("Media preparation interrupted");
+            failure.initCause(e);
+            throw failure;
+        } catch (ConversionTimeoutException | InterruptedIOException e) {
+            throw e;
         } catch (IOException e) {
             throw new IOException("Cannot decode " + source.name() + ": " + e.getMessage()
                     + " (media decoder failure)", e);
@@ -182,22 +239,24 @@ public final class FfmpegDecoder {
             synchronized (PROCESS_LOCK) {
                 if (activeProcess == process && (process == null || !process.isAlive())) activeProcess = null;
             }
-            cleanup(input);
-            if (!success) cleanup(output);
+            if (process == null || !process.isAlive()) {
+                cleanup(input);
+                if (!success) cleanup(output);
+            }
         }
     }
 
     private static void cleanup(Path path) {
         if (path == null) return;
         for (int attempt = 0; attempt < 4; attempt++) {
-            try { Files.deleteIfExists(path); return; }
+            try { if (session != null) session.remove(path); return; }
             catch (IOException e) {
                 try { Thread.sleep(50L * (attempt + 1)); }
                 catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); break; }
             }
         }
         // A transient Windows file lock must not mask conversion success/failure.
-        path.toFile().deleteOnExit();
+        // Keep the path in the bounded current-session registry for orderly shutdown.
     }
 
     public static String format(String extension) throws IOException {

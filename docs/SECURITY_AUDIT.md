@@ -50,3 +50,7 @@ See [SECURITY_VERIFICATION_8I.md](SECURITY_VERIFICATION_8I.md). CI 49506426630 p
 ## Phase 8J — actual TLS handshake fixtures (2026-12-15)
 
 CI 49507577525 passed all three jobs for phase 8I. Maintainer reports almost all local checks performed, without individual results; outstanding local shutdown/import/stability evidence remains open. See [SECURITY_VERIFICATION_8J.md](SECURITY_VERIFICATION_8J.md). Shared production TLS configuration tested using isolated loopback fixtures, public-address selection tests, explicit connected peer check. New CI pending; no high finding closed.
+
+## Phase 8K — cancellation and current-session cleanup (2026-12-15)
+
+CI 49509180380 passed all three jobs for 8J; maintainer reports no errors in local verification. See [SECURITY_VERIFICATION_8K.md](SECURITY_VERIFICATION_8K.md). Interruptible conversion queue, generation-scoped cancellation, shared import deadline during decoder polling, bounded current-session file registry and best-effort orderly shutdown. New CI pending. Old crash directories preserved for explicit review, not blindly deleted. OS-level isolation and native advisory/provenance remain high/open.

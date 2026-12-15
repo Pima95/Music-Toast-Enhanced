@@ -32,12 +32,17 @@ public final class LocalAudio {
     }
 
     public static Prepared prepare(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
+        return prepare(source, gameDirectory, () -> false);
+    }
+
+    public static Prepared prepare(LocalTrackLibrary.Source source, Path gameDirectory,
+                                   java.util.function.BooleanSupplier cancelled) throws IOException {
         // Normalize every input in the bounded separate decoder. Vorbis is preferred,
         // but a valid Ogg container is not proof that the game's JOrbis decoder accepts it.
         Path converted = null;
         Exception vorbisFailure;
         try {
-            converted = FfmpegDecoder.convert(source, gameDirectory);
+            converted = FfmpegDecoder.convert(source, gameDirectory, cancelled);
             double duration;
             try (var in = new BufferedInputStream(Files.newInputStream(converted))) {
                 duration = OggVorbisDuration.read(in);
@@ -52,23 +57,28 @@ public final class LocalAudio {
                 var data = stream.read(4096);
                 if (data == null || !data.hasRemaining()) throw new IOException("Normalized Vorbis is empty");
             }
+            FfmpegDecoder.checkRequest(null, cancelled);
             return result;
         } catch (IOException | RuntimeException e) {
             vorbisFailure = e;
             if (converted != null) Files.deleteIfExists(converted);
+            if (e instanceof InterruptedIOException interrupted) throw interrupted;
+            FfmpegDecoder.checkRequest(null, cancelled);
         }
         // Never feed original bytes to Java Sound. Retry from the checked source
         // using FFmpeg's fixed demuxer and the same resource/protocol restrictions.
         // PCM files exceeding the existing 256 MiB cache-input ceiling are rejected.
         Path wave = null;
         try {
-            wave = FfmpegDecoder.convertPcm(source, gameDirectory);
+            wave = FfmpegDecoder.convertPcm(source, gameDirectory, cancelled);
             var result = pcm(source, wave);
+            FfmpegDecoder.checkRequest(null, cancelled);
             io.github.pima95.musictoastenhanced.MusicToastEnhanced.LOGGER.info(
                     "Local audio prepared using bounded PCM compatibility fallback");
             return result;
         } catch (IOException | RuntimeException e) {
             if (wave != null) Files.deleteIfExists(wave);
+            if (e instanceof InterruptedIOException interrupted) throw interrupted;
             var failure = new IOException("Vorbis preparation failed (" + vorbisFailure.getClass().getSimpleName()
                     + "); PCM fallback failed (" + e.getMessage() + ")", e);
             failure.addSuppressed(vorbisFailure);
