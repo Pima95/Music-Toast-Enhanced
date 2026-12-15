@@ -185,6 +185,11 @@ subprojects {
             def helper = rootProject.file(candidate ? 'build/windows-isolation/MteDecoderBroker.exe' : 'build/windows-isolation/AppContainerProbe.exe').canonicalFile
             if (!helper.isFile() || helper.length() > 16L * 1024 * 1024) throw new GradleException('Trusted local development helper missing or too large')
             def sha = java.security.MessageDigest.getInstance('SHA-256').digest(helper.bytes).encodeHex().toString()
+            // On a maintainer's machine, compare with the hash from the trusted
+            // candidate job rather than trusting a freshly computed local hash.
+            def expected = providers.gradleProperty('windowsHelperExpectedSha256').orNull
+            if (expected != null && (!expected.matches('[0-9a-f]{64}') || expected != sha))
+                throw new GradleException('Windows helper does not match the explicitly expected SHA-256')
             systemProperty 'musictoastenhanced.windowsHelper', helper.absolutePath
             systemProperty 'musictoastenhanced.windowsHelperSha256', sha
         }
@@ -196,6 +201,19 @@ subprojects {
         classpath = sourceSets.musicChecks.runtimeClasspath
         mainClass = 'WindowsIsolationCancellationTest'
         args rootProject.file('build/windows-isolation/AppContainerProbe.exe').absolutePath
+    }
+    // CI-only abrupt broker exit experiment; leaves isolated test residue.
+    tasks.register('windowsIsolationForcedExitTest', JavaExec) {
+        group = 'verification'
+        description = 'Verify job kill-on-close when a synthetic native broker is forcibly stopped (disposable runner only)'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'WindowsIsolationCancellationTest'
+        args rootProject.file('build/windows-isolation/AppContainerProbe.exe').absolutePath, '--force-crash'
+        doFirst {
+            if (System.getenv('GITHUB_ACTIONS') != 'true')
+                throw new GradleException('Forced exit fixture is restricted to disposable GitHub Actions runners')
+        }
     }
     // Explicit isolated Linux fixture; not silently skipped by the task.
     tasks.register('decoderIsolationTest', JavaExec) {

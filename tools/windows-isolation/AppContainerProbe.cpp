@@ -558,6 +558,8 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
         std::cout << "AppContainer token, exact single job member, child creation prohibition and configured limits verified before resume" << std::endl;
         if (monitoredOutput) checkBrokerInput();
         require(ResumeThread(thread.value) != static_cast<DWORD>(-1), "resume isolated child");
+        if (liveCancellationProbe)
+            std::cout << "Synthetic live probe PID=" << process.dwProcessId << std::endl;
         if (holdMarker) {
             // Confirm the child has reached the long-running hold branch and is alive.
             // Kill-on-close does not specify a particular process exit code.

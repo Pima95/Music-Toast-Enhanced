@@ -108,6 +108,9 @@ jobs:
       - name: Verify live native child cancellation and native fixture cleanup
         shell: pwsh
         run: .\gradlew.bat :fabric:windowsIsolationCancellationTest --no-daemon
+      - name: Verify forced broker exit terminates the isolated child
+        shell: pwsh
+        run: .\gradlew.bat :fabric:windowsIsolationForcedExitTest --no-daemon
   windows-broker-candidate:
     runs-on: windows-latest
     timeout-minutes: 12
