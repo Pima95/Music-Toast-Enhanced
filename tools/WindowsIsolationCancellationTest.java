@@ -46,8 +46,17 @@ public final class WindowsIsolationCancellationTest {
             }
             if (marker == null || !broker.isAlive())
                 throw new AssertionError("Native hold fixture not ready");
-            children = broker.descendants().filter(ProcessHandle::isAlive).toList();
-            if (children.size() != 1) throw new AssertionError("Expected one live isolated child");
+            // AppContainer processes may be omitted by the Java/OS snapshot.
+            // The marker proves the child reached the hold branch; the broker
+            // owns its native process handle and verifies termination directly.
+            try {
+                children = broker.descendants().filter(ProcessHandle::isAlive).toList();
+            } catch (SecurityException unavailable) {
+                System.out.println("Java descendant enumeration unavailable");
+            }
+            if (children.size() > 1) throw new AssertionError("Unexpected additional live child");
+            if (children.isEmpty())
+                System.out.println("Java did not enumerate isolated child; require native handle evidence");
             broker.getOutputStream().close();
             if (!broker.waitFor(10, TimeUnit.SECONDS) || broker.exitValue() != 42)
                 throw new AssertionError("Broker did not acknowledge cooperative cancellation");
@@ -56,7 +65,8 @@ public final class WindowsIsolationCancellationTest {
             if (Files.size(log) > 65536) throw new AssertionError("Unexpected test log size");
             String evidence = Files.readString(log);
             System.out.print(evidence);
-            if (!evidence.contains("Live AppContainer child terminated on broker stdin EOF; native fixture removed")
+            if (!evidence.contains("Native child handle signaled after job close; exit code=")
+                    || !evidence.contains("Live AppContainer child terminated on broker stdin EOF; native fixture removed")
                     || evidence.contains("cleanup failed") || evidence.contains("preserved after")
                     || evidence.contains("NOT VERIFIED"))
                 throw new AssertionError("Native cancellation or profile cleanup not confirmed");
@@ -64,7 +74,7 @@ public final class WindowsIsolationCancellationTest {
                 if (!paths.toList().equals(List.of(log))) throw new AssertionError("Native test directory residue");
             }
             clean = true;
-            System.out.println("Java-to-native cancellation: live child exit, native directory cleanup and profile cleanup call confirmed");
+            System.out.println("Java-to-native cancellation: native handle exit, native directory cleanup and profile cleanup call confirmed");
         } finally {
             if (broker != null && broker.isAlive()) {
                 try { broker.getOutputStream().close(); } catch (java.io.IOException ignored) {}

@@ -543,6 +543,11 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
         // child has exited. Preserve the error if cleanup cannot be confirmed.
         require(WaitForSingleObject(childProcess.value, 5000) == WAIT_OBJECT_0,
             "isolated child termination after failure");
+        DWORD exitCode = STILL_ACTIVE;
+        require(GetExitCodeProcess(childProcess.value, &exitCode), "read terminated child status");
+        // A signaled process handle is the authoritative termination observation;
+        // the numeric exit code alone is not a reliable lifetime test.
+        std::cout << "Native child handle signaled after job close; exit code=" << exitCode << std::endl;
         throw;
     }
 }
