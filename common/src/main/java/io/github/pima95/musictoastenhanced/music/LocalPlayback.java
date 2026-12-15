@@ -218,7 +218,12 @@ public final class LocalPlayback {
         TRACKS.put(sound.getPath(), track);
         MusicToastEnhanced.LOGGER.info("Local music prepared: pack={}, file={}, title={}, method={}",
                 pack, source.name(), title, audio.converted().getFileName().toString().startsWith("mte-native-")
-                        ? (audio.vorbis() ? "native Vorbis" : "native PCM") : "FFmpeg");
+                        ? (audio.vorbis() ? "native Vorbis" : "native PCM")
+                        : switch (System.getProperty("musictoastenhanced.decoderIsolation", "compatibility")) {
+                            case "windows-appcontainer" -> "FFmpeg (Windows AppContainer requested)";
+                            case "linux-bwrap" -> "FFmpeg (Linux Bubblewrap requested)";
+                            default -> "FFmpeg";
+                        });
         return track;
     }
 
