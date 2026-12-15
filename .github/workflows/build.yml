@@ -108,9 +108,20 @@ jobs:
       - name: Verify live native child cancellation and native fixture cleanup
         shell: pwsh
         run: .\gradlew.bat :fabric:windowsIsolationCancellationTest --no-daemon
+  windows-broker-candidate:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
       - name: Compile conversion-only Windows broker candidate
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force build\windows-isolation | Out-Null
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw 'MSVC not available' }
@@ -140,7 +151,7 @@ jobs:
           if ($headers -notmatch 'CF Instrumented' -or $headers -notmatch 'FID table present') { throw 'CFG instrumentation not confirmed' }
           Write-Host 'Broker PE verified: x64, CFG, DEP compatibility, dynamic base and high-entropy ASLR'
           $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $candidate.FullName).Hash.ToLowerInvariant()
-          @("commit=$env:GITHUB_SHA", "architecture=windows-x86_64", "sha256=$sha", "bytes=$($candidate.Length)", "build=runtime-only; MSVC /O2 /Gy /GS /guard:cf", "status=development candidate; not signed or released") | Set-Content -Encoding utf8 build/windows-isolation/broker-manifest.txt
+          @("commit=$env:GITHUB_SHA", "architecture=windows-x86_64", "sha256=$sha", "bytes=$($candidate.Length)", "build=runtime-only; MSVC /O2 /Gy /GS /guard:cf", "status=development candidate; not signed or released; live cancellation is a separate required gate") | Set-Content -Encoding utf8 build/windows-isolation/broker-manifest.txt
       - name: Reject all test entry points in candidate
         shell: pwsh
         run: |

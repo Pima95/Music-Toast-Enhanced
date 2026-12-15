@@ -433,15 +433,54 @@ static void checkOutput(const fs::path& path, std::uintmax_t limit) {
 // Query the exact job created by this broker, not a system-wide parent-PID
 // snapshot (which can include unrelated or OS-managed processes).
 static bool onlyExpectedJobMember(HANDLE job, DWORD expectedPid) {
-    JOBOBJECT_BASIC_PROCESS_ID_LIST members{};
+    // Use a bounded buffer large enough to diagnose unexpected members rather
+    // than losing the actual count to ERROR_MORE_DATA in a one-PID buffer.
+    constexpr DWORD capacity = 64;
+    struct MemberBuffer {
+        DWORD assigned;
+        DWORD listed;
+        ULONG_PTR ids[capacity];
+    } members{};
     JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
-    return QueryInformationJobObject(job, JobObjectBasicProcessIdList, &members, sizeof(members), nullptr)
-        && members.NumberOfAssignedProcesses == 1
-        && members.NumberOfProcessIdsInList == 1
-        && members.ProcessIdList[0] == static_cast<ULONG_PTR>(expectedPid)
-        && QueryInformationJobObject(job, JobObjectBasicAccountingInformation,
-            &accounting, sizeof(accounting), nullptr)
-        && accounting.ActiveProcesses == 1 && accounting.TotalProcesses == 1;
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+    BOOL listOk = QueryInformationJobObject(job, JobObjectBasicProcessIdList, &members, sizeof(members), nullptr);
+    DWORD listError = listOk ? ERROR_SUCCESS : GetLastError();
+    BOOL accountOk = QueryInformationJobObject(job, JobObjectBasicAccountingInformation,
+        &accounting, sizeof(accounting), nullptr);
+    DWORD accountError = accountOk ? ERROR_SUCCESS : GetLastError();
+    BOOL limitsOk = QueryInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits), nullptr);
+    DWORD limitsError = limitsOk ? ERROR_SUCCESS : GetLastError();
+    bool exact = listOk && accountOk && limitsOk
+        && members.assigned == 1 && members.listed == 1
+        && members.ids[0] == static_cast<ULONG_PTR>(expectedPid)
+        && accounting.ActiveProcesses == 1 && accounting.TotalProcesses == 1
+        && (limits.BasicLimitInformation.LimitFlags & JOB_OBJECT_LIMIT_ACTIVE_PROCESS)
+        && limits.BasicLimitInformation.ActiveProcessLimit == 1;
+    if (!exact) {
+        std::cerr << "Job membership mismatch: expected PID=" << expectedPid
+            << " assigned=" << members.assigned << " listed=" << members.listed
+            << " listError=" << listError << " active=" << accounting.ActiveProcesses
+            << " total=" << accounting.TotalProcesses << " terminated=" << accounting.TotalTerminatedProcesses
+            << " accountingError=" << accountError << " activeLimit=" << limits.BasicLimitInformation.ActiveProcessLimit
+            << " flags=" << limits.BasicLimitInformation.LimitFlags << " limitsError=" << limitsError << "\n";
+        // Never open or manipulate processes outside the exact job list. Only
+        // log executable basenames for bounded diagnostics, not full paths.
+        if (listOk) for (DWORD i = 0; i < std::min(capacity, members.listed); ++i) {
+            if (members.ids[i] > MAXDWORD) continue;
+            DWORD pid = static_cast<DWORD>(members.ids[i]);
+            Handle member(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+            wchar_t image[1024]{};
+            DWORD length = 1024;
+            BOOL inJob = FALSE;
+            if (member.valid() && IsProcessInJob(member.value, job, &inJob) && inJob
+                    && QueryFullProcessImageNameW(member.value, 0, image, &length)) {
+                std::wcerr << L"Job member PID=" << pid << L" image=" << fs::path(image).filename().wstring() << L"\n";
+            } else {
+                std::cerr << "Job member PID=" << pid << " image unavailable\n";
+            }
+        }
+    }
+    return exact;
 }
 static void launch(const Profile& profile, const fs::path& executable, std::wstring args,
                    const fs::path* holdMarker = nullptr, SIZE_T memoryLimit = decoderMemoryLimit,
