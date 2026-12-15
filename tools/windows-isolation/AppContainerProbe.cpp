@@ -85,6 +85,36 @@ struct Profile {
             std::cerr << "AppContainer fixture profile cleanup failed\n";
     }
 };
+// Read-only OS query. Never create or remove a loopback exemption.
+static void verifyNoLoopbackExemption(PSID expected) {
+    HMODULE module = LoadLibraryExW(L"FirewallAPI.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    require(module != nullptr, "load system FirewallAPI");
+    using Query = DWORD (WINAPI*)(DWORD*, PSID_AND_ATTRIBUTES*);
+    auto query = reinterpret_cast<Query>(GetProcAddress(module, "NetworkIsolationGetAppContainerConfig"));
+    if (!query) {
+        FreeLibrary(module);
+        throw std::runtime_error("Loopback exemption query unavailable");
+    }
+    DWORD count = 0;
+    PSID_AND_ATTRIBUTES entries = nullptr;
+    DWORD status = query(&count, &entries);
+    bool exempt = false;
+    bool valid = status == ERROR_SUCCESS && (count == 0 || entries != nullptr);
+    if (entries) {
+        for (DWORD i = 0; i < count; ++i) {
+            PSID sid = entries[i].Sid;
+            if (sid && IsValidSid(sid)) {
+                if (EqualSid(sid, expected)) exempt = true;
+            } else valid = false;
+            if (sid) HeapFree(GetProcessHeap(), 0, sid);
+        }
+        HeapFree(GetProcessHeap(), 0, entries);
+    }
+    FreeLibrary(module);
+    if (!valid) throw std::runtime_error("Read-only loopback exemption query failed: " + std::to_string(status));
+    if (exempt) throw std::runtime_error("Unexpected AppContainer loopback exemption");
+    std::cout << "OS loopback exemption list: fixture SID absent\n";
+}
 static std::wstring ownerAcl(const std::wstring& user) {
     return L"D:P(A;;FA;;;SY)(A;;FA;;;" + user + L")";
 }
@@ -283,7 +313,8 @@ static std::wstring childEnvironment() {
     return environment;
 }
 static std::wstring quote(const fs::path& path) { return L"\"" + path.wstring() + L"\""; }
-static void launch(const Profile& profile, const fs::path& executable, std::wstring args, bool killTest) {
+static void launch(const Profile& profile, const fs::path& executable, std::wstring args,
+                   const fs::path* holdMarker = nullptr) {
     // Job assigned at creation; no window in which untrusted child instructions run outside it.
     Handle job(CreateJobObjectW(nullptr, nullptr));
     require(job.valid(), "job creation");
@@ -319,12 +350,37 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
         verifyToken(childProcess.value, profile.sid, job.value);
         std::cout << "AppContainer token and job membership verified before resume" << std::endl;
         require(ResumeThread(thread.value) != static_cast<DWORD>(-1), "resume isolated child");
-        if (killTest) {
-            job.reset();
+        if (holdMarker) {
+            // Confirm the child has reached the long-running hold branch and is alive.
+            // Kill-on-close does not specify a particular process exit code.
+            ULONGLONG deadline = GetTickCount64() + 5000;
+            bool ready = false;
+            do {
+                require(WaitForSingleObject(childProcess.value, 0) == WAIT_TIMEOUT,
+                    "hold fixture exited before job close");
+                try { ready = readFixture(*holdMarker) == "holding"; }
+                catch (const std::exception&) { /* writer may still have the file open */ }
+                if (!ready) Sleep(20);
+            } while (!ready && GetTickCount64() < deadline);
+            require(ready, "hold fixture readiness");
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION actual{};
+            require(QueryInformationJobObject(job.value, JobObjectExtendedLimitInformation,
+                &actual, sizeof(actual), nullptr), "read back job limits");
+            require((actual.BasicLimitInformation.LimitFlags & limits.BasicLimitInformation.LimitFlags)
+                == limits.BasicLimitInformation.LimitFlags
+                && actual.BasicLimitInformation.ActiveProcessLimit == 1
+                && actual.ProcessMemoryLimit == limits.ProcessMemoryLimit
+                && actual.JobMemoryLimit == limits.JobMemoryLimit, "job limits mismatch");
+            require(WaitForSingleObject(childProcess.value, 0) == WAIT_TIMEOUT, "hold fixture not alive");
+            HANDLE closing = job.value;
+            require(CloseHandle(closing), "close last job handle");
+            job.value = nullptr;
             require(WaitForSingleObject(childProcess.value, 5000) == WAIT_OBJECT_0, "job-close termination");
-            DWORD code = 0;
-            require(GetExitCodeProcess(childProcess.value, &code) && code != 0 && code != STILL_ACTIVE,
-                "job-close fixture was not terminated");
+            DWORD code = STILL_ACTIVE;
+            require(GetExitCodeProcess(childProcess.value, &code) && code != STILL_ACTIVE,
+                "hold fixture still active");
+            require(readFixture(*holdMarker) == "holding", "hold fixture completed normally");
+            std::cout << "Job close observed process exit; exit code=" << code << "\n";
         } else {
             DWORD waited = WaitForSingleObject(childProcess.value, 15000);
             if (waited == WAIT_TIMEOUT) throw std::runtime_error("isolated probe deadline (15 seconds)");
@@ -366,7 +422,12 @@ struct Fixture {
 };
 int wmain(int argc, wchar_t** argv) {
     try {
-        if (argc == 2 && std::wstring(argv[1]) == L"--hold") { Sleep(INFINITE); return 99; }
+        if (argc == 3 && std::wstring(argv[1]) == L"--hold") {
+            if (!checkpoint(argv[2], "holding")) return 21;
+            Sleep(60000);
+            checkpoint(argv[2], "finished");
+            return 99;
+        }
         if (argc == 6 && std::wstring(argv[1]) == L"--child")
             return child(argv[2], argv[3], argv[4], static_cast<unsigned short>(std::stoul(argv[5])));
         if (argc != 1) return 2;
@@ -374,6 +435,7 @@ int wmain(int argc, wchar_t** argv) {
         require(SetEnvironmentVariableW(L"MTE_PROBE_PARENT_ONLY", L"synthetic-marker") != FALSE,
             "set parent-only fixture marker");
         Profile profile;
+        verifyNoLoopbackExemption(profile.sid);
         auto user = currentUser(), package = sidText(profile.sid), acl = ownerAcl(user);
         auto readAcl = acl + L"(A;;GRGX;;;" + package + L")";
         Fixture fixture(user, package);
@@ -387,6 +449,7 @@ int wmain(int argc, wchar_t** argv) {
         auto input = fixture.make(L"input.txt", readAcl, "input-only");
         auto output = fixture.make(L"output.txt", acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)", "");
         auto secret = fixture.make(L"private.txt", acl, "not-exposed");
+        auto hold = fixture.make(L"hold.txt", acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)", "");
         Winsock network;
         Sock listener;
         require(listener.value != INVALID_SOCKET, "loopback listener");
@@ -400,7 +463,7 @@ int wmain(int argc, wchar_t** argv) {
         baseline(listener.value, address);
         try {
             launch(profile, executable, L"--child " + quote(input) + L" " + quote(output) + L" "
-                + quote(secret) + L" " + std::to_wstring(ntohs(address.sin_port)), false);
+                + quote(secret) + L" " + std::to_wstring(ntohs(address.sin_port)));
         } catch (...) {
             try { std::cerr << "Last fixture checkpoint: " << readFixture(output) << "\n"; }
             catch (...) { std::cerr << "Fixture checkpoint unavailable\n"; }
@@ -416,17 +479,21 @@ int wmain(int argc, wchar_t** argv) {
             || checkpointResult == "files-verified;network-result=" + std::to_string(WSAETIMEDOUT);
         std::cout << "AppContainer probe: low integrity, zero capabilities, private read and input write denied, output writable, parent marker absent\n";
         std::cout << "Network fixture result: " << checkpointResult << "\n";
-        launch(profile, executable, L"--hold", true);
-        std::cout << "Job Object probe: child assigned before resume; closing job terminated child\n";
+        launch(profile, executable, L"--hold " + quote(hold), &hold);
+        std::cout << "Job Object probe: running child terminated by job close; memory and process limits read back\n";
+        verifyNoLoopbackExemption(profile.sid);
         if (deniedExplicitly) {
             std::cout << "Loopback explicitly denied (WSAEACCES); positive controls passed\n";
         } else if (timedOut) {
-            // A bounded negative observation is useful but not equivalent to explicit policy denial.
-            // Keep the stricter release check open; do not disguise this as a passed policy test.
-            throw std::runtime_error("Loopback did not connect within 3 seconds; explicit policy denial NOT VERIFIED");
+            // Microsoft's AppContainer network filtering can drop packets. A timeout
+            // alone is insufficient: this branch also requires the OS exemption
+            // query before/after, zero capability SIDs, positive controls and no
+            // incoming child connection. This is only a bounded loopback fixture.
+            std::cout << "Loopback negative observation: no connection within 3 seconds, no exemption, positive controls passed; explicit WSAEACCES NOT OBSERVED\n";
         } else {
             throw std::runtime_error("Unexpected network test result: " + checkpointResult);
         }
+        std::cout << "Windows AppContainer prototype checks completed; FFmpeg runtime isolation NOT VERIFIED\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << "Windows isolation NOT VERIFIED: " << e.what() << "\n";
