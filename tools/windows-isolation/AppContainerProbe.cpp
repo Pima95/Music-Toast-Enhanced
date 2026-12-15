@@ -11,6 +11,7 @@
 #include <aclapi.h>
 #include <objbase.h>
 #include <filesystem>
+#include <algorithm>
 #include <cwctype>
 #include <iostream>
 #include <stdexcept>
@@ -247,13 +248,13 @@ static int child(const fs::path& input, const fs::path& output, const fs::path& 
 struct Attributes {
     std::vector<BYTE> storage;
     LPPROC_THREAD_ATTRIBUTE_LIST value = nullptr;
-    Attributes() {
+    explicit Attributes(DWORD count = 2) {
         SIZE_T bytes = 0;
-        InitializeProcThreadAttributeList(nullptr, 2, 0, &bytes);
+        InitializeProcThreadAttributeList(nullptr, count, 0, &bytes);
         require(bytes > 0, "attribute list size");
         storage.resize(bytes);
         auto list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
-        require(InitializeProcThreadAttributeList(list, 2, 0, &bytes), "attribute list");
+        require(InitializeProcThreadAttributeList(list, count, 0, &bytes), "attribute list");
         value = list;
     }
     ~Attributes() { if (value) DeleteProcThreadAttributeList(value); }
@@ -343,8 +344,70 @@ static int memoryChild(const fs::path& marker) {
     if (tryCommit(8 * MiB) != ERROR_SUCCESS) return 24;
     return checkpoint(marker, "commit-denied=" + std::to_string(refused)) ? 0 : 25;
 }
+// Optional diagnostic channel, inherited only through the explicit Win32 handle
+// list. The trusted launcher alone reads stderr; the child gets no host console,
+// input stream, job handle, or pipe read end. Do not write unbounded logs to disk.
+struct DiagnosticLimit : std::runtime_error {
+    DiagnosticLimit() : std::runtime_error("Isolated diagnostic limit exceeded") {}
+};
+struct ChildExit : std::runtime_error {
+    DWORD code;
+    std::string diagnostic;
+    ChildExit(DWORD c, const std::string& data)
+        : std::runtime_error("isolated child rejected a check, exit " + std::to_string(c)),
+          code(c), diagnostic(data) {}
+};
+struct DiagnosticPipe {
+    static constexpr size_t limit = 65536;
+    Handle reader, writer, nullIn, nullOut;
+    std::string data;
+    bool closed = false;
+    explicit DiagnosticPipe(bool enabled) {
+        if (!enabled) return;
+        SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+        require(CreatePipe(&reader.value, &writer.value, &inherit, 4096), "create stderr pipe");
+        require(SetHandleInformation(reader.value, HANDLE_FLAG_INHERIT, 0), "protect stderr read end");
+        nullIn.value = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            &inherit, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        nullOut.value = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            &inherit, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        require(nullIn.valid() && nullOut.valid(), "open isolated null streams");
+    }
+    void drain() {
+        if (!reader.valid() || closed) return;
+        char buffer[4096];
+        for (;;) {
+            DWORD available = 0;
+            if (!PeekNamedPipe(reader.value, nullptr, 0, nullptr, &available, nullptr)) {
+                if (GetLastError() == ERROR_BROKEN_PIPE) { closed = true; return; }
+                require(false, "peek isolated diagnostics");
+            }
+            if (!available) return;
+            // Consume no more than one extra byte beyond the limit; reject on overflow.
+            DWORD wanted = static_cast<DWORD>(std::min<size_t>(
+                std::min<size_t>(available, sizeof(buffer)), limit - data.size() + 1));
+            DWORD read = 0;
+            if (!ReadFile(reader.value, buffer, wanted, &read, nullptr)) {
+                if (GetLastError() == ERROR_BROKEN_PIPE) { closed = true; return; }
+                require(false, "read isolated diagnostics");
+            }
+            if (!read) return;
+            if (read > limit - data.size()) throw DiagnosticLimit();
+            data.append(buffer, read);
+        }
+    }
+};
+static std::string safeDiagnostic(std::string value) {
+    if (value.size() > 4096) value.resize(4096);
+    for (char& ch : value) {
+        unsigned char c = static_cast<unsigned char>(ch);
+        if (c < 32 || c >= 127) ch = ' ';
+    }
+    return value;
+}
 static void launch(const Profile& profile, const fs::path& executable, std::wstring args,
-                   const fs::path* holdMarker = nullptr, SIZE_T memoryLimit = decoderMemoryLimit) {
+                   const fs::path* holdMarker = nullptr, SIZE_T memoryLimit = decoderMemoryLimit,
+                   std::string* diagnostic = nullptr) {
     // Job assigned at creation; no window in which untrusted child instructions run outside it.
     Handle job(CreateJobObjectW(nullptr, nullptr));
     require(job.valid(), "job creation");
@@ -356,7 +419,8 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     limits.JobMemoryLimit = limits.ProcessMemoryLimit;
     require(SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)),
         "job limits");
-    Attributes attributes;
+    DiagnosticPipe pipe(diagnostic != nullptr);
+    Attributes attributes(diagnostic ? 3 : 2);
     SECURITY_CAPABILITIES capabilities{};
     capabilities.AppContainerSid = profile.sid;
     require(UpdateProcThreadAttribute(attributes.value, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
@@ -367,15 +431,27 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     STARTUPINFOEXW startup{};
     startup.StartupInfo.cb = sizeof(startup);
     startup.lpAttributeList = attributes.value;
+    HANDLE childHandles[] = {pipe.nullIn.value, pipe.nullOut.value, pipe.writer.value};
+    if (diagnostic) {
+        require(UpdateProcThreadAttribute(attributes.value, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+            childHandles, sizeof(childHandles), nullptr, nullptr), "diagnostic handle allowlist");
+        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        startup.StartupInfo.hStdInput = childHandles[0];
+        startup.StartupInfo.hStdOutput = childHandles[1];
+        startup.StartupInfo.hStdError = childHandles[2];
+    }
     PROCESS_INFORMATION process{};
     auto command = quote(executable) + L" " + args;
     // Explicit, sorted allowlist; no inherited handles or arbitrary parent environment.
     auto environment = childEnvironment();
-    require(CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE,
+    require(CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, diagnostic ? TRUE : FALSE,
         EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
         environment.data(), executable.parent_path().c_str(), &startup.StartupInfo, &process),
         "create AppContainer process");
     Handle childProcess(process.hProcess), thread(process.hThread);
+    pipe.writer.reset(); // no writer retained by the trusted parent
+    pipe.nullIn.reset();
+    pipe.nullOut.reset();
     try {
         verifyToken(childProcess.value, profile.sid, job.value);
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION actual{};
@@ -412,12 +488,23 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
             require(readFixture(*holdMarker) == "holding", "hold fixture completed normally");
             std::cout << "Job close observed process exit; exit code=" << code << "\n";
         } else {
-            DWORD waited = WaitForSingleObject(childProcess.value, 15000);
-            if (waited == WAIT_TIMEOUT) throw std::runtime_error("isolated probe deadline (15 seconds)");
-            require(waited == WAIT_OBJECT_0, "wait for isolated child");
+            ULONGLONG deadline = GetTickCount64() + 15000;
+            for (;;) {
+                pipe.drain();
+                DWORD waited = WaitForSingleObject(childProcess.value, 50);
+                if (waited == WAIT_OBJECT_0) break;
+                require(waited == WAIT_TIMEOUT, "wait for isolated child");
+                if (GetTickCount64() >= deadline)
+                    throw std::runtime_error("isolated probe deadline (15 seconds)");
+            }
+            pipe.drain();
+            if (diagnostic) {
+                require(pipe.closed, "isolated stderr writer still open after exit");
+                *diagnostic = pipe.data;
+            }
             DWORD code = 0;
             require(GetExitCodeProcess(childProcess.value, &code), "probe exit status");
-            if (code != 0) throw std::runtime_error("isolated child rejected a check, exit " + std::to_string(code));
+            if (code != 0) throw ChildExit(code, pipe.data);
         }
     } catch (...) {
         // Closing the non-inherited last job handle kills members; wait before touching fixtures.
@@ -514,8 +601,26 @@ static int codecProbe(const fs::path& bundled, const fs::path& testRoot) {
         args += pcm ? L" -c:a pcm_s16le -threads 1 -f wav"
                     : L" -c:a vorbis -strict -2 -q:a 5 -threads 1 -f ogg";
         args += L" -fs 8388608 " + quote(output);
-        launch(profile, executable, args);
+        std::string diagnostic;
+        try {
+            launch(profile, executable, args, nullptr, decoderMemoryLimit, &diagnostic);
+        } catch (const ChildExit& e) {
+            // Fixed synthetic fixtures only. Avoid emitting raw control sequences.
+            std::cerr << "Isolated FFmpeg error: " << safeDiagnostic(e.diagnostic) << "\n";
+            throw;
+        }
     };
+    auto invalid = fixture.make(L"invalid.ogg", readAcl, "not an audio stream");
+    auto rejectedOutput = fixture.make(L"invalid-output.wav", writeAcl, "");
+    bool rejected = false;
+    try {
+        convert(invalid, rejectedOutput, L"ogg", true);
+    } catch (const ChildExit& e) {
+        rejected = e.code != 0 && !e.diagnostic.empty();
+    }
+    require(rejected && fs::file_size(rejectedOutput) == 0,
+        "invalid isolated media must fail with captured diagnostics and no output");
+    std::cout << "Bundled FFmpeg rejected invalid OGG inside AppContainer; bounded stderr captured\n";
     fs::path lastOgg;
     for (const std::wstring extension : {L"mp3", L"mp4", L"mov"}) {
         auto filename = L"input." + extension;
@@ -551,6 +656,29 @@ int wmain(int argc, wchar_t** argv) {
             Sleep(60000);
             checkpoint(argv[2], "finished");
             return 99;
+        }
+        if (argc == 2 && std::wstring(argv[1]) == L"--diagnostic-child") {
+            HANDLE error = GetStdHandle(STD_ERROR_HANDLE);
+            const char marker[] = "MTE isolated diagnostic";
+            DWORD written = 0;
+            if (!WriteFile(error, marker, sizeof(marker) - 1, &written, nullptr)
+                    || written != sizeof(marker) - 1) return 26;
+            // stdin is NUL, not the broker's input pipe.
+            char byte = 0;
+            DWORD received = 1;
+            if (!ReadFile(GetStdHandle(STD_INPUT_HANDLE), &byte, 1, &received, nullptr)
+                    || received != 0) return 27;
+            return 28; // deliberate nonzero result
+        }
+        if (argc == 2 && std::wstring(argv[1]) == L"--diagnostic-overflow") {
+            char buffer[4096];
+            for (char& ch : buffer) ch = 'x';
+            for (unsigned i = 0; i < 17; ++i) {
+                DWORD written = 0;
+                if (!WriteFile(GetStdHandle(STD_ERROR_HANDLE), buffer, sizeof(buffer), &written, nullptr)
+                        || written != sizeof(buffer)) return 29;
+            }
+            return 30;
         }
         if (argc == 3 && std::wstring(argv[1]) == L"--memory-child") return memoryChild(argv[2]);
         if (argc == 6 && std::wstring(argv[1]) == L"--child")
@@ -624,6 +752,23 @@ int wmain(int argc, wchar_t** argv) {
         require(tryCommit(fixtureOversizeCommit) == ERROR_SUCCESS, "host commit positive control after");
         std::cout << "Job memory enforcement: 8 MiB allocation succeeded before and after denied 160 MiB request in 128 MiB job; "
             << memoryResult << "; host positive controls passed\n";
+        std::string diagnostics;
+        bool diagnosticVerified = false;
+        try {
+            launch(profile, executable, L"--diagnostic-child", nullptr, decoderMemoryLimit, &diagnostics);
+        } catch (const ChildExit& e) {
+            diagnosticVerified = e.code == 28 && e.diagnostic == "MTE isolated diagnostic"
+                && diagnostics == e.diagnostic;
+        }
+        require(diagnosticVerified, "isolated diagnostic transport or exit status");
+        bool overflowVerified = false;
+        try {
+            launch(profile, executable, L"--diagnostic-overflow", nullptr, decoderMemoryLimit, &diagnostics);
+        } catch (const DiagnosticLimit&) {
+            overflowVerified = true;
+        }
+        require(overflowVerified, "isolated diagnostic overflow must terminate request");
+        std::cout << "AppContainer diagnostic tests: NUL stdin, exact stderr and failure status, 64 KiB overflow rejected\n";
         verifyNoLoopbackExemption(profile.sid);
         if (deniedExplicitly) {
             std::cout << "Loopback explicitly denied (WSAEACCES); positive controls passed\n";
