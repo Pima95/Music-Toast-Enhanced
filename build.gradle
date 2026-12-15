@@ -123,6 +123,16 @@ subprojects {
             languageVersion = JavaLanguageVersion.of(21)
         }
     }
+    // Explicit, read-only remote metadata check; never part of ordinary builds.
+    tasks.register('decoderPublisherCheck', JavaExec) {
+        group = 'verification'
+        description = 'Compare observed decoder hashes to Maven Central HTTPS sidecars'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'DecoderPublisherCheck'
+        args rootProject.file('common/src/main/resources/mte-decoder/archive-sha256.properties').absolutePath,
+                rootProject.file('decoder-publisher-check.tsv').absolutePath
+    }
     tasks.register('bundledCodecTest', JavaExec) {
         group = 'verification'
         description = 'Decode real MP3/MP4/MOV using only packaged FFmpeg'

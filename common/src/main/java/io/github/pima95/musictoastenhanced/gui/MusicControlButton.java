@@ -83,15 +83,19 @@ final class MusicControlButton extends AbstractButton {
         };
         // Same 8x8 canvas for each glyph, with at least two empty pixels inside the frame.
         // Merge adjacent pixels in each row; identical silhouette and colors, fewer GUI submissions.
-        for (int j = 0; j < 8; j++) {
+        for (int j = 0; j < 8;) {
             int color = !active ? 0xFF797F79 : j == 0 ? 0xFFF5F7EF : j == 7 ? 0xFFA6B0A7 : 0xFFE5E9E5;
+            int endRow = j + 1;
+            while (endRow < 8 && glyph[j].equals(glyph[endRow])
+                    && (!active || (j > 0 && endRow < 7))) endRow++;
             int i = 0;
             while (i < 8) {
                 if (glyph[j].charAt(kind == Kind.NEXT ? 7 - i : i) != '#') { i++; continue; }
                 int start = i++;
                 while (i < 8 && glyph[j].charAt(kind == Kind.NEXT ? 7 - i : i) == '#') i++;
-                g.fill(x + 4 + start, y + 4 + j, x + 4 + i, y + 5 + j, color);
+                g.fill(x + 4 + start, y + 4 + j, x + 4 + i, y + 4 + endRow, color);
             }
+            j = endRow;
         }
     }
 }

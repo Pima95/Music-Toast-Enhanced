@@ -33,7 +33,8 @@ public final class HudToastOverlay {
         if (MusicToastEnhanced.DISABLE_CUSTOM_TOAST || !client.options.showNowPlayingToast().get()
                 || client.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0) return null;
         var prefs = ToastPreferences.get(client.gameDirectory.toPath());
-        if (client.screen instanceof TitleScreen title && prefs.titleToast()) return title;
+        if (client.screen instanceof TitleScreen title && prefs.titleToast()
+                && !MusicToastEnhanced.DISABLE_TITLE_TOAST) return title;
         if (prefs.gameplayToast() && client.player != null && client.level != null && client.screen == null
                 && !client.options.hideGui && !client.gui.getDebugOverlay().showDebugScreen()) return client.level;
         return null;
@@ -112,7 +113,11 @@ public final class HudToastOverlay {
         if (next == null) return;
         boolean playing = playing(client);
         portion = ANIMATION.update(playing, System.nanoTime() / 1_000_000L);
-        if (portion <= 0 && !playing) { lastTitle = null; if (controls != null) { controls.cancelCapture(); controls.hide(); } return; }
+        if (portion <= 0) {
+            if (!playing) lastTitle = null;
+            if (controls != null) { controls.cancelCapture(); controls.hide(); }
+            return;
+        }
         if (controls == null) controls = new MusicToastControls(client, widget -> {});
         frameWidth = g.guiWidth(); frameHeight = g.guiHeight();
         var bounds = new ArrayList<MusicToastLayout.Bounds>();
@@ -136,14 +141,19 @@ public final class HudToastOverlay {
         }
         compactLayout = MusicToastLayout.compactPlacement(prefs, title, effectsBottom, bounds, w, h);
         if (compactLayout == null) { controls.cancelCapture(); controls.hide(); return; }
+        int x = animatedX(compactLayout, w);
+        if (x + compactLayout.width() <= 0 || x >= w) {
+            controls.cancelCapture(); controls.hide(); return;
+        }
         // Static hitboxes are valid only at the completed animation anchor.
         titleInteractive = title && playing && portion >= 1.0;
         if (!titleInteractive) controls.cancelCapture();
         controls.beginFrame(titleInteractive ? mouseX : -1, titleInteractive ? mouseY : -1, delta);
         NowPlayingToast.tickMusicNotes();
         drawing = true;
-        g.pose().pushMatrix().identity();
+        // The shared renderer already scopes its own identity matrix. Avoid an
+        // extra pose-stack layer and fully off-screen draw submissions.
         try { NowPlayingToast.renderToast(g, client.font); }
-        finally { g.pose().popMatrix(); drawing = false; }
+        finally { drawing = false; }
     }
 }

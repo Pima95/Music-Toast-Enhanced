@@ -171,6 +171,8 @@ public final class MusicToastControls {
 
     public int placeCompact(MusicToastLayout compact) {
         layout = compact;
+        frameResult = layout == null ? "compact: no safe space" : "compact: " + layout.size()
+                + " at " + layout.x() + "," + layout.y();
         return layout == null ? 0 : layout.height();
     }
 
@@ -190,6 +192,9 @@ public final class MusicToastControls {
             titleSince = now;
         }
         int textWidth = font.width(title);
+        int clipLeft = Math.max(0, x), clipRight = Math.min(g.guiWidth(), x + width);
+        int clipTop = Math.max(0, y - 1), clipBottom = Math.min(g.guiHeight(), y + 10);
+        if (clipLeft >= clipRight || clipTop >= clipBottom) return;
         int scroll = ScrollingTitle.offset(textWidth + 1, width, now - titleSince);
         int centered = layout != null && layout.size() != ToastPreferences.Size.LARGE && textWidth + 1 <= width
                 ? (width - textWidth) / 2 : 0;
@@ -197,7 +202,7 @@ public final class MusicToastControls {
             g.drawString(font, title, x + centered, y, color | 0xFF000000);
             return;
         }
-        g.enableScissor(x, y - 1, x + width, y + 10);
+        g.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
         try {
             g.drawString(font, title, x + centered - scroll, y, color | 0xFF000000);
         } finally {
@@ -230,7 +235,7 @@ public final class MusicToastControls {
         // Vanilla is finished; restore the caller's matrix in the mixin before drawing
         // native widgets in absolute GUI coordinates.
         boolean showButtons = layout.showsButtons(mouseX, mouseY);
-        var state = MusicCommands.controls(client);
+        var state = showButtons ? MusicCommands.controls(client) : null;
         int accent = ToastPreferences.get(client.gameDirectory.toPath()).accent();
         seekBar.setAccent(accent);
         for (int i = 0; i < buttons.length; i++) {
@@ -238,11 +243,11 @@ public final class MusicToastControls {
             button.setAccent(accent);
             button.setX(layout.buttonX(i));
             button.setY(layout.buttonY());
-            button.updateState(switch (i) {
+            button.updateState(showButtons && switch (i) {
                 case 0 -> state.previous();
                 case 1 -> !idle && state.pause();
                 default -> state.next();
-            }, i == 1 && !idle && state.paused());
+            }, showButtons && i == 1 && !idle && state.paused());
             button.visible = showButtons;
             if (!showButtons) button.active = false;
         }

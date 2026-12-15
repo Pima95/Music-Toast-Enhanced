@@ -35,4 +35,6 @@ See [SECURITY_VERIFICATION_8F.md](SECURITY_VERIFICATION_8F.md). Shared observed 
 
 ## Phase 8G — decoder launch and session lifecycle (2026-12-15)
 
-See [SECURITY_VERIFICATION_8G.md](SECURITY_VERIFICATION_8G.md). Restricted child environment; packaged decoder required by default, explicit development override only; separate temporary audio session and orderly shutdown process termination. New CI pending. OS-level isolation and native advisory/provenance remain open.
+See [SECURITY_VERIFICATION_8G.md](SECURITY_VERIFICATION_8G.md). Restricted child environment; packaged decoder required by default, explicit development override only; separate temporary audio session and orderly shutdown process termination. CI 49497680411 and maintainer Windows security/codec report passed. In-game shutdown verification interrupted by reported freeze; Maven comparison blocked by PowerShell policy, replaced by opt-in Gradle task. OS-level isolation and native advisory/provenance remain open.
+
+Stabilization: see [FREEZE_TRIAGE_2026-12-15.md](FREEZE_TRIAGE_2026-12-15.md). No further security gate closed pending gameplay verification.
