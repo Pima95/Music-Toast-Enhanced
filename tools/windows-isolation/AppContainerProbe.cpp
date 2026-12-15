@@ -314,8 +314,37 @@ static std::wstring childEnvironment() {
     return environment;
 }
 static std::wstring quote(const fs::path& path) { return L"\"" + path.wstring() + L"\""; }
+static constexpr SIZE_T MiB = 1024ULL * 1024;
+static constexpr SIZE_T decoderMemoryLimit = 768 * MiB;
+static constexpr SIZE_T fixtureMemoryLimit = 128 * MiB;
+static constexpr SIZE_T fixtureOversizeCommit = 160 * MiB;
+
+// Bounded allocation experiment: no arbitrary sizes and no large memory writes.
+// Reserve and commit, then immediately release. A positive control outside
+// the limited job distinguishes an unavailable host commit budget from the cap.
+static DWORD tryCommit(SIZE_T bytes) {
+    void* memory = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (!memory) return GetLastError();
+    require(VirtualFree(memory, 0, MEM_RELEASE) != FALSE, "release fixture allocation");
+    return ERROR_SUCCESS;
+}
+static bool memoryLimitError(DWORD error) {
+    return error == ERROR_NOT_ENOUGH_MEMORY || error == ERROR_COMMITMENT_LIMIT
+        || error == ERROR_NOT_ENOUGH_QUOTA || error == ERROR_WORKING_SET_QUOTA
+        || error == ERROR_PAGEFILE_QUOTA || error == ERROR_OUTOFMEMORY;
+}
+static int memoryChild(const fs::path& marker) {
+    if (tryCommit(8 * MiB) != ERROR_SUCCESS) return 22;
+    DWORD refused = tryCommit(fixtureOversizeCommit);
+    if (!memoryLimitError(refused)) {
+        checkpoint(marker, "unexpected-commit-result=" + std::to_string(refused));
+        return 23;
+    }
+    if (tryCommit(8 * MiB) != ERROR_SUCCESS) return 24;
+    return checkpoint(marker, "commit-denied=" + std::to_string(refused)) ? 0 : 25;
+}
 static void launch(const Profile& profile, const fs::path& executable, std::wstring args,
-                   const fs::path* holdMarker = nullptr) {
+                   const fs::path* holdMarker = nullptr, SIZE_T memoryLimit = decoderMemoryLimit) {
     // Job assigned at creation; no window in which untrusted child instructions run outside it.
     Handle job(CreateJobObjectW(nullptr, nullptr));
     require(job.valid(), "job creation");
@@ -323,7 +352,7 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         | JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_JOB_MEMORY;
     limits.BasicLimitInformation.ActiveProcessLimit = 1;
-    limits.ProcessMemoryLimit = 768ULL * 1024 * 1024;
+    limits.ProcessMemoryLimit = memoryLimit;
     limits.JobMemoryLimit = limits.ProcessMemoryLimit;
     require(SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)),
         "job limits");
@@ -349,7 +378,15 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     Handle childProcess(process.hProcess), thread(process.hThread);
     try {
         verifyToken(childProcess.value, profile.sid, job.value);
-        std::cout << "AppContainer token and job membership verified before resume" << std::endl;
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION actual{};
+        require(QueryInformationJobObject(job.value, JobObjectExtendedLimitInformation,
+            &actual, sizeof(actual), nullptr), "read back job limits");
+        require((actual.BasicLimitInformation.LimitFlags & limits.BasicLimitInformation.LimitFlags)
+            == limits.BasicLimitInformation.LimitFlags
+            && actual.BasicLimitInformation.ActiveProcessLimit == 1
+            && actual.ProcessMemoryLimit == memoryLimit
+            && actual.JobMemoryLimit == memoryLimit, "job limits mismatch");
+        std::cout << "AppContainer token, job membership and configured limits verified before resume" << std::endl;
         require(ResumeThread(thread.value) != static_cast<DWORD>(-1), "resume isolated child");
         if (holdMarker) {
             // Confirm the child has reached the long-running hold branch and is alive.
@@ -364,14 +401,6 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
                 if (!ready) Sleep(20);
             } while (!ready && GetTickCount64() < deadline);
             require(ready, "hold fixture readiness");
-            JOBOBJECT_EXTENDED_LIMIT_INFORMATION actual{};
-            require(QueryInformationJobObject(job.value, JobObjectExtendedLimitInformation,
-                &actual, sizeof(actual), nullptr), "read back job limits");
-            require((actual.BasicLimitInformation.LimitFlags & limits.BasicLimitInformation.LimitFlags)
-                == limits.BasicLimitInformation.LimitFlags
-                && actual.BasicLimitInformation.ActiveProcessLimit == 1
-                && actual.ProcessMemoryLimit == limits.ProcessMemoryLimit
-                && actual.JobMemoryLimit == limits.JobMemoryLimit, "job limits mismatch");
             require(WaitForSingleObject(childProcess.value, 0) == WAIT_TIMEOUT, "hold fixture not alive");
             HANDLE closing = job.value;
             require(CloseHandle(closing), "close last job handle");
@@ -523,6 +552,7 @@ int wmain(int argc, wchar_t** argv) {
             checkpoint(argv[2], "finished");
             return 99;
         }
+        if (argc == 3 && std::wstring(argv[1]) == L"--memory-child") return memoryChild(argv[2]);
         if (argc == 6 && std::wstring(argv[1]) == L"--child")
             return child(argv[2], argv[3], argv[4], static_cast<unsigned short>(std::stoul(argv[5])));
         if (argc == 4 && std::wstring(argv[1]) == L"--codec-probe")
@@ -547,6 +577,7 @@ int wmain(int argc, wchar_t** argv) {
         auto output = fixture.make(L"output.txt", acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)", "");
         auto secret = fixture.make(L"private.txt", acl, "not-exposed");
         auto hold = fixture.make(L"hold.txt", acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)", "");
+        auto memory = fixture.make(L"memory.txt", acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)", "");
         Winsock network;
         Sock listener;
         require(listener.value != INVALID_SOCKET, "loopback listener");
@@ -578,6 +609,21 @@ int wmain(int argc, wchar_t** argv) {
         std::cout << "Network fixture result: " << checkpointResult << "\n";
         launch(profile, executable, L"--hold " + quote(hold), &hold);
         std::cout << "Job Object probe: running child terminated by job close; memory and process limits read back\n";
+        // Separate, deliberately smaller job: exercise enforcement without requesting
+        // gigabytes from the host. The decoder's configured cap remains 768 MiB.
+        require(tryCommit(fixtureOversizeCommit) == ERROR_SUCCESS, "host commit positive control before");
+        try {
+            launch(profile, executable, L"--memory-child " + quote(memory), nullptr, fixtureMemoryLimit);
+        } catch (...) {
+            try { std::cerr << "Memory fixture checkpoint: " << readFixture(memory) << "\n"; }
+            catch (...) { std::cerr << "Memory fixture checkpoint unavailable\n"; }
+            throw;
+        }
+        auto memoryResult = readFixture(memory);
+        require(memoryResult.rfind("commit-denied=", 0) == 0, "memory fixture result");
+        require(tryCommit(fixtureOversizeCommit) == ERROR_SUCCESS, "host commit positive control after");
+        std::cout << "Job memory enforcement: 8 MiB allocation succeeded before and after denied 160 MiB request in 128 MiB job; "
+            << memoryResult << "; host positive controls passed\n";
         verifyNoLoopbackExemption(profile.sid);
         if (deniedExplicitly) {
             std::cout << "Loopback explicitly denied (WSAEACCES); positive controls passed\n";
