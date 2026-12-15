@@ -102,6 +102,16 @@ public class CodecSmokeTest {
             try (var files = Files.list(wave.getParent())) {
                 if (files.findAny().isPresent()) throw new AssertionError("Cancelled conversion left temporary files");
             }
+            // A second cancellation after actual process launch exercises the native
+            // process cleanup path, whether the short fixture has finished or not.
+            var launchChecks = new java.util.concurrent.atomic.AtomicInteger();
+            try {
+                FfmpegDecoder.convert(importedSource, game, () -> launchChecks.incrementAndGet() >= 6);
+                throw new AssertionError("Post-launch cancellation unexpectedly completed");
+            } catch (java.io.InterruptedIOException expected) {}
+            try (var files = Files.list(wave.getParent())) {
+                if (files.findAny().isPresent()) throw new AssertionError("Post-launch cancellation left temporary files");
+            }
             // Following conversion must still work; cancellation is per request.
             Path after = FfmpegDecoder.convertPcm(importedSource, game);
             Files.delete(after);

@@ -25,3 +25,5 @@ Old paths and unrelated processes may exist. Report newly remaining paths/proces
 
 ## Remaining
 MTE-03 OS-level containment and MTE-04 exact native advisory/provenance remain high/open; MTE-05/07 stress, hard cancellation and crash recovery partial; MTE-06 additional adversarial review; MTE-08 independent authentication. No release or version change; no security certification.
+
+Follow-up: standalone shell smoke compiles AudioSession too. A second cancellation fixture exercises the post-launch check using the short generated source; it does not guarantee the child was still running when cancellation was detected.
