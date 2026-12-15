@@ -42,3 +42,7 @@ Stabilization: see [FREEZE_TRIAGE_2026-12-15.md](FREEZE_TRIAGE_2026-12-15.md). N
 ## Phase 8H — import staging ownership and bounded history (2026-12-15)
 
 See [SECURITY_VERIFICATION_8H.md](SECURITY_VERIFICATION_8H.md). CI 49502571101 passed all three jobs; maintainer reports no recurrence of visual freeze in latest test. All five publisher checksum sidecars returned UNAVAILABLE in supplied TSV; baseline values unchanged, independent verification incomplete. Import cleanup limited to explicitly created files, quota arithmetic/recheck added. New tests pending CI. No high finding closed; release hold unchanged.
+
+## Phase 8I — transport framing and shared import deadline (2026-12-15)
+
+See [SECURITY_VERIFICATION_8I.md](SECURITY_VERIFICATION_8I.md). CI 49506426630 passed all three jobs. Latest supplied game log confirms compiled history capacity 16 and normal shutdown; intermittent freeze/crash root cause remains open. Reused chunk buffer, aggregate framing cap, strict UTF-8 and trailer checks, shared download deadline. New CI pending. No high finding closed; release hold unchanged.

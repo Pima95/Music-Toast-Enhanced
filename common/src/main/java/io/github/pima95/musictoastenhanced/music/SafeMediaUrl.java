@@ -17,6 +17,9 @@ public final class SafeMediaUrl {
     public static final int PLAYLIST_LIMIT = 65536;
     public static final int MAX_TRACKS = 16;
     private static final int MAX_CHUNKS = 65536;
+    private static final int MAX_CHUNK_FRAMING = 8 * 1024 * 1024;
+    private static final long TRANSFER_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+    private static final Set<String> FRAMING_FIELDS = Set.of("content-length", "transfer-encoding", "content-type", "content-encoding");
     private static final java.util.concurrent.ScheduledThreadPoolExecutor DEADLINES = deadlineExecutor();
 
     private static java.util.concurrent.ScheduledThreadPoolExecutor deadlineExecutor() {
@@ -84,7 +87,11 @@ public final class SafeMediaUrl {
 
     public static List<URI> parsePlaylist(URI base, byte[] bytes) throws IOException {
         if (bytes.length > PLAYLIST_LIMIT) throw new IOException("Playlist too large");
-        String text = new String(bytes, StandardCharsets.UTF_8);
+        // Reject malformed byte sequences rather than silently replacing them in URLs.
+        String text = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
         var urls = new LinkedHashSet<URI>();
         for (String line : text.split("\\R")) {
             line = line.strip();
@@ -125,17 +132,17 @@ public final class SafeMediaUrl {
     }
 
     private static void checkTime(long deadline) throws IOException {
-        if (Thread.currentThread().isInterrupted() || System.nanoTime() - deadline >= 0)
-            throw new IOException("Media download timed out");
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Media download interrupted");
+        if (System.nanoTime() - deadline >= 0) throw new SocketTimeoutException("Media download timed out");
     }
 
-    private static long copy(InputStream in, OutputStream out, long count, long deadline) throws IOException {
-        byte[] buffer = new byte[16384];
+    private static long copy(InputStream in, OutputStream out, long count, long deadline, byte[] buffer) throws IOException {
         long left = count;
         while (left > 0) {
             checkTime(deadline);
             int n = in.read(buffer, 0, (int)Math.min(buffer.length, left));
             if (n < 0) throw new EOFException("Truncated media response");
+            if (n == 0) throw new IOException("Media stream made no progress");
             out.write(buffer, 0, n);
             left -= n;
         }
@@ -144,9 +151,18 @@ public final class SafeMediaUrl {
 
     /** Exactly one validated HTTP/1.1 GET with bounded framing and a finite read deadline. */
     public static long download(URI uri, OutputStream output, long limit) throws IOException {
+        return download(uri, output, limit, System.nanoTime() + TRANSFER_NANOS);
+    }
+
+    static long transferDeadline(long now, long importDeadline) {
+        return now + Math.min(TRANSFER_NANOS, Math.max(0, importDeadline - now));
+    }
+
+    static long download(URI uri, OutputStream output, long limit, long importDeadline) throws IOException {
         uri = parse(uri.toASCIIString());
         if (limit <= 0 || limit > FILE_LIMIT) throw new IOException("Download quota exceeded");
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+        long deadline = transferDeadline(System.nanoTime(), importDeadline);
+        checkTime(deadline);
         InetAddress[] addresses = InetAddress.getAllByName(uri.getHost());
         InetAddress chosen = null;
         for (InetAddress a : addresses) {
@@ -188,6 +204,14 @@ public final class SafeMediaUrl {
                 }
             }
             } finally { watchdog.cancel(false); }
+        } catch (IOException e) {
+            // Deadline watchdog closes the socket, which can surface as SocketException or SSLException.
+            if (System.nanoTime() - deadline >= 0 && !(e instanceof SocketTimeoutException)) {
+                var timeout = new SocketTimeoutException("Media download timed out");
+                timeout.initCause(e);
+                throw timeout;
+            }
+            throw e;
         }
     }
 
@@ -211,7 +235,7 @@ public final class SafeMediaUrl {
             if (!key.matches("[a-z0-9-]+")) throw new IOException("Malformed HTTP header name");
             String value = header.substring(colon + 1).strip();
             if (headers.putIfAbsent(key, value) != null
-                    && Set.of("content-length","transfer-encoding","content-type","content-encoding").contains(key))
+                    && FRAMING_FIELDS.contains(key))
                 throw new IOException("Ambiguous HTTP response");
         }
         String type = headers.getOrDefault("content-type", "").toLowerCase(Locale.ROOT).split(";",2)[0].strip();
@@ -225,12 +249,18 @@ public final class SafeMediaUrl {
         String transfer = headers.get("transfer-encoding");
         String length = headers.get("content-length");
         if (transfer != null) {
-            if (length != null || !"chunked".equalsIgnoreCase(transfer)) throw new IOException("Unsupported HTTP framing");
+            if (status.startsWith("HTTP/1.0") || length != null || !"chunked".equalsIgnoreCase(transfer))
+                throw new IOException("Unsupported HTTP framing");
             long total = 0;
             int chunks = 0;
+            int framing = 0;
+            // Reuse a single body buffer instead of allocating 16 KiB for every chunk.
+            byte[] buffer = new byte[16384];
             while (true) {
                 if (++chunks > MAX_CHUNKS + 1) throw new IOException("Too many HTTP chunks");
                 String size = line(in, 1024, deadline);
+                framing += size.length() + 2;
+                if (framing > MAX_CHUNK_FRAMING) throw new IOException("HTTP chunk framing too large");
                 // Extensions are opaque and bounded by line(); never interpreted.
                 String digits = size.split(";", 2)[0].strip();
                 if (!digits.matches("[0-9a-fA-F]{1,8}")) throw new IOException("Invalid HTTP chunk");
@@ -242,13 +272,18 @@ public final class SafeMediaUrl {
                         trailerBytes += trailer.length() + 2;
                         if (trailerBytes > 8192) throw new IOException("HTTP trailers too large");
                         if (trailer.isEmpty()) break;
+                        int colon = trailer.indexOf(':');
+                        if (colon < 1) throw new IOException("Malformed HTTP trailer");
+                        String key = trailer.substring(0, colon).toLowerCase(Locale.ROOT);
+                        if (!key.matches("[a-z0-9-]+") || FRAMING_FIELDS.contains(key))
+                            throw new IOException("Invalid HTTP trailer field");
                     }
                     if (total == 0) throw new IOException("Empty media response");
                     return total;
                 }
                 if (chunks > MAX_CHUNKS) throw new IOException("Too many HTTP chunks");
                 if (n > limit - total) throw new IOException("Download size limit exceeded");
-                total += copy(in, output, n, deadline);
+                total += copy(in, output, n, deadline, buffer);
                 if (!line(in, 0, deadline).isEmpty()) throw new IOException("Invalid chunk terminator");
             }
         }
@@ -261,6 +296,7 @@ public final class SafeMediaUrl {
                 checkTime(deadline);
                 int n = in.read(buffer);
                 if (n < 0) break;
+                if (n == 0) throw new IOException("Media stream made no progress");
                 if (n > limit - total) throw new IOException("Download size limit exceeded");
                 output.write(buffer, 0, n);
                 total += n;
@@ -271,6 +307,6 @@ public final class SafeMediaUrl {
         if (!length.matches("[0-9]{1,10}")) throw new IOException("Invalid content length");
         long n = Long.parseLong(length);
         if (n <= 0 || n > limit) throw new IOException("Download size limit exceeded");
-        return copy(in, output, n, deadline);
+        return copy(in, output, n, deadline, new byte[16384]);
     }
 }

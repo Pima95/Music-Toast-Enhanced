@@ -41,6 +41,58 @@ public final class MusicControllerTest {
         } catch (java.io.IOException e) { throw new AssertionError(e); }
         System.out.println("Transport deadline and chunk-count checks passed");
     }
+    private static void testTransportFramingLimits() {
+        try {
+            var uri = SafeMediaUrl.parse("https://media.example.org/track.ogg");
+            long now = 123456789L;
+            long seconds = java.util.concurrent.TimeUnit.SECONDS.toNanos(1);
+            check(SafeMediaUrl.transferDeadline(now, now + 3 * seconds) == now + 3 * seconds,
+                    "transfer shares remaining import deadline");
+            check(SafeMediaUrl.transferDeadline(now, now + 120 * seconds) == now + 60 * seconds,
+                    "per-transfer deadline remains sixty seconds");
+            check(SafeMediaUrl.transferDeadline(now, now - 1) == now, "expired import cannot start transfer");
+            String prefix = "HTTP/1.1 200 OK\r\nContent-Type: audio/ogg\r\nTransfer-Encoding: chunked\r\n\r\n";
+            String fragments = prefix + "1\r\nx\r\n".repeat(65536) + "0\r\n\r\n";
+            var out = new java.io.ByteArrayOutputStream();
+            long count = SafeMediaUrl.readResponse(uri, new java.io.ByteArrayInputStream(
+                    fragments.getBytes(java.nio.charset.StandardCharsets.US_ASCII)), out, 65536,
+                    System.nanoTime() + 30 * seconds);
+            check(count == 65536 && out.size() == 65536, "valid maximum chunk count");
+            for (String invalid : List.of(
+                    prefix.replace("HTTP/1.1", "HTTP/1.0") + "1\r\nx\r\n0\r\n\r\n",
+                    prefix + "1\r\nx\r\n0\r\nContent-Length: 1\r\n\r\n",
+                    prefix + "1\r\nx\r\n0\r\ninvalid trailer\r\n\r\n")) {
+                try {
+                    SafeMediaUrl.readResponse(uri, new java.io.ByteArrayInputStream(
+                            invalid.getBytes(java.nio.charset.StandardCharsets.US_ASCII)),
+                            java.io.OutputStream.nullOutputStream(), 16, System.nanoTime() + 5 * seconds);
+                    throw new AssertionError("Invalid response framing accepted");
+                } catch (java.io.IOException expected) {}
+            }
+            String overhead = prefix + ("1;x=" + "a".repeat(1000) + "\r\nx\r\n").repeat(8500) + "0\r\n\r\n";
+            try {
+                SafeMediaUrl.readResponse(uri, new java.io.ByteArrayInputStream(
+                        overhead.getBytes(java.nio.charset.StandardCharsets.US_ASCII)),
+                        java.io.OutputStream.nullOutputStream(), 16384, System.nanoTime() + 30 * seconds);
+                throw new AssertionError("Excessive framing accepted");
+            } catch (java.io.IOException expected) {
+                check(expected.getMessage().contains("chunk framing too large"), "aggregate chunk framing cap");
+            }
+            byte[] malformed = (uri + "\n#bad").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            malformed[malformed.length - 1] = (byte)0xff;
+            try {
+                SafeMediaUrl.parsePlaylist(uri, malformed);
+                throw new AssertionError("Invalid UTF-8 accepted");
+            } catch (java.nio.charset.CharacterCodingException expected) {}
+            // Already-expired deadline: no DNS or connection should be attempted.
+            try {
+                SafeMediaUrl.download(uri, java.io.OutputStream.nullOutputStream(), 16, System.nanoTime() - 1);
+                throw new AssertionError("Expired import started a download");
+            } catch (java.net.SocketTimeoutException expected) {}
+            System.out.println("Shared import deadline and HTTP framing budget checks passed");
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+    }
+
     private static void testCompactPlacement() {
         var prefs = io.github.pima95.musictoastenhanced.gui.ToastPreferences.DEFAULTS
                 .withCorner(io.github.pima95.musictoastenhanced.gui.ToastPreferences.Corner.TOP_RIGHT);
@@ -453,6 +505,7 @@ public final class MusicControllerTest {
     public static void main(String[] args) {
         io.github.pima95.musictoastenhanced.audio.DecoderArchiveTest.run();
         testTransportDeadline();
+        testTransportFramingLimits();
         testCompactPlacement();
         testCompactPreferencesAndAnimation();
         testDuckEnvelope();

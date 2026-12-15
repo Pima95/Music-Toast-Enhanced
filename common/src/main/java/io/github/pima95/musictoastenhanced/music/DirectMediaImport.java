@@ -45,8 +45,8 @@ public final class DirectMediaImport {
         return true;
     }
 
-    private static long download(URI uri, OutputStream out, long limit) throws IOException {
-        try { return SafeMediaUrl.download(uri, out, limit); }
+    private static long download(URI uri, OutputStream out, long limit, long deadline) throws IOException {
+        try { return SafeMediaUrl.download(uri, out, limit, deadline); }
         catch (SafeMediaUrl.HttpStatusException e) { throw new ImportFailure(Failure.HTTP, e.status()); }
         catch (javax.net.ssl.SSLException e) { throw new ImportFailure(Failure.TLS, 0); }
         catch (java.net.UnknownHostException e) { throw new ImportFailure(Failure.DNS, 0); }
@@ -95,6 +95,7 @@ public final class DirectMediaImport {
     }
 
     static void importUrl(String raw, Path gameDirectory) throws IOException {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
         URI uri = SafeMediaUrl.parse(raw);
         Path root = LocalTrackLibrary.directory(gameDirectory).toRealPath();
         long used = existingStorage(root);
@@ -102,28 +103,29 @@ public final class DirectMediaImport {
         List<URI> tracks;
         if (group) {
             var content = new ByteArrayOutputStream();
-            download(uri, content, SafeMediaUrl.PLAYLIST_LIMIT);
+            download(uri, content, SafeMediaUrl.PLAYLIST_LIMIT, deadline);
             try { tracks = SafeMediaUrl.parsePlaylist(uri, content.toByteArray()); }
             catch (IOException e) { throw new ImportFailure(Failure.INVALID, 0); }
         } else tracks = List.of(uri);
 
         String name = "MTE-" + title(uri) + "-" + UUID.randomUUID().toString().substring(0, 8);
         long downloaded = 0, convertedBytes = 0;
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
         try (var staging = new ImportStage(root)) {
             Path stage = staging.directory;
             Path result = staging.result;
             int index = 0;
             for (URI track : tracks) {
-                if (System.nanoTime() - deadline >= 0) throw new IOException("Import timed out");
+                if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
                 Path input = stage.resolve("input." + SafeMediaUrl.extension(track));
                 Path converted = null;
                 try {
                     try (var out = staging.create(input)) {
-                        downloaded += download(track, out, Math.min(SafeMediaUrl.FILE_LIMIT, TOTAL - downloaded));
+                        downloaded += download(track, out, Math.min(SafeMediaUrl.FILE_LIMIT, TOTAL - downloaded), deadline);
                     }
+                    if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
                     try { converted = FfmpegDecoder.convert(new LocalTrackLibrary.Source(input, null), gameDirectory); }
                     catch (IOException | RuntimeException e) { throw new ImportFailure(Failure.DECODE, 0); }
+                    if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
                     double duration;
                     try (var in = new BufferedInputStream(Files.newInputStream(converted))) { duration = OggVorbisDuration.read(in); }
                     if (!Double.isFinite(duration) || duration <= 0 || duration > 7200) throw new ImportFailure(Failure.DECODE, 0);
