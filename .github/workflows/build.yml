@@ -232,10 +232,19 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libpulse0 libasound2t64 libva2 libva-drm2 libva-x11-2 libvdpau1 libdrm2 libgl1 libx11-6 libxext6 libxfixes3
+          sudo apt-get install -y --no-install-recommends bubblewrap libpulse0 libasound2t64 libva2 libva-drm2 libva-x11-2 libvdpau1 libdrm2 libgl1 libx11-6 libxext6 libxfixes3
       - name: Check packaged architecture and codec conversions on both loaders
         env:
           EXPECTED_PLATFORM: ${{ matrix.platform }}
         run: ./gradlew :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest "-PexpectedCodecPlatform=$EXPECTED_PLATFORM" --no-daemon
       - name: Record compatibility scope
-        run: echo "Native packaged codec baseline passed; OS isolation and in-game playback on this architecture NOT VERIFIED." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Native packaged codec baseline passed; in-game playback on this architecture NOT VERIFIED." >> "$GITHUB_STEP_SUMMARY"
+      - name: Require Linux ARM64 namespace isolation and actual packaged conversion
+        if: runner.os == 'Linux'
+        run: ./gradlew :fabric:decoderIsolationTest :fabric:bundledCodecTest -PdecoderIsolation=linux-bwrap -PexpectedCodecPlatform=linux-arm64 --no-daemon
+      - name: Check macOS App Sandbox synthetic feasibility (not FFmpeg)
+        if: runner.os == 'macOS'
+        run: python3 tools/macos-isolation/test-app-sandbox.py
+      - name: Record macOS scope
+        if: runner.os == 'macOS'
+        run: echo "Synthetic App Sandbox probe passed; actual FFmpeg isolation, signing and production integration NOT VERIFIED." >> "$GITHUB_STEP_SUMMARY"
