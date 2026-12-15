@@ -31,3 +31,9 @@ Additional references:
 - https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw
 
 New CI pending; still development-only, not a packaged FFmpeg launcher.
+
+## Follow-up — process creation succeeds, bounded loopback diagnostics
+
+CI [49514340951](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49514340951): four ordinary/Linux jobs passed. The [Windows probe](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49514340951/job/152436951036) compiled and passed CreateProcessW, token/job checks and ResumeThread (the failure was the later 15-second wait). Error 203 did not recur. No completed child/loopback evidence in this run. A blocking connect is a plausible cause, not proven.
+
+Use nonblocking Winsock connect/select/SO_ERROR with a three-second bound, checkpoint each stage via the existing authorized output file, and report it if the child times out. Verify the same listener before and after the child and drain the positive control's accepted socket. Require no unexpected incoming connection; keep explicit WSAEACCES as the required successful network-policy result. If the OS silently drops the connection, record a bounded negative observation, run the independent job-close check, but fail the strict network-policy gate rather than conflating timeout with explicit denial. Other Winsock errors remain failures. No firewall/ACL/capability changes. Reference: https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-select . New CI pending.

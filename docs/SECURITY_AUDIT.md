@@ -64,3 +64,5 @@ CI 49510186424 passed Fabric, NeoForge and Windows for phase 8K; maintainer repo
 Linux x64 sandbox and packaged conversion actually passed in CI 49511953734 (job 152428723375); all four jobs green. See [SECURITY_VERIFICATION_8L_WINDOWS.md](SECURITY_VERIFICATION_8L_WINDOWS.md). Added development-only native AppContainer/Job Object probe with dedicated Windows CI. No integration into decoder runtime yet; Windows and macOS isolation remain unresolved. MTE-03 remains high/open. New CI pending.
 
 Windows probe first CI 49513644185: four ordinary/Linux jobs succeeded, native compile succeeded but CreateProcessW failed with Win32 203 before restriction checks. Add minimal AppContainer bootstrap environment and synthetic parent-marker noninheritance check; new CI pending. No high finding closed and no runtime changes.
+
+Windows probe CI 49514340951: initial environment error 203 resolved for this run; process creation/token/job/resume reached, child did not exit within 15 seconds. Added bounded network fixture, positive listener controls and checkpoint diagnostics; strict explicit denial gate retained. No runtime changes, MTE-03 open.

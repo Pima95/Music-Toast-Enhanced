@@ -142,6 +142,54 @@ static sockaddr_in loopback(unsigned short port) {
     address.sin_port = htons(port);
     return address;
 }
+// Distinguish an explicit network denial from a finite negative observation.
+// No blocking connect: some Windows filtering configurations silently drop packets.
+static constexpr int PROBE_NO_COMPLETION = -2;
+static int connectResult(SOCKET socket, const sockaddr_in& address) {
+    u_long nonblocking = 1;
+    if (ioctlsocket(socket, FIONBIO, &nonblocking) != 0) return WSAGetLastError();
+    if (connect(socket, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0) return 0;
+    int error = WSAGetLastError();
+    if (error != WSAEWOULDBLOCK) return error;
+    fd_set writable, failed;
+    FD_ZERO(&writable); FD_ZERO(&failed);
+    FD_SET(socket, &writable); FD_SET(socket, &failed);
+    timeval timeout{3, 0};
+    int ready = select(0, nullptr, &writable, &failed, &timeout);
+    if (ready == 0) return PROBE_NO_COMPLETION;
+    if (ready == SOCKET_ERROR) return WSAGetLastError();
+    int bytes = sizeof(error);
+    if (getsockopt(socket, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&error), &bytes) != 0)
+        return WSAGetLastError();
+    if (error == 0 && !FD_ISSET(socket, &writable)) return WSAEINVAL;
+    return error;
+}
+static bool listenerReady(SOCKET listener, long milliseconds) {
+    fd_set readable;
+    FD_ZERO(&readable); FD_SET(listener, &readable);
+    timeval timeout{milliseconds / 1000, (milliseconds % 1000) * 1000};
+    int result = select(0, &readable, nullptr, nullptr, &timeout);
+    require(result != SOCKET_ERROR, "listener readiness");
+    return result > 0;
+}
+static void baseline(SOCKET listener, const sockaddr_in& address) {
+    Sock ordinary;
+    require(ordinary.value != INVALID_SOCKET, "ordinary socket");
+    int result = connectResult(ordinary.value, address);
+    if (result != 0) throw std::runtime_error("ordinary loopback baseline failed: " + std::to_string(result));
+    require(listenerReady(listener, 3000), "ordinary connection not received");
+    SOCKET accepted = accept(listener, nullptr, nullptr);
+    require(accepted != INVALID_SOCKET, "accept ordinary connection");
+    closesocket(accepted);
+}
+static bool checkpoint(const fs::path& path, const std::string& value) {
+    Handle file(CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+        TRUNCATE_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    if (!file.valid()) return false;
+    DWORD written = 0;
+    return WriteFile(file.value, value.data(), static_cast<DWORD>(value.size()), &written, nullptr)
+        && written == value.size();
+}
 static int child(const fs::path& input, const fs::path& output, const fs::path& secret,
                  unsigned short port) {
     // Ensure the filtered environment does not leak even a synthetic parent secret.
@@ -151,23 +199,18 @@ static int child(const fs::path& input, const fs::path& output, const fs::path& 
     if (readFixture(input) != "input-only") return 11;
     if (!denied(input, GENERIC_WRITE)) return 12;
     if (!denied(secret, GENERIC_READ)) return 13;
+    if (!checkpoint(output, "files-verified")) return 17;
     Winsock network;
-    Sock connection;
-    if (connection.value == INVALID_SOCKET) {
-        if (WSAGetLastError() != WSAEACCES) return 14;
-    } else {
-        auto address = loopback(port);
-        if (connect(connection.value, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0)
-            return 15;
-        if (WSAGetLastError() != WSAEACCES) return 16;
-    }
-    Handle file(CreateFileW(output.c_str(), GENERIC_WRITE, 0, nullptr,
-        TRUNCATE_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
-    if (!file.valid()) return 17;
-    constexpr char result[] = "verified";
-    DWORD written = 0;
-    if (!WriteFile(file.value, result, sizeof(result)-1, &written, nullptr) || written != sizeof(result)-1)
-        return 18;
+    if (!checkpoint(output, "winsock-initialized")) return 18;
+    int result;
+    {
+        Sock connection;
+        result = connection.value == INVALID_SOCKET ? WSAGetLastError()
+            : connectResult(connection.value, loopback(port));
+    } // Close any pending connection before reporting the result.
+    if (!checkpoint(output, "files-verified;network-result=" + std::to_string(result))) return 18;
+    // Success here means the fixture ran to completion, not that the parent
+    // has accepted the network result. The parent decides using listener evidence.
     return 0;
 }
 struct Attributes {
@@ -274,6 +317,7 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     Handle childProcess(process.hProcess), thread(process.hThread);
     try {
         verifyToken(childProcess.value, profile.sid, job.value);
+        std::cout << "AppContainer token and job membership verified before resume" << std::endl;
         require(ResumeThread(thread.value) != static_cast<DWORD>(-1), "resume isolated child");
         if (killTest) {
             job.reset();
@@ -282,7 +326,9 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
             require(GetExitCodeProcess(childProcess.value, &code) && code != 0 && code != STILL_ACTIVE,
                 "job-close fixture was not terminated");
         } else {
-            require(WaitForSingleObject(childProcess.value, 15000) == WAIT_OBJECT_0, "isolated probe deadline");
+            DWORD waited = WaitForSingleObject(childProcess.value, 15000);
+            if (waited == WAIT_TIMEOUT) throw std::runtime_error("isolated probe deadline (15 seconds)");
+            require(waited == WAIT_OBJECT_0, "wait for isolated child");
             DWORD code = 0;
             require(GetExitCodeProcess(childProcess.value, &code), "probe exit status");
             if (code != 0) throw std::runtime_error("isolated child rejected a check, exit " + std::to_string(code));
@@ -349,18 +395,38 @@ int wmain(int argc, wchar_t** argv) {
             && listen(listener.value, 4) == 0, "bind disposable listener");
         int bytes = sizeof(address);
         require(getsockname(listener.value, reinterpret_cast<sockaddr*>(&address), &bytes) == 0, "listener port");
-        // Verify the exact listener is reachable before entering AppContainer.
-        { Sock ordinary;
-          require(ordinary.value != INVALID_SOCKET
-            && connect(ordinary.value, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0,
-            "ordinary loopback baseline"); }
-        launch(profile, executable, L"--child " + quote(input) + L" " + quote(output) + L" "
-            + quote(secret) + L" " + std::to_wstring(ntohs(address.sin_port)), false);
-        require(readFixture(input) == "input-only" && readFixture(secret) == "not-exposed"
-            && readFixture(output) == "verified", "fixture output verification");
-        std::cout << "AppContainer probe: low integrity, zero capabilities, private read and input write denied, output writable, loopback denied, parent marker absent\n";
+        // Positive controls on the identical listener, before and after the child.
+        // Drain the first accepted socket so any unexpected child connection is visible.
+        baseline(listener.value, address);
+        try {
+            launch(profile, executable, L"--child " + quote(input) + L" " + quote(output) + L" "
+                + quote(secret) + L" " + std::to_wstring(ntohs(address.sin_port)), false);
+        } catch (...) {
+            try { std::cerr << "Last fixture checkpoint: " << readFixture(output) << "\n"; }
+            catch (...) { std::cerr << "Fixture checkpoint unavailable\n"; }
+            throw;
+        }
+        auto checkpointResult = readFixture(output);
+        require(readFixture(input) == "input-only" && readFixture(secret) == "not-exposed",
+            "fixture integrity");
+        require(!listenerReady(listener.value, 1000), "unexpected isolated connection received");
+        baseline(listener.value, address);
+        bool deniedExplicitly = checkpointResult == "files-verified;network-result=" + std::to_string(WSAEACCES);
+        bool timedOut = checkpointResult == "files-verified;network-result=" + std::to_string(PROBE_NO_COMPLETION)
+            || checkpointResult == "files-verified;network-result=" + std::to_string(WSAETIMEDOUT);
+        std::cout << "AppContainer probe: low integrity, zero capabilities, private read and input write denied, output writable, parent marker absent\n";
+        std::cout << "Network fixture result: " << checkpointResult << "\n";
         launch(profile, executable, L"--hold", true);
         std::cout << "Job Object probe: child assigned before resume; closing job terminated child\n";
+        if (deniedExplicitly) {
+            std::cout << "Loopback explicitly denied (WSAEACCES); positive controls passed\n";
+        } else if (timedOut) {
+            // A bounded negative observation is useful but not equivalent to explicit policy denial.
+            // Keep the stricter release check open; do not disguise this as a passed policy test.
+            throw std::runtime_error("Loopback did not connect within 3 seconds; explicit policy denial NOT VERIFIED");
+        } else {
+            throw std::runtime_error("Unexpected network test result: " + checkpointResult);
+        }
         return 0;
     } catch (const std::exception& e) {
         std::cerr << "Windows isolation NOT VERIFIED: " << e.what() << "\n";
