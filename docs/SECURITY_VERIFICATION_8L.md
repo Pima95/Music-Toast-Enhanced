@@ -18,3 +18,7 @@ Sources:
 
 ## Local retest
 On Windows use ordinary musicHistoryTest and bundledCodecTest as before; no Bubblewrap or Windows security modifications. No new UI, FFmpeg package, history or version changes. Phase 8M dependency review and 8N audit remain; isolation work not complete on all platforms.
+
+## Additional architecture baseline (2026-12-15)
+
+Windows x64 live cancellation and conversion-only candidate passed CI 49588166817; see SECURITY_VERIFICATION_8L_WINDOWS.md. Added native packaged codec + history/transport/session regressions for both loaders on macOS Intel (macos-15-intel), macOS Apple Silicon (macos-15), Linux ARM64 (ubuntu-24.04-arm), using GitHub-hosted private repository runner labels documented at https://docs.github.com/en/actions/reference/runners/github-hosted-runners . Require expected machine and bundled platform, reject wrong architecture or unsupported skipped task; no external decoder fallback. Compatibility baseline only: not App Sandbox, not Linux ARM64 namespace verification, not gameplay. New jobs pending; hosted runner capacity/quota, required libraries and actual native package compatibility may block tests. Standard private-runner usage consumes included minutes and can incur account charges. No change to package content or default sandbox mode. macOS sandbox design and final packaging remain open.

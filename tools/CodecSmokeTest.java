@@ -19,6 +19,11 @@ public class CodecSmokeTest {
             String executable = FfmpegDecoder.executable(game);
             if (Boolean.getBoolean("musictoastenhanced.requireBundled") && !BundledFfmpeg.owns(executable))
                 throw new AssertionError("System decoder used instead of packaged decoder");
+            String expectedPlatform = System.getProperty("musictoastenhanced.expectedCodecPlatform", "");
+            if (!expectedPlatform.isEmpty() && (!BundledFfmpeg.owns(executable)
+                    || !expectedPlatform.equals(BundledFfmpeg.platform())))
+                throw new AssertionError("Wrong packaged architecture: expected " + expectedPlatform
+                        + ", actual " + BundledFfmpeg.platform());
             System.out.println("Codec backend: " + (BundledFfmpeg.owns(executable) ? "bundled " + BundledFfmpeg.platform() : "external"));
             // Trusted, already selected executable: capture actual version, build flags and library versions.
             var version = new ProcessBuilder(executable, "-version").inheritIO();

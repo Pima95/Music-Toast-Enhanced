@@ -5,3 +5,5 @@ Title menu remains fixed Small top-left. Inventory and pause panels retain their
 ## Hover refinement
 
 After maintainer visual feedback, arrows have a five-GUI-pixel inset from the visible panel edge. Small remains centered vertically; Medium/Large keep upper corner. Resting tabs retain 10/12/14 px and have no arrow until there is sufficient space. Hover animates an extra 12 px over 140 ms, showing the inset chevron; moving over the exposed region sustains hover, moving away retracts. Click opens fully with the existing 240 ms animation without first retracting the peek. The whole visible collapsed tab remains clickable for usability. No layout collision expansion outside the original anchor. New state/geometry tests cover all sizes and corners; visual confirmation remains pending.
+
+Maintainer approved the refined visual behavior in game on 2026-12-15. No further graphical changes in this security follow-up.

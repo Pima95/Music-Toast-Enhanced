@@ -141,12 +141,16 @@ subprojects {
         mainClass = 'CodecSmokeTest'
         systemProperty 'musictoastenhanced.requireBundled', 'true'
         systemProperty 'musictoastenhanced.decoderIsolation', providers.gradleProperty('decoderIsolation').getOrElse('compatibility')
+        systemProperty 'musictoastenhanced.expectedCodecPlatform', providers.gradleProperty('expectedCodecPlatform').getOrElse('')
         onlyIf {
             def os = System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT)
             def arch = System.getProperty('os.arch').toLowerCase(java.util.Locale.ROOT)
             def x64 = arch in ['amd64', 'x86_64']
             def arm64 = arch in ['aarch64', 'arm64']
-            (os.contains('win') && x64) || ((os.contains('linux') || os.contains('mac')) && (x64 || arm64))
+            boolean supported = (os.contains('win') && x64) || ((os.contains('linux') || os.contains('mac')) && (x64 || arm64))
+            if (!supported && providers.gradleProperty('expectedCodecPlatform').isPresent())
+                throw new GradleException('Required codec test runner architecture is unsupported')
+            supported
         }
     }
     // Development-only native Windows probe, built explicitly by CI. Never ship it.

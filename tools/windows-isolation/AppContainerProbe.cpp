@@ -499,7 +499,10 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     require(SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)),
         "job limits");
     DiagnosticPipe pipe(diagnostic != nullptr);
-    Attributes attributes(diagnostic ? 3 : 2);
+    Attributes attributes(diagnostic ? 4 : 3);
+    DWORD childPolicy = PROCESS_CREATION_CHILD_PROCESS_RESTRICTED;
+    require(UpdateProcThreadAttribute(attributes.value, 0, PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY,
+        &childPolicy, sizeof(childPolicy), nullptr, nullptr), "prohibit decoder child creation");
     SECURITY_CAPABILITIES capabilities{};
     capabilities.AppContainerSid = profile.sid;
     require(UpdateProcThreadAttribute(attributes.value, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
@@ -538,6 +541,11 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     pipe.nullOut.reset();
     try {
         verifyToken(childProcess.value, profile.sid, job.value);
+        PROCESS_MITIGATION_CHILD_PROCESS_POLICY childPolicyActual{};
+        require(GetProcessMitigationPolicy(childProcess.value, ProcessChildProcessPolicy,
+            &childPolicyActual, sizeof(childPolicyActual)) && childPolicyActual.NoChildProcessCreation
+            && !childPolicyActual.AuditNoChildProcessCreation,
+            "read back enforced child creation prohibition");
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION actual{};
         require(QueryInformationJobObject(job.value, JobObjectExtendedLimitInformation,
             &actual, sizeof(actual), nullptr), "read back job limits");
@@ -547,7 +555,7 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
             && actual.ProcessMemoryLimit == memoryLimit
             && actual.JobMemoryLimit == memoryLimit, "job limits mismatch");
         require(onlyExpectedJobMember(job.value, process.dwProcessId), "exact single job member before resume");
-        std::cout << "AppContainer token, exact single job member and configured limits verified before resume" << std::endl;
+        std::cout << "AppContainer token, exact single job member, child creation prohibition and configured limits verified before resume" << std::endl;
         if (monitoredOutput) checkBrokerInput();
         require(ResumeThread(thread.value) != static_cast<DWORD>(-1), "resume isolated child");
         if (holdMarker) {
@@ -900,6 +908,45 @@ static int cancellationProbe() {
     std::cout << "Live AppContainer child terminated on broker stdin EOF; native fixture removed" << std::endl;
     return 42; // explicit test-only cancellation status
 }
+#ifndef MTE_RUNTIME_ONLY
+// Fixed synthetic executable only. Attempt to create our own trusted probe in
+// suspended state. The positive control never resumes it, and even an
+// unexpected successful isolated creation is stopped via its returned handle.
+static DWORD childCreationAttempt() {
+    wchar_t self[32768]{};
+    DWORD length = GetModuleFileNameW(nullptr, self, 32768);
+    require(length > 0 && length < 32768, "child creation fixture path");
+    fs::path executable(self);
+    auto command = quote(executable) + L" --child-start-control";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE,
+            CREATE_SUSPENDED | DETACHED_PROCESS, nullptr, executable.parent_path().c_str(),
+            &startup, &process)) return GetLastError();
+    Handle childHandle(process.hProcess), thread(process.hThread);
+    require(TerminateProcess(childHandle.value, 97), "stop suspended synthetic creation control");
+    require(WaitForSingleObject(childHandle.value, 5000) == WAIT_OBJECT_0,
+        "synthetic creation control exited");
+    return ERROR_SUCCESS;
+}
+static int childCreationProbe() {
+    PROCESS_MITIGATION_CHILD_PROCESS_POLICY policy{};
+    require(GetProcessMitigationPolicy(GetCurrentProcess(), ProcessChildProcessPolicy,
+        &policy, sizeof(policy)) && policy.NoChildProcessCreation
+        && !policy.AuditNoChildProcessCreation, "child creation policy inside isolated process");
+    DWORD result = childCreationAttempt();
+    // Require an explicit access/policy rejection. Do not count file-not-found,
+    // a timeout, or arbitrary setup errors as a successful denial.
+    if (result != ERROR_CHILD_PROCESS_BLOCKED && result != ERROR_ACCESS_DENIED) return 31;
+    std::string evidence = "child-creation-denied=" + std::to_string(result);
+    DWORD written = 0;
+    require(WriteFile(GetStdHandle(STD_ERROR_HANDLE), evidence.data(),
+        static_cast<DWORD>(evidence.size()), &written, nullptr)
+        && written == evidence.size(), "child creation checkpoint");
+    return 0;
+}
+#endif
 int wmain(int argc, wchar_t** argv) {
     try {
 #ifdef MTE_RUNTIME_ONLY
@@ -909,6 +956,8 @@ int wmain(int argc, wchar_t** argv) {
             return runtimeConvert(argv[2], argv[3], argv[4], argv[5], argv[6]);
         return 2;
 #else
+        if (argc == 2 && std::wstring(argv[1]) == L"--child-start-control") return 99;
+        if (argc == 2 && std::wstring(argv[1]) == L"--deny-child") return childCreationProbe();
         if (argc == 3 && std::wstring(argv[1]) == L"--hold") {
             if (!checkpoint(argv[2], "holding")) return 21;
             Sleep(60000);
@@ -1014,6 +1063,14 @@ int wmain(int argc, wchar_t** argv) {
         std::cout << "Job memory enforcement: 8 MiB allocation succeeded before and after denied 160 MiB request in 128 MiB job; "
             << memoryResult << "; host positive controls passed\n";
         std::string diagnostics;
+        require(childCreationAttempt() == ERROR_SUCCESS, "ordinary suspended creation positive control");
+        launch(profile, executable, L"--deny-child", nullptr, decoderMemoryLimit, &diagnostics);
+        require(diagnostics == "child-creation-denied=" + std::to_string(ERROR_CHILD_PROCESS_BLOCKED)
+                || diagnostics == "child-creation-denied=" + std::to_string(ERROR_ACCESS_DENIED),
+            "isolated child creation denial checkpoint");
+        require(childCreationAttempt() == ERROR_SUCCESS, "ordinary suspended creation recovery control");
+        std::cout << "Isolated child process creation denied; enforced policy read back; "
+            << diagnostics << "; ordinary controls passed\n";
         bool diagnosticVerified = false;
         try {
             launch(profile, executable, L"--diagnostic-child", nullptr, decoderMemoryLimit, &diagnostics);
