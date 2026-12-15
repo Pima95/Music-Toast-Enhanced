@@ -506,6 +506,7 @@ public final class MusicControllerTest {
         io.github.pima95.musictoastenhanced.audio.DecoderArchiveTest.run();
         testTransportDeadline();
         testTransportFramingLimits();
+        TlsTransportTest.run();
         testCompactPlacement();
         testCompactPreferencesAndAnimation();
         testDuckEnvelope();

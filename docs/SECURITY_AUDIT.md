@@ -46,3 +46,7 @@ See [SECURITY_VERIFICATION_8H.md](SECURITY_VERIFICATION_8H.md). CI 49502571101 p
 ## Phase 8I — transport framing and shared import deadline (2026-12-15)
 
 See [SECURITY_VERIFICATION_8I.md](SECURITY_VERIFICATION_8I.md). CI 49506426630 passed all three jobs. Latest supplied game log confirms compiled history capacity 16 and normal shutdown; intermittent freeze/crash root cause remains open. Reused chunk buffer, aggregate framing cap, strict UTF-8 and trailer checks, shared download deadline. New CI pending. No high finding closed; release hold unchanged.
+
+## Phase 8J — actual TLS handshake fixtures (2026-12-15)
+
+CI 49507577525 passed all three jobs for phase 8I. Maintainer reports almost all local checks performed, without individual results; outstanding local shutdown/import/stability evidence remains open. See [SECURITY_VERIFICATION_8J.md](SECURITY_VERIFICATION_8J.md). Shared production TLS configuration tested using isolated loopback fixtures, public-address selection tests, explicit connected peer check. New CI pending; no high finding closed.

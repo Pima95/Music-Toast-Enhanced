@@ -163,30 +163,17 @@ public final class SafeMediaUrl {
         if (limit <= 0 || limit > FILE_LIMIT) throw new IOException("Download quota exceeded");
         long deadline = transferDeadline(System.nanoTime(), importDeadline);
         checkTime(deadline);
-        InetAddress[] addresses = InetAddress.getAllByName(uri.getHost());
-        InetAddress chosen = null;
-        for (InetAddress a : addresses) {
-            if (a instanceof Inet4Address) {
-                if (!publicAddress(a)) throw new IOException("Private or reserved destination blocked");
-                if (chosen == null) chosen = a;
-            }
-        }
-        if (chosen == null) throw new IOException("No public IPv4 address");
+        InetAddress chosen = selectPublicAddress(InetAddress.getAllByName(uri.getHost()));
         checkTime(deadline);
         try (Socket tcp = new Socket(Proxy.NO_PROXY)) {
             var watchdog = armDeadline(tcp, deadline);
             try {
             tcp.connect(new InetSocketAddress(chosen, 443), 10000);
+            if (!chosen.equals(tcp.getInetAddress()) || tcp.getPort() != 443)
+                throw new IOException("Unexpected TCP peer");
             tcp.setSoTimeout(10000);
             var factory = (SSLSocketFactory)SSLSocketFactory.getDefault();
-            try (SSLSocket tls = (SSLSocket)factory.createSocket(tcp, uri.getHost(), 443, true)) {
-                SSLParameters params = tls.getSSLParameters();
-                params.setEndpointIdentificationAlgorithm("HTTPS");
-                params.setServerNames(List.of(new SNIHostName(uri.getHost())));
-                params.setProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
-                tls.setSSLParameters(params);
-                tls.setSoTimeout(10000);
-                tls.startHandshake();
+            try (SSLSocket tls = verifiedTls(tcp, uri.getHost(), factory)) {
                 URI ascii = URI.create(uri.toASCIIString());
                 String target = ascii.getRawPath();
                 if (target == null || target.isEmpty()) target = "/";
@@ -211,6 +198,39 @@ public final class SafeMediaUrl {
                 timeout.initCause(e);
                 throw timeout;
             }
+            throw e;
+        }
+    }
+
+    // Resolve once, reject any forbidden IPv4 answer, never fall back to another address family.
+    static InetAddress selectPublicAddress(InetAddress[] addresses) throws IOException {
+        InetAddress chosen = null;
+        for (InetAddress a : addresses) {
+            if (a instanceof Inet4Address) {
+                if (!publicAddress(a)) throw new IOException("Private or reserved destination blocked");
+                if (chosen == null) chosen = a;
+            }
+        }
+        if (chosen == null) throw new IOException("No public IPv4 address");
+        return chosen;
+    }
+
+    /** Authenticate the original DNS name over an already connected socket.
+     * Production supplies only the standard JSSE factory after public-peer validation.
+     * Package-local tests use an isolated trust store and a loopback socket. */
+    static SSLSocket verifiedTls(Socket tcp, String host, SSLSocketFactory factory) throws IOException {
+        SSLSocket tls = (SSLSocket)factory.createSocket(tcp, host, tcp.getPort(), true);
+        try {
+            SSLParameters params = tls.getSSLParameters();
+            params.setEndpointIdentificationAlgorithm("HTTPS");
+            params.setServerNames(List.of(new SNIHostName(host)));
+            params.setProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
+            tls.setSSLParameters(params);
+            tls.setSoTimeout(10000);
+            tls.startHandshake();
+            return tls;
+        } catch (IOException | RuntimeException e) {
+            try { tls.close(); } catch (IOException close) { e.addSuppressed(close); }
             throw e;
         }
     }
