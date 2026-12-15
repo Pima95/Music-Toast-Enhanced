@@ -47,3 +47,30 @@ jobs:
       - name: Verify packaged decoder on Windows
         shell: pwsh
         run: .\gradlew.bat :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest --no-daemon
+  linux-isolation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Linux sandbox and decoder runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap libpulse0 libasound2t64 libva2 libva-drm2 libva-x11-2 libvdpau1 libdrm2 libgl1 libx11-6 libxext6 libxfixes3
+      - name: Check runner supports unprivileged namespaces
+        id: namespaces
+        shell: bash
+        run: |
+          if /usr/bin/bwrap --unshare-user --disable-userns --unshare-pid --unshare-net --unshare-ipc --unshare-uts --cap-drop ALL --die-with-parent --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /lib64 /lib64 -- /usr/bin/true; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Linux isolation NOT VERIFIED: runner does not allow the required namespace configuration"
+            echo "Linux isolation NOT VERIFIED on this runner. No host security policy changed." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Verify isolation boundaries and packaged conversion
+        if: steps.namespaces.outputs.available == 'true'
+        run: ./gradlew :fabric:decoderIsolationTest :fabric:bundledCodecTest -PdecoderIsolation=linux-bwrap --no-daemon

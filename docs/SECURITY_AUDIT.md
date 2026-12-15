@@ -54,3 +54,7 @@ CI 49507577525 passed all three jobs for phase 8I. Maintainer reports almost all
 ## Phase 8K — cancellation and current-session cleanup (2026-12-15)
 
 CI 49509180380 passed all three jobs for 8J; maintainer reports no errors in local verification. See [SECURITY_VERIFICATION_8K.md](SECURITY_VERIFICATION_8K.md). Interruptible conversion queue, generation-scoped cancellation, shared import deadline during decoder polling, bounded current-session file registry and best-effort orderly shutdown. New CI pending. Old crash directories preserved for explicit review, not blindly deleted. OS-level isolation and native advisory/provenance remain high/open.
+
+## Phase 8L — initial Linux OS isolation (2026-12-15)
+
+CI 49510186424 passed Fabric, NeoForge and Windows for phase 8K; maintainer reports all checks work. See [SECURITY_VERIFICATION_8L.md](SECURITY_VERIFICATION_8L.md). Explicit strict Linux Bubblewrap profile added, no fallback on failure; optional development test and runner capability gate. Compatibility mode remains default until platform verification and maintainer approval. Windows/macOS OS isolation unimplemented; MTE-03 remains high/open. New CI pending.

@@ -140,6 +140,7 @@ subprojects {
         classpath = sourceSets.musicChecks.runtimeClasspath
         mainClass = 'CodecSmokeTest'
         systemProperty 'musictoastenhanced.requireBundled', 'true'
+        systemProperty 'musictoastenhanced.decoderIsolation', providers.gradleProperty('decoderIsolation').getOrElse('compatibility')
         onlyIf {
             def os = System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT)
             def arch = System.getProperty('os.arch').toLowerCase(java.util.Locale.ROOT)
@@ -147,6 +148,15 @@ subprojects {
             def arm64 = arch in ['aarch64', 'arm64']
             (os.contains('win') && x64) || ((os.contains('linux') || os.contains('mac')) && (x64 || arm64))
         }
+    }
+    // Explicit isolated Linux fixture; not silently skipped by the task.
+    tasks.register('decoderIsolationTest', JavaExec) {
+        group = 'verification'
+        description = 'Verify Linux sandbox filesystem and network namespace boundaries'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'io.github.pima95.musictoastenhanced.audio.DecoderIsolationTest'
+        systemProperty 'musictoastenhanced.decoderIsolation', 'linux-bwrap'
     }
     tasks.named('check') {
         dependsOn tasks.named('musicHistoryTest'), tasks.named('bundledCodecTest')

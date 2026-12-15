@@ -161,10 +161,17 @@ public final class FfmpegDecoder {
             else command.addAll(java.util.List.of("-c:a", bundled ? "vorbis" : "libvorbis",
                     "-strict", bundled ? "-2" : "normal", "-q:a", "5", "-threads", "1", "-f", "ogg"));
             command.addAll(java.util.List.of("-fs", Long.toString(outputLimit), output.toAbsolutePath().toString()));
-            ProcessBuilder builder = new ProcessBuilder(command)
+            boolean isolated = DecoderIsolation.required();
+            if (isolated && !bundled) throw new IOException("Isolation requires the packaged decoder");
+            var launch = isolated ? DecoderIsolation.wrap(command, input, output) : command;
+            ProcessBuilder builder = new ProcessBuilder(launch)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.PIPE);
-            BundledFfmpeg.configure(builder, executable, workspace);
+            BundledFfmpeg.configure(builder, isolated ? launch.getFirst() : executable, workspace);
+            if (isolated) {
+                // Do not feed decoder library search paths to the sandbox launcher itself.
+                builder.environment().remove("LD_LIBRARY_PATH");
+            }
             checkRequest(requestDeadline, cancelled);
             process = startManaged(builder);
             process.getOutputStream().close();
