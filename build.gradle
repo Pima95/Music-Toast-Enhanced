@@ -175,6 +175,14 @@ subprojects {
             systemProperty 'musictoastenhanced.windowsHelperSha256', sha
         }
     }
+    tasks.register('windowsIsolationCancellationTest', JavaExec) {
+        group = 'verification'
+        description = 'Cancel a live AppContainer child via Java and check native fixture cleanup'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'WindowsIsolationCancellationTest'
+        args rootProject.file('build/windows-isolation/AppContainerProbe.exe').absolutePath
+    }
     // Explicit isolated Linux fixture; not silently skipped by the task.
     tasks.register('decoderIsolationTest', JavaExec) {
         group = 'verification'

@@ -105,3 +105,6 @@ jobs:
       - name: Verify experimental AppContainer integration through Java decoder
         shell: pwsh
         run: .\gradlew.bat :fabric:windowsIsolationRuntimeTest :neoforge:windowsIsolationRuntimeTest --no-daemon
+      - name: Verify live native child cancellation and native fixture cleanup
+        shell: pwsh
+        run: .\gradlew.bat :fabric:windowsIsolationCancellationTest --no-daemon

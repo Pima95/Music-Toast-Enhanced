@@ -405,13 +405,21 @@ static std::string safeDiagnostic(std::string value) {
     }
     return value;
 }
+struct BrokerCancelled : std::runtime_error {
+    BrokerCancelled() : std::runtime_error("Java conversion request cancelled") {}
+};
 static void checkBrokerInput() {
     HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     if (GetFileType(input) != FILE_TYPE_PIPE)
         throw std::runtime_error("Expected private Java cancellation pipe");
     DWORD available = 0;
-    if (!PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr))
-        throw std::runtime_error("Java conversion request cancelled or pipe closed");
+    if (!PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr)) {
+        DWORD error = GetLastError();
+        if (error == ERROR_BROKEN_PIPE || error == ERROR_NO_DATA || error == ERROR_PIPE_NOT_CONNECTED)
+            throw BrokerCancelled();
+        SetLastError(error);
+        require(false, "inspect Java cancellation pipe");
+    }
     if (available != 0) throw std::runtime_error("Unexpected broker input");
 }
 static void checkOutput(const fs::path& path, std::uintmax_t limit) {
@@ -531,7 +539,10 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
     } catch (...) {
         // Closing the non-inherited last job handle kills members; wait before touching fixtures.
         job.reset();
-        WaitForSingleObject(childProcess.value, 5000);
+        // Do not report cooperative cancellation as successful unless the actual
+        // child has exited. Preserve the error if cleanup cannot be confirmed.
+        require(WaitForSingleObject(childProcess.value, 5000) == WAIT_OBJECT_0,
+            "isolated child termination after failure");
         throw;
     }
 }
@@ -773,6 +784,42 @@ static int runtimeConvert(const fs::path& bundled, const fs::path& input, const 
     checkBrokerInput();
     return 0;
 }
+// Deliberately long-running synthetic child for an end-to-end pipe cancellation
+// regression. Never execute arbitrary user commands. Java creates the test root,
+// waits for the child's marker, then closes the broker's stdin.
+static int cancellationProbe() {
+    checkBrokerInput();
+    bool cancelled = false;
+    fs::path directory;
+    {
+        Profile profile;
+        verifyNoLoopbackExemption(profile.sid);
+        auto user = currentUser(), package = sidText(profile.sid), acl = ownerAcl(user);
+        Fixture fixture(user, package);
+        directory = fixture.root;
+        wchar_t self[32768]{};
+        DWORD length = GetModuleFileNameW(nullptr, self, 32768);
+        require(length > 0 && length < 32768, "cancellation fixture executable");
+        auto executable = fixture.root / L"probe.exe";
+        copyOwned(fixture, fs::path(self), executable, acl + L"(A;;GRGX;;;" + package + L")");
+        auto marker = fixture.make(L"hold.txt", acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)", "");
+        std::string diagnostic;
+        try {
+            // Same cancellation loop, job teardown and output checks as runtimeConvert.
+            launch(profile, executable, L"--hold " + quote(marker), nullptr,
+                decoderMemoryLimit, &diagnostic, &marker, 1024);
+        } catch (const BrokerCancelled&) {
+            require(readFixture(marker) == "holding", "cancelled child did not reach hold or completed normally");
+            cancelled = true;
+        }
+        require(cancelled, "expected cancellation of live child");
+    }
+    // Both RAII destructors have run. Directory must be gone; a cleanup
+    // warning is also treated as failure by the Java regression.
+    require(!fs::exists(directory), "cancelled native fixture remains");
+    std::cout << "Live AppContainer child terminated on broker stdin EOF; native fixture removed" << std::endl;
+    return 42; // explicit test-only cancellation status
+}
 int wmain(int argc, wchar_t** argv) {
     try {
         if (argc == 3 && std::wstring(argv[1]) == L"--hold") {
@@ -807,6 +854,7 @@ int wmain(int argc, wchar_t** argv) {
         if (argc == 3 && std::wstring(argv[1]) == L"--memory-child") return memoryChild(argv[2]);
         if (argc == 6 && std::wstring(argv[1]) == L"--child")
             return child(argv[2], argv[3], argv[4], static_cast<unsigned short>(std::stoul(argv[5])));
+        if (argc == 2 && std::wstring(argv[1]) == L"--cancel-probe") return cancellationProbe();
         if (argc == 7 && std::wstring(argv[1]) == L"--convert")
             return runtimeConvert(argv[2], argv[3], argv[4], argv[5], argv[6]);
         if (argc == 4 && std::wstring(argv[1]) == L"--codec-probe")
