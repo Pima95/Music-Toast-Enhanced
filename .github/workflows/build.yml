@@ -102,3 +102,6 @@ jobs:
       - name: Verify actual packaged FFmpeg within AppContainer
         shell: pwsh
         run: .\gradlew.bat :fabric:windowsIsolationCodecTest --no-daemon
+      - name: Verify experimental AppContainer integration through Java decoder
+        shell: pwsh
+        run: .\gradlew.bat :fabric:windowsIsolationRuntimeTest :neoforge:windowsIsolationRuntimeTest --no-daemon

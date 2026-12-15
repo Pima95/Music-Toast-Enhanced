@@ -158,6 +158,23 @@ subprojects {
         mainClass = 'WindowsIsolationCodecTest'
         args rootProject.file('build/windows-isolation/AppContainerProbe.exe').absolutePath
     }
+    // Opt-in production Java conversion path with a CI-built development helper.
+    tasks.register('windowsIsolationRuntimeTest', JavaExec) {
+        group = 'verification'
+        description = 'Exercise the full Java decoder conversion path with the experimental AppContainer broker'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'CodecSmokeTest'
+        systemProperty 'musictoastenhanced.requireBundled', 'true'
+        systemProperty 'musictoastenhanced.decoderIsolation', 'windows-appcontainer'
+        doFirst {
+            def helper = rootProject.file('build/windows-isolation/AppContainerProbe.exe').canonicalFile
+            if (!helper.isFile() || helper.length() > 16L * 1024 * 1024) throw new GradleException('Trusted local development helper missing or too large')
+            def sha = java.security.MessageDigest.getInstance('SHA-256').digest(helper.bytes).encodeHex().toString()
+            systemProperty 'musictoastenhanced.windowsHelper', helper.absolutePath
+            systemProperty 'musictoastenhanced.windowsHelperSha256', sha
+        }
+    }
     // Explicit isolated Linux fixture; not silently skipped by the task.
     tasks.register('decoderIsolationTest', JavaExec) {
         group = 'verification'

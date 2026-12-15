@@ -14,6 +14,7 @@ public final class FfmpegDecoder {
     private static final java.util.concurrent.locks.ReentrantLock CONVERSION = new java.util.concurrent.locks.ReentrantLock(true);
     private static final Object PROCESS_LOCK = new Object();
     private static Process activeProcess;
+    private static volatile Process cooperativeProcess;
     private static volatile boolean shuttingDown;
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -57,12 +58,13 @@ public final class FfmpegDecoder {
             throw new ConversionTimeoutException();
     }
 
-    private static Process startManaged(ProcessBuilder builder) throws IOException {
+    private static Process startManaged(ProcessBuilder builder, boolean cooperative) throws IOException {
         synchronized (PROCESS_LOCK) {
             if (shuttingDown) throw new IOException("Audio decoder is shutting down");
             if (activeProcess != null && activeProcess.isAlive())
                 throw new IOException("Previous decoder process has not exited");
             activeProcess = builder.start();
+            cooperativeProcess = cooperative ? activeProcess : null;
             return activeProcess;
         }
     }
@@ -72,6 +74,12 @@ public final class FfmpegDecoder {
         // Best effort, not a kernel-enforced process-tree boundary.
         boolean interrupted = Thread.interrupted();
         try {
+            if (process == cooperativeProcess) {
+                // EOF on the private broker stdin signals cancellation. FFmpeg itself
+                // has NUL stdin. Give the broker time to close its job and clean up.
+                try { process.getOutputStream().close(); } catch (IOException ignored) { }
+                if (process.waitFor(3, TimeUnit.SECONDS)) return;
+            }
             try {
                 process.descendants().forEach(child -> {
                     try { child.destroyForcibly(); } catch (RuntimeException ignored) { }
@@ -163,7 +171,9 @@ public final class FfmpegDecoder {
             command.addAll(java.util.List.of("-fs", Long.toString(outputLimit), output.toAbsolutePath().toString()));
             boolean isolated = DecoderIsolation.required();
             if (isolated && !bundled) throw new IOException("Isolation requires the packaged decoder");
-            var launch = isolated ? DecoderIsolation.wrap(command, input, output) : command;
+            boolean windowsIsolation = isolated && DecoderIsolation.windowsMode();
+            var launch = windowsIsolation ? DecoderIsolation.wrapWindows(executable, input, output, format, pcm)
+                    : isolated ? DecoderIsolation.wrap(command, input, output) : command;
             ProcessBuilder builder = new ProcessBuilder(launch)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.PIPE);
@@ -172,9 +182,10 @@ public final class FfmpegDecoder {
                 // Do not feed decoder library search paths to the sandbox launcher itself.
                 builder.environment().remove("LD_LIBRARY_PATH");
             }
+            if (windowsIsolation) DecoderIsolation.configureWindowsHelper(builder);
             checkRequest(requestDeadline, cancelled);
-            process = startManaged(builder);
-            process.getOutputStream().close();
+            process = startManaged(builder, windowsIsolation);
+            if (!windowsIsolation) process.getOutputStream().close();
             Process running = process;
             var diagnosticLimit = new java.util.concurrent.atomic.AtomicBoolean();
             var diagnosticReader = new java.util.concurrent.FutureTask<byte[]>(() -> {
@@ -244,7 +255,10 @@ public final class FfmpegDecoder {
         } finally {
             stopProcess(process);
             synchronized (PROCESS_LOCK) {
-                if (activeProcess == process && (process == null || !process.isAlive())) activeProcess = null;
+                if (activeProcess == process && (process == null || !process.isAlive())) {
+                    activeProcess = null;
+                    cooperativeProcess = null;
+                }
             }
             if (process == null || !process.isAlive()) {
                 cleanup(input);

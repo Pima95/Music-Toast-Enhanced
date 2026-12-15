@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Development-only Win32 containment fixtures. Codec mode is called only with the verified bundled decoder and synthetic media by the Gradle test.
+// Experimental Win32 containment broker and development fixtures. Runtime mode is opt-in and not packaged.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #define _WIN32_WINNT 0x0A00
@@ -405,9 +405,28 @@ static std::string safeDiagnostic(std::string value) {
     }
     return value;
 }
+static void checkBrokerInput() {
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    if (GetFileType(input) != FILE_TYPE_PIPE)
+        throw std::runtime_error("Expected private Java cancellation pipe");
+    DWORD available = 0;
+    if (!PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr))
+        throw std::runtime_error("Java conversion request cancelled or pipe closed");
+    if (available != 0) throw std::runtime_error("Unexpected broker input");
+}
+static void checkOutput(const fs::path& path, std::uintmax_t limit) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    require(GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)
+        && !(data.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)),
+        "isolated output type");
+    auto size = (static_cast<std::uintmax_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+    require(size < limit, "isolated output limit");
+}
 static void launch(const Profile& profile, const fs::path& executable, std::wstring args,
                    const fs::path* holdMarker = nullptr, SIZE_T memoryLimit = decoderMemoryLimit,
-                   std::string* diagnostic = nullptr) {
+                   std::string* diagnostic = nullptr, const fs::path* monitoredOutput = nullptr,
+                   std::uintmax_t outputLimit = 0) {
+    if (monitoredOutput) checkBrokerInput();
     // Job assigned at creation; no window in which untrusted child instructions run outside it.
     Handle job(CreateJobObjectW(nullptr, nullptr));
     require(job.valid(), "job creation");
@@ -463,6 +482,7 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
             && actual.ProcessMemoryLimit == memoryLimit
             && actual.JobMemoryLimit == memoryLimit, "job limits mismatch");
         std::cout << "AppContainer token, job membership and configured limits verified before resume" << std::endl;
+        if (monitoredOutput) checkBrokerInput();
         require(ResumeThread(thread.value) != static_cast<DWORD>(-1), "resume isolated child");
         if (holdMarker) {
             // Confirm the child has reached the long-running hold branch and is alive.
@@ -488,15 +508,17 @@ static void launch(const Profile& profile, const fs::path& executable, std::wstr
             require(readFixture(*holdMarker) == "holding", "hold fixture completed normally");
             std::cout << "Job close observed process exit; exit code=" << code << "\n";
         } else {
-            ULONGLONG deadline = GetTickCount64() + 15000;
+            ULONGLONG deadline = GetTickCount64() + (monitoredOutput ? 115000 : 15000);
             for (;;) {
+                if (monitoredOutput) { checkBrokerInput(); checkOutput(*monitoredOutput, outputLimit); }
                 pipe.drain();
                 DWORD waited = WaitForSingleObject(childProcess.value, 50);
                 if (waited == WAIT_OBJECT_0) break;
                 require(waited == WAIT_TIMEOUT, "wait for isolated child");
                 if (GetTickCount64() >= deadline)
-                    throw std::runtime_error("isolated probe deadline (15 seconds)");
+                    throw std::runtime_error("isolated child deadline");
             }
+            if (monitoredOutput) { checkBrokerInput(); checkOutput(*monitoredOutput, outputLimit); }
             pipe.drain();
             if (diagnostic) {
                 require(pipe.closed, "isolated stderr writer still open after exit");
@@ -559,20 +581,13 @@ static void copyResult(const fs::path& source, const fs::path& destination) {
     require(bytes > 44 && bytes <= 8ULL * 1024 * 1024, "synthetic codec output size");
     require(CopyFileW(source.c_str(), destination.c_str(), TRUE), "copy synthetic result for Java validation");
 }
-static int codecProbe(const fs::path& bundled, const fs::path& testRoot) {
-    if (!bundled.is_absolute() || !testRoot.is_absolute()
-        || bundled.filename() != L"ffmpeg.exe" || !fs::is_directory(testRoot))
-        throw std::runtime_error("Expected verified decoder and synthetic fixture directory");
-    Profile profile;
-    verifyNoLoopbackExemption(profile.sid);
-    auto user = currentUser(), package = sidText(profile.sid), acl = ownerAcl(user);
-    auto readAcl = acl + L"(A;;GRGX;;;" + package + L")";
-    auto writeAcl = acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)";
-    Fixture fixture(user, package);
+static fs::path copyDecoder(Fixture& fixture, const fs::path& bundled,
+                            const std::wstring& readAcl, bool runtime) {
     std::uintmax_t total = 0;
     unsigned count = 0;
-    // The test JVM has already checked the complete archive SHA-256 before extraction.
+    // The calling JVM has checked the complete archive SHA-256 before extraction.
     for (const auto& member : fs::directory_iterator(bundled.parent_path())) {
+        if (runtime) checkBrokerInput();
         if (++count > 256) throw std::runtime_error("Too many native test resources");
         auto name = member.path().filename().wstring();
         auto ext = member.path().extension().wstring();
@@ -590,6 +605,19 @@ static int codecProbe(const fs::path& bundled, const fs::path& testRoot) {
     }
     auto executable = fixture.root / L"ffmpeg.exe";
     require(fs::is_regular_file(executable), "copied bundled FFmpeg");
+    return executable;
+}
+static int codecProbe(const fs::path& bundled, const fs::path& testRoot) {
+    if (!bundled.is_absolute() || !testRoot.is_absolute()
+        || bundled.filename() != L"ffmpeg.exe" || !fs::is_directory(testRoot))
+        throw std::runtime_error("Expected verified decoder and synthetic fixture directory");
+    Profile profile;
+    verifyNoLoopbackExemption(profile.sid);
+    auto user = currentUser(), package = sidText(profile.sid), acl = ownerAcl(user);
+    auto readAcl = acl + L"(A;;GRGX;;;" + package + L")";
+    auto writeAcl = acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)";
+    Fixture fixture(user, package);
+    auto executable = copyDecoder(fixture, bundled, readAcl, false);
     auto convert = [&](const fs::path& input, const fs::path& output,
                        const std::wstring& format, bool pcm) {
         std::wstring args = L"-nostdin -loglevel error -y -max_alloc 67108864 -hwaccel none -threads 1"
@@ -649,6 +677,102 @@ static int codecProbe(const fs::path& bundled, const fs::path& testRoot) {
     std::cout << "Bundled FFmpeg AppContainer PCM conversion completed; outputs pending Java validation\n";
     return 0;
 }
+// Runtime experiment only: the Java converter passes its own generated paths.
+// No general command broker, no ACL changes on original media or Java files.
+static LARGE_INTEGER checkedFile(HANDLE handle, const char* stage) {
+    BY_HANDLE_FILE_INFORMATION info{};
+    LARGE_INTEGER size{};
+    require(GetFileType(handle) == FILE_TYPE_DISK && GetFileInformationByHandle(handle, &info)
+        && !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))
+        && info.nNumberOfLinks == 1 && GetFileSizeEx(handle, &size), stage);
+    return size;
+}
+static void copyBounded(HANDLE source, HANDLE destination, std::uintmax_t expected, std::uintmax_t limit) {
+    char buffer[65536];
+    std::uintmax_t total = 0;
+    for (;;) {
+        checkBrokerInput();
+        DWORD count = 0;
+        require(ReadFile(source, buffer, sizeof(buffer), &count, nullptr), "read isolated copy");
+        if (!count) break;
+        if (count > limit - total || count > expected - total)
+            throw std::runtime_error("Isolated copy exceeded expected size");
+        DWORD written = 0;
+        require(WriteFile(destination, buffer, count, &written, nullptr) && written == count,
+            "write isolated copy");
+        total += count;
+    }
+    require(total == expected && SetEndOfFile(destination), "isolated copy length");
+}
+static int runtimeConvert(const fs::path& bundled, const fs::path& input, const fs::path& output,
+                          const std::wstring& format, const std::wstring& encoding) {
+    checkBrokerInput();
+    bool pcm = encoding == L"pcm";
+    const std::vector<std::wstring> formats{L"ogg", L"mp3", L"wav", L"mov", L"aac", L"flac", L"aiff", L"asf", L"matroska"};
+    if (std::find(formats.begin(), formats.end(), format) == formats.end()
+        || (!pcm && encoding != L"vorbis") || !bundled.is_absolute() || !input.is_absolute()
+        || !output.is_absolute() || bundled.filename() != L"ffmpeg.exe"
+        || input == output || input.parent_path() != output.parent_path()
+        || input.parent_path().filename().wstring().rfind(L"mte-audio-session-", 0) != 0
+        || input.filename().wstring().rfind(L"mte-input-", 0) != 0
+        || output.filename().wstring().rfind(L"mte-audio-", 0) != 0
+        || output.extension() != (pcm ? L".wav" : L".ogg"))
+        throw std::runtime_error("Invalid generated conversion request");
+    // Open only the existing generated files; disallow final reparse points,
+    // extra hard links, source mutation and replacement while handles are open.
+    Handle original(CreateFileW(input.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+        OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    Handle result(CreateFileW(output.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+        OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    require(original.valid() && result.valid(), "open generated conversion paths");
+    auto inputSize = checkedFile(original.value, "input handle").QuadPart;
+    auto outputSize = checkedFile(result.value, "output handle").QuadPart;
+    constexpr std::uintmax_t inputLimit = 256ULL * MiB;
+    std::uintmax_t limit = pcm ? inputLimit : 128ULL * MiB;
+    require(inputSize > 0 && static_cast<std::uintmax_t>(inputSize) <= inputLimit && outputSize == 0,
+        "generated input/output size");
+    Profile profile;
+    verifyNoLoopbackExemption(profile.sid);
+    auto user = currentUser(), package = sidText(profile.sid), acl = ownerAcl(user);
+    auto readAcl = acl + L"(A;;GRGX;;;" + package + L")";
+    auto writeAcl = acl + L"(A;;GRGW;;;" + package + L")S:(ML;;NW;;;LW)";
+    Fixture fixture(user, package);
+    auto executable = copyDecoder(fixture, bundled, readAcl, true);
+    auto isolatedInput = fixture.make(L"input.media", readAcl, "");
+    {
+        Handle destination(CreateFileW(isolatedInput.c_str(), GENERIC_WRITE, 0, nullptr,
+            OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        require(destination.valid(), "open generated isolated input");
+        copyBounded(original.value, destination.value, static_cast<std::uintmax_t>(inputSize), inputLimit);
+    }
+    auto isolatedOutput = fixture.make(pcm ? L"output.wav" : L"output.ogg", writeAcl, "");
+    std::wstring args = L"-nostdin -loglevel error -y -max_alloc 67108864 -hwaccel none -threads 1"
+        L" -probesize 8388608 -analyzeduration 10000000 -protocol_whitelist file"
+        L" -format_whitelist " + format + L" -f " + format;
+    if (format == L"mov") args += L" -enable_drefs 0 -use_absolute_path 0";
+    args += L" -i " + quote(isolatedInput)
+        + L" -map 0:a:0 -vn -sn -dn -map_metadata -1 -map_chapters -1 -ac 2 -ar 44100 -t 7201";
+    args += pcm ? L" -c:a pcm_s16le -threads 1 -f wav"
+                : L" -c:a vorbis -strict -2 -q:a 5 -threads 1 -f ogg";
+    args += L" -fs " + std::to_wstring(limit) + L" " + quote(isolatedOutput);
+    std::string diagnostic;
+    try {
+        launch(profile, executable, args, nullptr, decoderMemoryLimit, &diagnostic, &isolatedOutput, limit);
+    } catch (const ChildExit& e) {
+        std::cerr << "FFmpeg exit " << e.code << ": " << safeDiagnostic(e.diagnostic) << "\n";
+        return 1;
+    }
+    checkBrokerInput();
+    verifyNoLoopbackExemption(profile.sid);
+    Handle converted(CreateFileW(isolatedOutput.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+        OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    require(converted.valid(), "open isolated result");
+    auto length = checkedFile(converted.value, "isolated result handle").QuadPart;
+    require(length > 44 && static_cast<std::uintmax_t>(length) < limit - 65536, "isolated result size");
+    copyBounded(converted.value, result.value, static_cast<std::uintmax_t>(length), limit);
+    checkBrokerInput();
+    return 0;
+}
 int wmain(int argc, wchar_t** argv) {
     try {
         if (argc == 3 && std::wstring(argv[1]) == L"--hold") {
@@ -683,6 +807,8 @@ int wmain(int argc, wchar_t** argv) {
         if (argc == 3 && std::wstring(argv[1]) == L"--memory-child") return memoryChild(argv[2]);
         if (argc == 6 && std::wstring(argv[1]) == L"--child")
             return child(argv[2], argv[3], argv[4], static_cast<unsigned short>(std::stoul(argv[5])));
+        if (argc == 7 && std::wstring(argv[1]) == L"--convert")
+            return runtimeConvert(argv[2], argv[3], argv[4], argv[5], argv[6]);
         if (argc == 4 && std::wstring(argv[1]) == L"--codec-probe")
             return codecProbe(argv[2], argv[3]);
         if (argc != 1) return 2;

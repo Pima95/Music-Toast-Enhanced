@@ -36,6 +36,25 @@ public class CodecSmokeTest {
             } catch (java.io.IOException expected) {
                 System.out.println("Invalid media rejected");
             }
+            if ("windows-appcontainer".equals(System.getProperty("musictoastenhanced.decoderIsolation"))) {
+                String key = "musictoastenhanced.windowsHelperSha256", previous = System.getProperty(key);
+                Path valid = root.resolve("helper-rejection.mp3");
+                writeMp3Fixture(valid);
+                try {
+                    System.setProperty(key, "0".repeat(64));
+                    try {
+                        Path unexpected = FfmpegDecoder.convert(new LocalTrackLibrary.Source(valid, null), game);
+                        Files.deleteIfExists(unexpected);
+                        throw new AssertionError("Wrong Windows helper hash accepted");
+                    } catch (java.io.IOException expected) {
+                        if (!expected.getMessage().contains("Windows helper hash mismatch")) throw expected;
+                    }
+                    System.out.println("Windows isolation refused incorrect helper hash without compatibility fallback");
+                } finally {
+                    if (previous == null) System.clearProperty(key); else System.setProperty(key, previous);
+                    Files.deleteIfExists(valid);
+                }
+            }
             for (String extension : List.of("mp3", "mp4", "mov")) {
                 Path media = root.resolve("Test file " + extension + "." + extension);
                 if (extension.equals("mp3")) {
