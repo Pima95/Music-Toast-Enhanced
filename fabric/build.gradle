@@ -40,3 +40,21 @@ tasks.withType(JavaExec).configureEach {
         }
     }
 }
+
+// Independent rendering-only diagnosis. Do not alter the decoder mode.
+def toastDiagnostic = providers.gradleProperty('toastRenderDiagnostic')
+tasks.withType(JavaExec).configureEach {
+    if (name == 'runClient' && toastDiagnostic.isPresent()) {
+        doFirst {
+            switch (toastDiagnostic.get()) {
+                case 'vanilla':
+                    systemProperty 'musictoastenhanced.disableCustomToast', 'true'
+                    break
+                case 'no-pause':
+                    systemProperty 'musictoastenhanced.disablePauseToast', 'true'
+                    break
+                default: throw new GradleException('Unknown toastRenderDiagnostic: use vanilla or no-pause')
+            }
+        }
+    }
+}

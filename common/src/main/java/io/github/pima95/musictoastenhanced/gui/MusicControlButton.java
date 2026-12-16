@@ -11,18 +11,16 @@ import net.minecraft.network.chat.Component;
 /** Uniform 16px buttons, 14px frames and centered 8px glyphs. */
 final class MusicControlButton extends AbstractButton {
     enum Kind { PREVIOUS, PLAY_PAUSE, NEXT }
-    private static final String[] PREVIOUS = {
-        "##.....#", "##....##", "##...###", "##.#####",
-        "##.#####", "##...###", "##....##", "##.....#"
+    // Fixed sprites stitched into the GUI atlas on resource reload, not per frame.
+    private static final net.minecraft.resources.ResourceLocation[][] GLYPHS = {
+        {sprite("previous"), sprite("previous_disabled")},
+        {sprite("play"), sprite("play_disabled")},
+        {sprite("pause"), sprite("pause_disabled")},
+        {sprite("next"), sprite("next_disabled")}
     };
-    private static final String[] PAUSE = {
-        ".##..##.", ".##..##.", ".##..##.", ".##..##.",
-        ".##..##.", ".##..##.", ".##..##.", ".##..##."
-    };
-    private static final String[] PLAY = {
-        ".#......", ".###....", ".#####..", ".######.",
-        ".######.", ".#####..", ".###....", ".#......"
-    };
+    private static net.minecraft.resources.ResourceLocation sprite(String name) {
+        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("musictoastenhanced", "toast/" + name);
+    }
     private final Kind kind;
     private final Runnable action;
     private boolean paused;
@@ -77,25 +75,12 @@ final class MusicControlButton extends AbstractButton {
         g.fill(left, top + 1, left + 1, top + 13, edge);
         g.fill(left + 13, top + 1, left + 14, top + 13, edge);
         g.fill(left + 1, top + 13, left + 13, top + 14, bottom);
-        String[] glyph = switch (kind) {
-            case PREVIOUS, NEXT -> PREVIOUS;
-            case PLAY_PAUSE -> paused ? PLAY : PAUSE;
+        int glyph = switch (kind) {
+            case PREVIOUS -> 0;
+            case PLAY_PAUSE -> paused ? 1 : 2;
+            case NEXT -> 3;
         };
-        // Same 8x8 canvas for each glyph, with at least two empty pixels inside the frame.
-        // Merge adjacent pixels in each row; identical silhouette and colors, fewer GUI submissions.
-        for (int j = 0; j < 8;) {
-            int color = !active ? 0xFF797F79 : j == 0 ? 0xFFF5F7EF : j == 7 ? 0xFFA6B0A7 : 0xFFE5E9E5;
-            int endRow = j + 1;
-            while (endRow < 8 && glyph[j].equals(glyph[endRow])
-                    && (!active || (j > 0 && endRow < 7))) endRow++;
-            int i = 0;
-            while (i < 8) {
-                if (glyph[j].charAt(kind == Kind.NEXT ? 7 - i : i) != '#') { i++; continue; }
-                int start = i++;
-                while (i < 8 && glyph[j].charAt(kind == Kind.NEXT ? 7 - i : i) == '#') i++;
-                g.fill(x + 4 + start, y + 4 + j, x + 4 + i, y + 4 + endRow, color);
-            }
-            j = endRow;
-        }
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                GLYPHS[glyph][active ? 0 : 1], x + 4, y + 4, 8, 8);
     }
 }

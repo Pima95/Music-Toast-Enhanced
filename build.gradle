@@ -123,6 +123,15 @@ subprojects {
             languageVersion = JavaLanguageVersion.of(21)
         }
     }
+    tasks.register('toastSpriteTest', JavaExec) {
+        group = 'verification'
+        description = 'Verify exact pixels of static toast sprites'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'ToastSpriteTest'
+        systemProperty 'java.awt.headless', 'true'
+    }
+    tasks.named('check') { dependsOn tasks.named('toastSpriteTest') }
     // Explicit, read-only remote metadata check; never part of ordinary builds.
     tasks.register('decoderPublisherCheck', JavaExec) {
         group = 'verification'

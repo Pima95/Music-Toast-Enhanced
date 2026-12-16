@@ -27,6 +27,7 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
     private void musictoastenhanced$initControls(CallbackInfo ci) {
         musictoastenhanced$controls = null;
         if (!io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST
+                && !io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_PAUSE_TOAST
                 && ((PauseScreen)(Object)this).showsPauseMenu() && minecraft != null) {
             musictoastenhanced$controls = new MusicToastControls(minecraft, widget -> addWidget(widget));
         }
@@ -69,9 +70,8 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
         if (musictoastenhanced$renderedToast || musictoastenhanced$controls == null || minecraft == null
                 || minecraft.player == null || !minecraft.options.showNowPlayingToast().get()
                 || minecraft.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0) return;
-        graphics.pose().pushMatrix().identity();
-        try { musictoastenhanced$renderPauseToast(graphics, font); }
-        finally { graphics.pose().popMatrix(); }
+        // The shared fixed renderer already scopes its own identity matrix.
+        musictoastenhanced$renderPauseToast(graphics, font);
     }
 
     @Override public MusicToastControls musictoastenhanced$controls() {

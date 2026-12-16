@@ -211,19 +211,23 @@ public final class MusicToastControls {
         return foldFrame != null && !foldFrame.right() && layout.size() != ToastPreferences.Size.SMALL
                 && foldFrame.hovered(mouseX, mouseY) ? 14 : 0;
     }
+    private static final net.minecraft.resources.ResourceLocation[][] FOLD_SPRITES = {
+        {foldSprite("small_left"), foldSprite("small_right")},
+        {foldSprite("large_left"), foldSprite("large_right")}
+    };
+    private static net.minecraft.resources.ResourceLocation foldSprite(String name) {
+        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("musictoastenhanced", "toast/fold_" + name);
+    }
     public void drawFoldArrow(GuiGraphics g) {
         if (foldFrame == null || !foldFrame.arrowFits() || !foldFrame.hovered(mouseX, mouseY)) return;
         var a = foldFrame.arrow();
-        int cx = a.x() + a.width() / 2, cy = a.y() + a.height() / 2;
-        int radius = layout.size() == ToastPreferences.Size.SMALL ? 4 : 3;
-        int direction = foldFrame.pointsLeft() ? -1 : 1;
+        int size = layout.size() == ToastPreferences.Size.SMALL ? 0 : 1;
         g.pose().pushMatrix().identity();
         try {
-            for (int dy = -radius; dy <= radius; dy++) {
-                int px = cx + direction * (radius / 2 - Math.abs(dy));
-                g.fill(px, cy + dy, px + 2, cy + dy + 1, 0xFFE5E9E5);
-            }
-        } finally { g.pose().popMatrix(); }
+            g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                    FOLD_SPRITES[size][foldFrame.pointsLeft() ? 0 : 1],
+                    a.x(), a.y(), a.width(), a.height());
+        } finally { g.pose().popMatrix(); } 
     }
 
     /** Geometry for the shared note/title header in every effective size. */
@@ -240,6 +244,14 @@ public final class MusicToastControls {
         int textWidth = font.width(title);
         int clipLeft = Math.max(0, x), clipRight = Math.min(g.guiWidth(), x + width);
         int clipTop = Math.max(0, y - 1), clipBottom = Math.min(g.guiHeight(), y + 10);
+        // Reject fully concealed text before submitting it.
+        if (foldFrame != null && !foldFrame.expanded()) {
+            var visible = foldFrame.visible();
+            clipLeft = Math.max(clipLeft, visible.x());
+            clipRight = Math.min(clipRight, visible.x() + visible.width());
+            clipTop = Math.max(clipTop, visible.y());
+            clipBottom = Math.min(clipBottom, visible.y() + visible.height());
+        }
         if (clipLeft >= clipRight || clipTop >= clipBottom) return;
         int scroll = ScrollingTitle.offset(textWidth + 1, width, now - titleSince);
         int centered = layout != null && layout.size() != ToastPreferences.Size.LARGE && textWidth + 1 <= width

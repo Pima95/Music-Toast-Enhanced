@@ -10,6 +10,7 @@ public final class MusicToastEnhanced {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final boolean DISABLE_CUSTOM_TOAST = Boolean.getBoolean("musictoastenhanced.disableCustomToast");
     public static final boolean DISABLE_TITLE_TOAST = Boolean.getBoolean("musictoastenhanced.disableTitleToast");
+    public static final boolean DISABLE_PAUSE_TOAST = Boolean.getBoolean("musictoastenhanced.disablePauseToast");
 
     private MusicToastEnhanced() {}
 
@@ -24,6 +25,7 @@ public final class MusicToastEnhanced {
         });
         if (DISABLE_CUSTOM_TOAST) LOGGER.info("Diagnostic mode: custom toast disabled; vanilla renderer retained");
         if (DISABLE_TITLE_TOAST) LOGGER.info("Diagnostic mode: title screen compact toast disabled; vanilla renderer retained");
+        if (DISABLE_PAUSE_TOAST) LOGGER.info("Diagnostic mode: extended pause toast disabled; vanilla pause renderer retained");
         if (Runtime.version().feature() != 21) {
             LOGGER.warn("Minecraft 1.21.6 development target is Java 21; unexpected Java version can cause native LWJGL incompatibilities");
         }

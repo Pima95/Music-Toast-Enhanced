@@ -135,8 +135,11 @@ public abstract class NowPlayingToastMixin {
                     if (controls.showsTitle()) {
                         var header = controls.headerLayout();
                         int inset = controls.foldHeaderInset(), reserve = controls.foldTitleReserve();
-                        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE,
-                                x + header.noteX() + inset, panel.y() + header.noteY(), 16, 16, idle && interactive ? 0xFF909090 : musicNoteColor);
+                        int noteX = x + header.noteX() + inset, noteY = panel.y() + header.noteY();
+                        if (!clipped || (noteX < clip.x() + clip.width() && noteX + 16 > clip.x()
+                                && noteY < clip.y() + clip.height() && noteY + 16 > clip.y()))
+                            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE,
+                                    noteX, noteY, 16, 16, idle && interactive ? 0xFF909090 : musicNoteColor);
                         controls.drawTitle(graphics, font, title, x + header.titleX() + inset, panel.y() + header.titleY(),
                                 header.titleWidth() - inset - reserve, TEXT_COLOR);
                     }
