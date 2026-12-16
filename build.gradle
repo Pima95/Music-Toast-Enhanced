@@ -68,7 +68,7 @@ subprojects {
     // Hashes are observations, not independently trusted verification metadata.
     tasks.register('decoderInventory') {
         group = 'verification'
-        description = 'Record platform archive SHA-256 and member inventory for security review'
+        description = 'Record archive and every member SHA-256 for native security review'
         dependsOn verifyDecoder
         inputs.files(decoderArchives)
         def report = layout.buildDirectory.file('reports/security/decoder-inventory.tsv')
@@ -88,9 +88,28 @@ subprojects {
                 lines.add(['archive', archive.name, '-', archive.length(),
                     java.util.HexFormat.of().formatHex(digest.digest())].join('\t'))
                 new java.util.zip.ZipFile(archive).withCloseable { zip ->
-                    java.util.Collections.list(zip.entries()).findAll { !it.directory }.sort { it.name }.each { entry ->
-                        def name = entry.name.replaceAll('[\\r\\n\\t]', '?')
-                        lines.add(['member', archive.name, name, entry.size, '-'].join('\t'))
+                    def entries = java.util.Collections.list(zip.entries()).findAll { !it.directory }.sort { it.name }
+                    if (entries.size() > 4096 || entries.collect { it.name }.toSet().size() != entries.size())
+                        throw new GradleException('Unexpected decoder inventory entries')
+                    long total = 0
+                    entries.each { entry ->
+                        if (entry.name.find(/[\r\n\t]/) || entry.size < 0 || entry.size > 512L * 1024 * 1024)
+                            throw new GradleException('Invalid decoder inventory member')
+                        def memberDigest = java.security.MessageDigest.getInstance('SHA-256')
+                        long count = 0
+                        zip.getInputStream(entry).withCloseable { input ->
+                            byte[] buffer = new byte[65536]
+                            for (int n = input.read(buffer); n != -1; n = input.read(buffer)) {
+                                count += n
+                                total += n
+                                if (count > entry.size || total > 512L * 1024 * 1024)
+                                    throw new GradleException('Decoder inventory size limit')
+                                memberDigest.update(buffer, 0, n)
+                            }
+                        }
+                        if (count != entry.size) throw new GradleException('Decoder inventory member size mismatch')
+                        lines.add(['member', archive.name, entry.name, count,
+                            java.util.HexFormat.of().formatHex(memberDigest.digest())].join('\t'))
                     }
                 }
             }
@@ -132,6 +151,16 @@ subprojects {
         systemProperty 'java.awt.headless', 'true'
     }
     tasks.named('check') { dependsOn tasks.named('toastSpriteTest') }
+    // Explicit audit of capabilities of the verified bundled executable on the actual host.
+    tasks.register('decoderCapabilities', JavaExec) {
+        group = 'verification'
+        description = 'Record native decoder build configuration and registered capabilities'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'DecoderCapabilities'
+        args layout.buildDirectory.file('reports/security/decoder-capabilities.txt').get().asFile.absolutePath,
+                providers.gradleProperty('expectedCodecPlatform').getOrElse('')
+    }
     // Explicit, read-only remote metadata check; never part of ordinary builds.
     tasks.register('decoderPublisherCheck', JavaExec) {
         group = 'verification'

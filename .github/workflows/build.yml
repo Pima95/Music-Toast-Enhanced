@@ -24,7 +24,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libpulse0 libasound2t64 libva2 libva-drm2 libva-x11-2 libvdpau1 libdrm2 libgl1 libx11-6 libxext6 libxfixes3
       - name: Build
-        run: ./gradlew :${{ matrix.loader }}:build :${{ matrix.loader }}:decoderInventory --no-daemon
+        run: ./gradlew :${{ matrix.loader }}:build :${{ matrix.loader }}:decoderInventory :${{ matrix.loader }}:decoderCapabilities -PexpectedCodecPlatform=linux-x86_64 --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: music-toast-enhanced-${{ matrix.loader }}
@@ -33,7 +33,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: decoder-inventory-${{ matrix.loader }}
-          path: ${{ matrix.loader }}/build/reports/security/decoder-inventory.tsv
+          path: |
+            ${{ matrix.loader }}/build/reports/security/decoder-inventory.tsv
+            ${{ matrix.loader }}/build/reports/security/decoder-capabilities.txt
           if-no-files-found: error
   windows-codecs:
     runs-on: windows-latest
@@ -46,7 +48,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify packaged decoder on Windows
         shell: pwsh
-        run: .\gradlew.bat :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest --no-daemon
+        run: .\gradlew.bat :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest :fabric:decoderCapabilities -PexpectedCodecPlatform=windows-x86_64 --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decoder-capabilities-windows-x86_64
+          path: fabric/build/reports/security/decoder-capabilities.txt
+          if-no-files-found: error
   linux-isolation:
     runs-on: ubuntu-latest
     steps:
@@ -239,7 +246,12 @@ jobs:
       - name: Check packaged architecture and codec conversions on both loaders
         env:
           EXPECTED_PLATFORM: ${{ matrix.platform }}
-        run: ./gradlew :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest "-PexpectedCodecPlatform=$EXPECTED_PLATFORM" --no-daemon
+        run: ./gradlew :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest :fabric:decoderCapabilities "-PexpectedCodecPlatform=$EXPECTED_PLATFORM" --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decoder-capabilities-${{ matrix.platform }}
+          path: fabric/build/reports/security/decoder-capabilities.txt
+          if-no-files-found: error
       - name: Record compatibility scope
         run: echo "Native packaged codec baseline passed; in-game playback on this architecture NOT VERIFIED." >> "$GITHUB_STEP_SUMMARY"
       - name: Diagnose ARM64 host namespace support without changing security policy
