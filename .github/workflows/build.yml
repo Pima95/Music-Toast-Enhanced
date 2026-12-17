@@ -24,7 +24,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libpulse0 libasound2t64 libva2 libva-drm2 libva-x11-2 libvdpau1 libdrm2 libgl1 libx11-6 libxext6 libxfixes3
       - name: Build
-        run: ./gradlew :${{ matrix.loader }}:build :${{ matrix.loader }}:decoderInventory :${{ matrix.loader }}:decoderCapabilities -PexpectedCodecPlatform=linux-x86_64 --no-daemon
+        run: ./gradlew :${{ matrix.loader }}:build :${{ matrix.loader }}:decoderInventory :${{ matrix.loader }}:decoderCapabilities :${{ matrix.loader }}:decoderPolicyTest -PexpectedCodecPlatform=linux-x86_64 --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: music-toast-enhanced-${{ matrix.loader }}
@@ -48,7 +48,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify packaged decoder on Windows
         shell: pwsh
-        run: .\gradlew.bat :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest :fabric:decoderCapabilities -PexpectedCodecPlatform=windows-x86_64 --no-daemon
+        run: .\gradlew.bat :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest :fabric:decoderCapabilities :fabric:decoderPolicyTest -PexpectedCodecPlatform=windows-x86_64 --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: decoder-capabilities-windows-x86_64
@@ -246,7 +246,7 @@ jobs:
       - name: Check packaged architecture and codec conversions on both loaders
         env:
           EXPECTED_PLATFORM: ${{ matrix.platform }}
-        run: ./gradlew :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest :fabric:decoderCapabilities "-PexpectedCodecPlatform=$EXPECTED_PLATFORM" --no-daemon
+        run: ./gradlew :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest :fabric:decoderCapabilities :fabric:decoderPolicyTest "-PexpectedCodecPlatform=$EXPECTED_PLATFORM" --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: decoder-capabilities-${{ matrix.platform }}

@@ -161,6 +161,14 @@ subprojects {
         args layout.buildDirectory.file('reports/security/decoder-capabilities.txt').get().asFile.absolutePath,
                 providers.gradleProperty('expectedCodecPlatform').getOrElse('')
     }
+    // Evaluate a prospective restricted decoder policy without changing playback.
+    tasks.register('decoderPolicyTest', JavaExec) {
+        group = 'verification'
+        description = 'Test candidate audio decoder allowlist against trusted synthetic fixtures'
+        dependsOn tasks.named('musicChecksClasses')
+        classpath = sourceSets.musicChecks.runtimeClasspath
+        mainClass = 'DecoderPolicyTest'
+    }
     // Explicit, read-only remote metadata check; never part of ordinary builds.
     tasks.register('decoderPublisherCheck', JavaExec) {
         group = 'verification'
