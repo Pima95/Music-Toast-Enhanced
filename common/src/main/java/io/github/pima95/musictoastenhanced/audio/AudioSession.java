@@ -10,11 +10,38 @@ import java.util.Set;
 /** Current-JVM generated files only. Call while holding the decoder conversion lock. */
 final class AudioSession {
     private static final int MAX_FILES = 1024;
+    // 1 GiB playback cache plus at most 256 MiB input and 256 MiB output.
+    private static final long MAX_BYTES = 1536L * 1024 * 1024;
+    private final long maxBytes;
     private final Path directory;
     private final Set<Path> owned = new LinkedHashSet<>();
 
-    AudioSession(Path root) throws IOException {
+    AudioSession(Path root) throws IOException { this(root, MAX_BYTES); }
+
+    // Smaller synthetic limit for tests; production uses the fixed ceiling.
+    AudioSession(Path root, long maxBytes) throws IOException {
+        if (maxBytes <= 0 || maxBytes > MAX_BYTES) throw new IllegalArgumentException("Invalid audio session limit");
+        this.maxBytes = maxBytes;
         directory = Files.createTempDirectory(root.toRealPath(), "mte-audio-session-");
+    }
+
+    /** Called under the conversion lock before allocating any new input/output.
+     * Reserve worst-case space against all surviving owned files, not just cache entries.
+     * This is admission control, not an OS filesystem quota. */
+    void reserve(long bytes) throws IOException {
+        directory();
+        if (bytes < 0 || bytes > maxBytes) throw new IOException("Audio session byte limit reached");
+        owned.removeIf(p -> Files.notExists(p, LinkOption.NOFOLLOW_LINKS));
+        long remaining = maxBytes - bytes;
+        for (Path path : owned) {
+            var attributes = Files.readAttributes(path, java.nio.file.attribute.BasicFileAttributes.class,
+                    LinkOption.NOFOLLOW_LINKS);
+            if (!attributes.isRegularFile() || !path.toRealPath().equals(path))
+                throw new IOException("Unexpected temporary audio file");
+            long size = attributes.size();
+            if (size < 0 || size > remaining) throw new IOException("Audio session byte limit reached; restart to clear");
+            remaining -= size;
+        }
     }
 
     Path directory() throws IOException {

@@ -43,6 +43,12 @@ public final class FfmpegDecoder {
 
     // One new private directory per JVM, never reuse or sweep someone else's temp files.
     private static Path sessionDirectory() throws IOException {
+        // A previous decoder which could not be stopped must not overlap a
+        // new snapshot or conversion, including temporary-space accounting.
+        synchronized (PROCESS_LOCK) {
+            if (activeProcess != null && activeProcess.isAlive())
+                throw new IOException("Previous decoder process has not exited");
+        }
         if (session == null) session = new AudioSession(Path.of(System.getProperty("java.io.tmpdir")));
         return session.directory();
     }
@@ -78,7 +84,13 @@ public final class FfmpegDecoder {
                 // EOF on the private broker stdin signals cancellation. FFmpeg itself
                 // has NUL stdin. Give the broker time to close its job and clean up.
                 try { process.getOutputStream().close(); } catch (IOException ignored) { }
-                if (process.waitFor(3, TimeUnit.SECONDS)) return;
+                try {
+                    if (process.waitFor(3, TimeUnit.SECONDS)) return;
+                } catch (InterruptedException e) {
+                    // A second interrupt during cooperative shutdown must not
+                    // skip the forced termination path.
+                    interrupted = true;
+                }
             }
             try {
                 process.descendants().forEach(child -> {
@@ -104,8 +116,9 @@ public final class FfmpegDecoder {
             while (!(locked = CONVERSION.tryLock(100, TimeUnit.MILLISECONDS))) checkRequest(null, cancelled);
             checkRequest(null, cancelled);
             sessionDirectory();
-            path = session.create("mte-native-", "." + ext);
             long total = 0, limit = NativeAudioFormat.limit(ext);
+            session.reserve(limit);
+            path = session.create("mte-native-", "." + ext);
             try (var in = source.open(); var out = Files.newOutputStream(path)) {
                 byte[] buffer = new byte[65536];
                 for (int n; (n = in.read(buffer)) != -1;) {
@@ -179,6 +192,7 @@ public final class FfmpegDecoder {
             String format = format(source.extension());
             // Copy via bounded, checked Source.open; no untrusted filenames passed to the CLI.
             Path workspace = sessionDirectory();
+            session.reserve(LIMIT + outputLimit);
             input = session.create("mte-input-", "." + source.extension());
             try (var in = source.open(); var out = Files.newOutputStream(input)) {
                 byte[] buf = new byte[65536];

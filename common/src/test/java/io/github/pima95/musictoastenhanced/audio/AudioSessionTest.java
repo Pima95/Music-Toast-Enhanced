@@ -28,6 +28,25 @@ public final class AudioSessionTest {
             if (session.close() || Files.exists(owned) || !Files.readString(foreign).equals("preserve"))
                 throw new AssertionError("Session cleanup ownership violated");
             if (!other.close() || Files.exists(otherPath)) throw new AssertionError("Normal session cleanup failed");
+            // Exercise the same admission control using a tiny synthetic limit.
+            var limited = new AudioSession(root, 1024);
+            Path first = limited.create("mte-audio-", ".ogg");
+            Path residue = limited.create("mte-input-", ".ogg");
+            Files.write(first, new byte[600]);
+            Files.write(residue, new byte[300]);
+            limited.reserve(124);
+            try {
+                limited.reserve(125);
+                throw new AssertionError("Aggregate session budget exceeded");
+            } catch (IOException expected) {}
+            Files.delete(first); // a consumer may delete an output directly
+            limited.reserve(724);
+            try {
+                limited.reserve(725);
+                throw new AssertionError("Residual input was not counted");
+            } catch (IOException expected) {}
+            if (!limited.close()) throw new AssertionError("Limited session cleanup failed");
+            System.out.println("Aggregate audio session admission limit and residual accounting passed");
             // Pre-cancel and expired deadline reject before opening any media or launching a decoder.
             var missing = new io.github.pima95.musictoastenhanced.music.LocalTrackLibrary.Source(root.resolve("missing.ogg"), null);
             try {
