@@ -141,6 +141,7 @@ public class CodecSmokeTest {
                         || Math.abs(pcm.getFrameLength() / (double)format.getFrameRate() - 1.5) > 0.20)
                     throw new AssertionError("Imported OGG PCM compatibility fallback failed");
                 System.out.println("Imported OGG: PCM compatibility fallback passed");
+                io.github.pima95.musictoastenhanced.audio.DecodedOutputTest.verify(imported, wave, root);
             } finally { Files.deleteIfExists(wave); }
             System.out.println("MP3, MP4, MOV, ZIP MOV and imported OGG conversion passed");
             // Only synthetic conversions in this JVM; all explicitly deleted output files

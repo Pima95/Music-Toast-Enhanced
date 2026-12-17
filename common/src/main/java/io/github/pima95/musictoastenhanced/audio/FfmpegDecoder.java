@@ -258,25 +258,9 @@ public final class FfmpegDecoder {
                 throw new IOException("FFmpeg exit " + process.exitValue() + ": "
                         + (detail.isBlank() ? "No usable audio stream or output limit exceeded" : detail));
             }
-            if (pcm) {
-                try (var in = new BufferedInputStream(Files.newInputStream(output));
-                     var audio = javax.sound.sampled.AudioSystem.getAudioInputStream(in)) {
-                    var af = audio.getFormat();
-                    double duration = audio.getFrameLength() / (double)af.getFrameRate();
-                    if (!javax.sound.sampled.AudioFormat.Encoding.PCM_SIGNED.equals(af.getEncoding())
-                            || af.getChannels() != 2 || af.getSampleSizeInBits() != 16
-                            || af.getSampleRate() != 44100 || af.getFrameSize() != 4 || af.isBigEndian()
-                            || !Double.isFinite(duration) || duration <= 0 || duration > 7200)
-                        throw new IOException("Invalid PCM fallback format");
-                    if (audio.readNBytes(4096).length < 4) throw new IOException("Empty PCM fallback");
-                } catch (javax.sound.sampled.UnsupportedAudioFileException e) {
-                    throw new IOException("Invalid PCM fallback container", e);
-                }
-            } else try (var in = new BufferedInputStream(Files.newInputStream(output))) {
-                double duration = OggVorbisDuration.read(in);
-                if (!Double.isFinite(duration) || duration <= 0 || duration > 7200)
-                    throw new IOException("Invalid or oversized decoded audio");
-            }
+            // The decoder/broker output crosses a trust boundary. Validate the
+            // complete container before publication or JVM audio parsing.
+            NativeAudioFormat.validateDecoded(output, pcm, requestDeadline, cancelled);
             checkRequest(requestDeadline, cancelled);
             success = true;
             return output;

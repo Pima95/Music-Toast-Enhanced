@@ -35,13 +35,34 @@ public final class NativeAudioFormat {
         require(in.readNBytes(bytes, 0, count) == count);
     }
     static Snapshot inspect(Path path, String ext, BooleanSupplier cancelled) throws IOException {
+        return inspect(path, ext, null, cancelled, false);
+    }
+
+    /** A normalized decoder result is untrusted until checked, even after sandbox exit. */
+    static void validateDecoded(Path path, boolean pcm, Long deadline, BooleanSupplier cancelled) throws IOException {
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("Invalid decoded audio file type");
+        if (!pcm) {
+            inspect(path, "ogg", deadline, cancelled, true);
+            return;
+        }
+        long length = Files.size(path);
+        require(length > 44 && length <= limit("wav"));
+        try (var in = new BufferedInputStream(Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS))) {
+            decodedWave(in, length, deadline, cancelled);
+        }
+        FfmpegDecoder.checkRequest(deadline, cancelled);
+    }
+
+    private static Snapshot inspect(Path path, String ext, Long deadline, BooleanSupplier cancelled,
+                                    boolean normalized) throws IOException {
         require(supports(ext));
         long length = Files.size(path);
         require(length > 0 && length <= limit(ext));
         try (var in = new BufferedInputStream(Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS))) {
-            double duration = ext.equals("wav") ? wave(in, length) : vorbis(in, length, cancelled);
+            double duration = ext.equals("wav") ? wave(in, length) : vorbis(in, length, deadline, cancelled, normalized);
             require(Double.isFinite(duration) && duration > 0 && duration <= 7200);
-            FfmpegDecoder.checkRequest(null, cancelled);
+            FfmpegDecoder.checkRequest(deadline, cancelled);
             return new Snapshot(path, !ext.equals("wav"), duration);
         }
     }
@@ -49,12 +70,13 @@ public final class NativeAudioFormat {
         for (int i = 0; i < n; i++) v = (v << 8) ^ CRC[((v >>> 24) ^ (b[i] & 255)) & 255];
         return v;
     }
-    private static double vorbis(InputStream in, long length, BooleanSupplier cancelled) throws IOException {
+    private static double vorbis(InputStream in, long length, Long deadline, BooleanSupplier cancelled,
+                                 boolean normalized) throws IOException {
         byte[] h = new byte[27], laces = new byte[255], body = new byte[65025], prefix = new byte[30];
         long consumed = 0, serial = -1, sequence = 0, rate = 0, lastGranule = 0;
         int packet = 0, packetBytes = 0;
         while (consumed < length) {
-            FfmpegDecoder.checkRequest(null, cancelled);
+            FfmpegDecoder.checkRequest(deadline, cancelled);
             read(in, h, 27);
             require(ascii(h, 0, "OggS") && h[4] == 0);
             int flags = h[5] & 255, count = h[26] & 255;
@@ -93,6 +115,7 @@ public final class NativeAudioFormat {
                         int small = prefix[28] & 15, large = (prefix[28] & 255) >>> 4;
                         require(channels >= 1 && channels <= 2 && rate >= 8000 && rate <= 192000
                                 && small >= 6 && large >= small && large <= 13 && prefix[29] == 1);
+                        if (normalized) require(channels == 2 && rate == 44100);
                     }
                 } else require(packetBytes > 0 && (prefix[0] & 1) == 0);
                 packet++;
@@ -106,6 +129,58 @@ public final class NativeAudioFormat {
         }
         throw new IOException("Missing Vorbis end of stream");
     }
+    // FFmpeg normally includes a short LIST/INFO metadata chunk in its WAV.
+    // Validate the container directly before handing it to the JVM audio parser.
+    // The converter specifies stereo, 44.1 kHz, signed 16-bit little-endian PCM.
+    // Allow bounded ancillary chunks ahead of data, not a second fmt/data chunk,
+    // a trailing payload, RF64, extensible PCM or an arbitrary audio encoding.
+    private static void decodedWave(InputStream in, long length, Long deadline,
+                                    BooleanSupplier cancelled) throws IOException {
+        byte[] riff = new byte[12], chunk = new byte[8], fmt = new byte[18];
+        read(in, riff, riff.length);
+        require(ascii(riff, 0, "RIFF") && le(riff, 4, 4) + 8 == length && ascii(riff, 8, "WAVE"));
+        long position = 12, ancillary = 0;
+        boolean format = false;
+        int chunks = 0;
+        while (position < length) {
+            FfmpegDecoder.checkRequest(deadline, cancelled);
+            require(++chunks <= 64 && length - position >= 8);
+            read(in, chunk, 8);
+            position += 8;
+            long size = le(chunk, 4, 4), padded = size + (size & 1);
+            require(padded <= length - position);
+            if (ascii(chunk, 0, "fmt ")) {
+                require(!format && (size == 16 || size == 18));
+                read(in, fmt, (int) size);
+                require(le(fmt, 0, 2) == 1 && le(fmt, 2, 2) == 2 && le(fmt, 4, 4) == 44100
+                        && le(fmt, 8, 4) == 176400 && le(fmt, 12, 2) == 4 && le(fmt, 14, 2) == 16
+                        && (size == 16 || le(fmt, 16, 2) == 0));
+                format = true;
+            } else if (ascii(chunk, 0, "data")) {
+                require(format && size > 0 && size % 4 == 0 && position + size == length
+                        && size / 176400.0 <= 7200);
+                // PCM payload is arbitrary sample bytes. Read it in bounded blocks
+                // to detect premature EOF, and honor cancellation/deadlines.
+                byte[] buffer = new byte[65536];
+                long remaining = size;
+                while (remaining > 0) {
+                    FfmpegDecoder.checkRequest(deadline, cancelled);
+                    int n = (int)Math.min(buffer.length, remaining);
+                    read(in, buffer, n);
+                    remaining -= n;
+                }
+                require(in.read() == -1);
+                return;
+            } else {
+                ancillary += 8 + padded;
+                require(ancillary <= 65536);
+                in.skipNBytes(padded);
+            }
+            position += padded;
+        }
+        throw new IOException("Missing normalized PCM data");
+    }
+
     // Only canonical little-endian 16-bit mono/stereo PCM; other WAV variants fall back.
     private static double wave(InputStream in, long length) throws IOException {
         byte[] h = new byte[44];
