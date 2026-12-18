@@ -59,14 +59,30 @@ Standalone Java 21 tests with system FFmpeg 7.1.6 passed locally, including
 the import, validation and diagnostics regressions. The selected executor
 has the Java 21 compiler module but no javac launcher or ct.sym; local
 compilation used source/target 21 via the compiler module.
-GitHub Actions must verify the exact packaged FFmpeg 8.1.2 and both loaders,
-including Windows broker and Linux/macOS boundary fixtures. The native
-archives and hash baselines are unchanged. No general security closure,
-package update or release is implied by removal of one encoder path.
+[GitHub Actions 50254423293](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/50254423293)
+completed successfully on code commit `615706da9917388642a886930fda2380420280fd`.
+All nine jobs passed: both loader builds, packaged Windows codecs, Windows
+AppContainer probe and exact conversion-only candidate, mandatory Linux x64
+and ARM64 isolation/conversions, and both macOS architectures with codec
+and sandbox feasibility fixtures. Inspected logs confirm PCM conversion and
+offline import regressions for both loaders, Windows wrong-helper-hash
+rejection and native cancellation, and macOS explicit denied external-file
+read plus pipe/seekable input and output checks. Native archives and hash
+baselines are unchanged. No general security closure, package update or
+release is implied by removal of one encoder path.
 
-After CI passes, repeat the maintainer's explicit Windows gameplay test
+Further local evidence: downloaded the exact Linux x64 package from Maven
+Central, checked its SHA-256 against the unchanged repository baseline, and
+ran the shared MusicControllerTest (including TLS, archive, parser and session
+limits), CodecSmokeTest and DecoderPolicyTest. All passed. A synthetic
+26-minute MP3 reached the actual 256 MiB normalized output bound and was
+rejected with no playable partial output. Twenty subsequent conversions of
+the original hashed OGG fixture passed with no files left in the audio
+session after each deletion. The host test did not require a live HTTPS
+service or Minecraft.
+
+Next, repeat the maintainer's explicit Windows gameplay test
 with a local MP3, an existing OGG, a direct HTTPS audio link and a newly
 imported WAV. Play, seek, change tracks, close and reopen the game.
 Check the filtered gameplay log and verify that Windows does not record
-another FFmpeg fatal exit. The trusted previous pinned broker still accepts
-the PCM command; use the documented SHA-256 if reusing it.
+another FFmpeg fatal exit. Use the [new verified conversion-only development broker](WINDOWS_LOCAL_ISOLATION_TEST.md) and its documented SHA-256. It rejects the removed encoder mode.

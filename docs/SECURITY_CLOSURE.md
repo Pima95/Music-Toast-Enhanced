@@ -19,4 +19,4 @@ The experimental codec allowlist passed but excludes valid ADPCM; no default act
 
 ### FFmpeg stability follow-up
 
-[PCM-only conversion](FFMPEG_PCM_STABILITY_2026-12-18.md) addresses the known encoder assertion reached by the old smoke tests. Review the PCM size/track-duration trade-off, exact packaged CI results and the maintainer Windows runtime check before closing stability.
+[PCM-only conversion](FFMPEG_PCM_STABILITY_2026-12-18.md) addresses the known encoder assertion reached by the old smoke tests. All nine [packaged CI jobs](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/50254423293) passed on `615706d`, including both-loader PCM import and Windows candidate checks. Review the PCM size/track-duration trade-off and the maintainer Windows gameplay/HTTPS result before closing stability.
