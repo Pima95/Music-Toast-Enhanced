@@ -720,15 +720,14 @@ static int codecProbe(const fs::path& bundled, const fs::path& testRoot) {
     Fixture fixture(user, package);
     auto executable = copyDecoder(fixture, bundled, readAcl, false);
     auto convert = [&](const fs::path& input, const fs::path& output,
-                       const std::wstring& format, bool pcm) {
+                       const std::wstring& format) {
         std::wstring args = L"-nostdin -loglevel error -y -max_alloc 67108864 -hwaccel none -threads 1"
             L" -probesize 8388608 -analyzeduration 10000000 -protocol_whitelist file"
             L" -format_whitelist " + format + L" -f " + format;
         if (format == L"mov") args += L" -enable_drefs 0 -use_absolute_path 0";
         args += L" -i " + quote(input)
             + L" -map 0:a:0 -vn -sn -dn -map_metadata -1 -map_chapters -1 -ac 2 -ar 44100 -t 2";
-        args += pcm ? L" -c:a pcm_s16le -threads 1 -f wav"
-                    : L" -c:a vorbis -strict -2 -q:a 5 -threads 1 -f ogg";
+        args += L" -c:a pcm_s16le -threads 1 -fflags +bitexact -f wav";
         args += L" -fs 8388608 " + quote(output);
         std::string diagnostic;
         try {
@@ -743,15 +742,14 @@ static int codecProbe(const fs::path& bundled, const fs::path& testRoot) {
     auto rejectedOutput = fixture.make(L"invalid-output.wav", writeAcl, "");
     bool rejected = false;
     try {
-        convert(invalid, rejectedOutput, L"ogg", true);
+        convert(invalid, rejectedOutput, L"ogg");
     } catch (const ChildExit& e) {
         rejected = e.code != 0 && !e.diagnostic.empty();
     }
     require(rejected && fs::file_size(rejectedOutput) == 0,
         "invalid isolated media must fail with captured diagnostics and no output");
     std::cout << "Bundled FFmpeg rejected invalid OGG inside AppContainer; bounded stderr captured\n";
-    fs::path lastOgg;
-    for (const std::wstring extension : {L"mp3", L"mp4", L"mov"}) {
+    for (const std::wstring extension : {L"mp3", L"mp4", L"mov", L"ogg"}) {
         auto filename = L"input." + extension;
         auto input = fixture.root / filename;
         auto src = testRoot / filename;
@@ -762,18 +760,11 @@ static int codecProbe(const fs::path& bundled, const fs::path& testRoot) {
         require(fs::file_size(src) > 0 && fs::file_size(src) <= 8ULL * 1024 * 1024,
             "synthetic media size");
         copyOwned(fixture, src, input, readAcl);
-        auto output = fixture.make(L"out-" + extension + L".ogg", writeAcl, "");
-        convert(input, output, extension == L"mp3" ? L"mp3" : L"mov", false);
+        auto output = fixture.make(L"out-" + extension + L".wav", writeAcl, "");
+        convert(input, output, extension == L"mp4" || extension == L"mov" ? L"mov" : extension);
         copyResult(output, testRoot / output.filename());
-        lastOgg = output;
-        std::wcout << L"Bundled FFmpeg AppContainer conversion completed: " << extension << L" to Vorbis\n";
+        std::wcout << L"Bundled FFmpeg AppContainer conversion completed: " << extension << L" to PCM\n";
     }
-    // Use a separate read-only copy of generated Vorbis for the PCM path.
-    auto imported = fixture.root / L"imported.ogg";
-    copyOwned(fixture, lastOgg, imported, readAcl);
-    auto wave = fixture.make(L"out-pcm.wav", writeAcl, "");
-    convert(imported, wave, L"ogg", true);
-    copyResult(wave, testRoot / wave.filename());
     verifyNoLoopbackExemption(profile.sid);
     std::cout << "Bundled FFmpeg AppContainer PCM conversion completed; outputs pending Java validation\n";
     return 0;
@@ -808,16 +799,15 @@ static void copyBounded(HANDLE source, HANDLE destination, std::uintmax_t expect
 static int runtimeConvert(const fs::path& bundled, const fs::path& input, const fs::path& output,
                           const std::wstring& format, const std::wstring& encoding) {
     checkBrokerInput();
-    bool pcm = encoding == L"pcm";
     const std::vector<std::wstring> formats{L"ogg", L"mp3", L"wav", L"mov", L"aac", L"flac", L"aiff", L"asf", L"matroska"};
     if (std::find(formats.begin(), formats.end(), format) == formats.end()
-        || (!pcm && encoding != L"vorbis") || !bundled.is_absolute() || !input.is_absolute()
+        || encoding != L"pcm" || !bundled.is_absolute() || !input.is_absolute()
         || !output.is_absolute() || bundled.filename() != L"ffmpeg.exe"
         || input == output || input.parent_path() != output.parent_path()
         || input.parent_path().filename().wstring().rfind(L"mte-audio-session-", 0) != 0
         || input.filename().wstring().rfind(L"mte-input-", 0) != 0
         || output.filename().wstring().rfind(L"mte-audio-", 0) != 0
-        || output.extension() != (pcm ? L".wav" : L".ogg"))
+        || output.extension() != L".wav")
         throw std::runtime_error("Invalid generated conversion request");
     // Open only the existing generated files; disallow final reparse points,
     // extra hard links, source mutation and replacement while handles are open.
@@ -829,7 +819,7 @@ static int runtimeConvert(const fs::path& bundled, const fs::path& input, const 
     auto inputSize = checkedFile(original.value, "input handle").QuadPart;
     auto outputSize = checkedFile(result.value, "output handle").QuadPart;
     constexpr std::uintmax_t inputLimit = 256ULL * MiB;
-    std::uintmax_t limit = pcm ? inputLimit : 128ULL * MiB;
+    std::uintmax_t limit = inputLimit;
     require(inputSize > 0 && static_cast<std::uintmax_t>(inputSize) <= inputLimit && outputSize == 0,
         "generated input/output size");
     Profile profile;
@@ -846,15 +836,14 @@ static int runtimeConvert(const fs::path& bundled, const fs::path& input, const 
         require(destination.valid(), "open generated isolated input");
         copyBounded(original.value, destination.value, static_cast<std::uintmax_t>(inputSize), inputLimit);
     }
-    auto isolatedOutput = fixture.make(pcm ? L"output.wav" : L"output.ogg", writeAcl, "");
+    auto isolatedOutput = fixture.make(L"output.wav", writeAcl, "");
     std::wstring args = L"-nostdin -loglevel error -y -max_alloc 67108864 -hwaccel none -threads 1"
         L" -probesize 8388608 -analyzeduration 10000000 -protocol_whitelist file"
         L" -format_whitelist " + format + L" -f " + format;
     if (format == L"mov") args += L" -enable_drefs 0 -use_absolute_path 0";
     args += L" -i " + quote(isolatedInput)
         + L" -map 0:a:0 -vn -sn -dn -map_metadata -1 -map_chapters -1 -ac 2 -ar 44100 -t 7201";
-    args += pcm ? L" -c:a pcm_s16le -threads 1 -f wav"
-                : L" -c:a vorbis -strict -2 -q:a 5 -threads 1 -f ogg";
+    args += L" -c:a pcm_s16le -threads 1 -fflags +bitexact -f wav";
     args += L" -fs " + std::to_wstring(limit) + L" " + quote(isolatedOutput);
     std::string diagnostic;
     try {

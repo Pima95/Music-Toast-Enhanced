@@ -11,12 +11,12 @@ import java.util.regex.Pattern;
 public final class ImportedMedia {
     private static final String TITLE = "[\\p{L}\\p{N} _.-]{1,70}";
     private static final Pattern NAME = Pattern.compile("MTE-" + TITLE + "-[0-9a-f]{8}");
-    private static final Pattern MEMBER = Pattern.compile("(?:0[1-9]|1[0-6]) - " + TITLE + "\\.ogg");
+    private static final Pattern MEMBER = Pattern.compile("(?:0[1-9]|1[0-6]) - " + TITLE + "\\.(?:ogg|wav)");
     private ImportedMedia() {}
 
     public static boolean isImported(String id) {
         if (id == null) return false;
-        if (id.startsWith("file:") && id.endsWith(".ogg"))
+        if (id.startsWith("file:") && (id.endsWith(".ogg") || id.endsWith(".wav")))
             return NAME.matcher(id.substring(5, id.length() - 4)).matches();
         return id.startsWith("folder:") && NAME.matcher(id.substring(7)).matches();
     }

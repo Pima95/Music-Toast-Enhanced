@@ -58,43 +58,17 @@ public final class LocalAudio {
                 if (!accepted && nativeAudio != null) Files.deleteIfExists(nativeAudio.file());
             }
         }
-        // Normalize incompatible inputs in the bounded separate decoder.
-        Path converted = null;
-        Exception vorbisFailure;
-        try {
-            converted = FfmpegDecoder.convert(source, gameDirectory, cancelled);
-            double duration;
-            try (var in = new BufferedInputStream(Files.newInputStream(converted))) {
-                duration = OggVorbisDuration.read(in);
-            }
-            var result = new Prepared(source, converted, true, duration);
-            validate(result);
-            FfmpegDecoder.checkRequest(null, cancelled);
-            return result;
-        } catch (IOException | RuntimeException e) {
-            vorbisFailure = e;
-            if (converted != null) Files.deleteIfExists(converted);
-            if (e instanceof InterruptedIOException interrupted) throw interrupted;
-            FfmpegDecoder.checkRequest(null, cancelled);
-        }
-        // Noncanonical/unsupported inputs are never given to Java Sound directly.
-        // Retry through FFmpeg's fixed demuxer and resource/protocol restrictions.
-        // PCM files exceeding the existing 256 MiB cache-input ceiling are rejected.
+        // A single conversion through the stable PCM encoder. Native Vorbis
+        // remains readable, but even a failed native probe never re-encodes it.
         Path wave = null;
         try {
-            wave = FfmpegDecoder.convertPcm(source, gameDirectory, cancelled);
+            wave = FfmpegDecoder.convert(source, gameDirectory, cancelled);
             var result = pcm(source, wave);
             FfmpegDecoder.checkRequest(null, cancelled);
-            io.github.pima95.musictoastenhanced.MusicToastEnhanced.LOGGER.info(
-                    "Local audio prepared using bounded PCM compatibility fallback");
             return result;
         } catch (IOException | RuntimeException e) {
             if (wave != null) Files.deleteIfExists(wave);
-            if (e instanceof InterruptedIOException interrupted) throw interrupted;
-            var failure = new IOException("Vorbis preparation failed (" + vorbisFailure.getClass().getSimpleName()
-                    + "); PCM fallback failed (" + e.getMessage() + ")", e);
-            failure.addSuppressed(vorbisFailure);
-            throw failure;
+            throw e;
         }
     }
 

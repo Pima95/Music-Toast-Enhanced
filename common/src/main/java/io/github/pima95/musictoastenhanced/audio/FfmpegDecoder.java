@@ -57,6 +57,19 @@ public final class FfmpegDecoder {
         ConversionTimeoutException() { super("Media conversion deadline exceeded"); }
     }
 
+    public static final class DecoderExitException extends IOException {
+        private DecoderExitException(String diagnostic) { super(diagnostic); }
+    }
+
+    /** Return only our bounded, constructed status, never a raw exception or path. */
+    public static String exitDiagnostic(Throwable failure) {
+        Throwable cause = failure;
+        for (int depth = 0; cause != null && depth < 8; depth++, cause = cause.getCause()) {
+            if (cause instanceof DecoderExitException) return cause.getMessage();
+        }
+        return "decoder or output validation failed";
+    }
+
     static void checkRequest(Long deadline, java.util.function.BooleanSupplier cancelled) throws IOException {
         if (shuttingDown || Thread.currentThread().isInterrupted() || cancelled.getAsBoolean())
             throw new InterruptedIOException("Media preparation cancelled");
@@ -144,29 +157,29 @@ public final class FfmpegDecoder {
     }
 
     public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
-        return convert(source, gameDirectory, false, null, () -> false);
+        return convert(source, gameDirectory, null, () -> false);
     }
 
     public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory, long deadline) throws IOException {
-        return convert(source, gameDirectory, false, deadline, () -> false);
+        return convert(source, gameDirectory, deadline, () -> false);
     }
 
     public static Path convert(LocalTrackLibrary.Source source, Path gameDirectory,
                                java.util.function.BooleanSupplier cancelled) throws IOException {
-        return convert(source, gameDirectory, false, null, cancelled);
+        return convert(source, gameDirectory, null, cancelled);
     }
 
-    /** Compatibility fallback: bounded, stereo signed 16-bit PCM, no original media in JVM. */
+    /** Alias for the sole normalized output: bounded stereo signed 16-bit PCM. */
     public static Path convertPcm(LocalTrackLibrary.Source source, Path gameDirectory) throws IOException {
-        return convert(source, gameDirectory, true, null, () -> false);
+        return convert(source, gameDirectory);
     }
 
     public static Path convertPcm(LocalTrackLibrary.Source source, Path gameDirectory,
                                   java.util.function.BooleanSupplier cancelled) throws IOException {
-        return convert(source, gameDirectory, true, null, cancelled);
+        return convert(source, gameDirectory, cancelled);
     }
 
-    private static Path convert(LocalTrackLibrary.Source source, Path gameDirectory, boolean pcm,
+    private static Path convert(LocalTrackLibrary.Source source, Path gameDirectory,
                                 Long deadline, java.util.function.BooleanSupplier cancelled) throws IOException {
         // Waiting for another conversion must also honor cancellation and the import deadline.
         boolean locked = false;
@@ -175,16 +188,16 @@ public final class FfmpegDecoder {
             while (!(locked = CONVERSION.tryLock(100, TimeUnit.MILLISECONDS)))
                 checkRequest(deadline, cancelled);
             checkRequest(deadline, cancelled);
-            return convertLocked(source, gameDirectory, pcm, deadline, cancelled);
+            return convertLocked(source, gameDirectory, deadline, cancelled);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException("Media preparation interrupted");
         } finally { if (locked) CONVERSION.unlock(); }
     }
 
-    private static Path convertLocked(LocalTrackLibrary.Source source, Path gameDirectory, boolean pcm,
+    private static Path convertLocked(LocalTrackLibrary.Source source, Path gameDirectory,
                                       Long requestDeadline, java.util.function.BooleanSupplier cancelled) throws IOException {
-        long outputLimit = pcm ? LIMIT : 128L * 1024 * 1024;
+        long outputLimit = LIMIT;
         Path input = null, output = null;
         Process process = null;
         boolean success = false;
@@ -205,7 +218,7 @@ public final class FfmpegDecoder {
                 }
             }
             checkRequest(requestDeadline, cancelled);
-            output = session.create("mte-audio-", pcm ? ".wav" : ".ogg");
+            output = session.create("mte-audio-", ".wav");
             // No shell, no network protocols, only first audio stream, no video output.
             String executable = executable(gameDirectory);
             boolean bundled = BundledFfmpeg.owns(executable);
@@ -217,14 +230,13 @@ public final class FfmpegDecoder {
             command.addAll(java.util.List.of("-i", input.toAbsolutePath().toString(),
                     "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
                     "-ac", "2", "-ar", "44100", "-t", "7201"));
-            if (pcm) command.addAll(java.util.List.of("-c:a", "pcm_s16le", "-threads", "1", "-f", "wav"));
-            else command.addAll(java.util.List.of("-c:a", bundled ? "vorbis" : "libvorbis",
-                    "-strict", bundled ? "-2" : "normal", "-q:a", "5", "-threads", "1", "-f", "ogg"));
+            // Never request FFmpeg's experimental Vorbis encoder.
+            command.addAll(java.util.List.of("-c:a", "pcm_s16le", "-threads", "1", "-fflags", "+bitexact", "-f", "wav"));
             command.addAll(java.util.List.of("-fs", Long.toString(outputLimit), output.toAbsolutePath().toString()));
             boolean isolated = DecoderIsolation.required();
             if (isolated && !bundled) throw new IOException("Isolation requires the packaged decoder");
             boolean windowsIsolation = isolated && DecoderIsolation.windowsMode();
-            var launch = windowsIsolation ? DecoderIsolation.wrapWindows(executable, input, output, format, pcm)
+            var launch = windowsIsolation ? DecoderIsolation.wrapWindows(executable, input, output, format)
                     : isolated ? DecoderIsolation.wrap(command, input, output) : command;
             ProcessBuilder builder = new ProcessBuilder(launch)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -265,16 +277,28 @@ public final class FfmpegDecoder {
                 throw new IOException("Decoder diagnostics unavailable", e);
             }
             if (diagnosticBytes.length > 65536) throw new IOException("Decoder diagnostic size limit exceeded");
-            if (process.exitValue() != 0 || !Files.isRegularFile(output, LinkOption.NOFOLLOW_LINKS)
-                    || Files.size(output) <= 44 || Files.size(output) >= outputLimit - 65536) {
-                String detail = new String(diagnosticBytes, 0, Math.min(4096, diagnosticBytes.length),
-                        java.nio.charset.StandardCharsets.UTF_8).replaceAll("[\\p{Cntrl}\\p{Cf}]", " ").strip();
-                throw new IOException("FFmpeg exit " + process.exitValue() + ": "
-                        + (detail.isBlank() ? "No usable audio stream or output limit exceeded" : detail));
+            if (process.exitValue() != 0) {
+                String diagnostic = DecoderDiagnostics.describe(process.exitValue(), windowsIsolation, diagnosticBytes);
+                System.getLogger("musictoastenhanced").log(System.Logger.Level.WARNING,
+                        "Audio decoder failed: format=" + format + ", output=PCM, " + diagnostic);
+                throw new DecoderExitException(diagnostic);
             }
-            // The decoder/broker output crosses a trust boundary. Validate the
-            // complete container before publication or JVM audio parsing.
-            NativeAudioFormat.validateDecoded(output, pcm, requestDeadline, cancelled);
+            if (!Files.isRegularFile(output, LinkOption.NOFOLLOW_LINKS)
+                    || Files.size(output) <= 44 || Files.size(output) >= outputLimit - 65536) {
+                System.getLogger("musictoastenhanced").log(System.Logger.Level.WARNING,
+                        "Audio decoder rejected PCM: empty, invalid or size limit; format=" + format);
+                throw new IOException("PCM output empty, invalid or size limit exceeded");
+            }
+            // Validate the container before publication or JVM audio parsing.
+            try {
+                NativeAudioFormat.validateDecoded(output, true, requestDeadline, cancelled);
+            } catch (ConversionTimeoutException | InterruptedIOException e) {
+                throw e;
+            } catch (IOException e) {
+                System.getLogger("musictoastenhanced").log(System.Logger.Level.WARNING,
+                        "Audio decoder rejected malformed PCM output; format=" + format);
+                throw new IOException("Invalid normalized PCM output", e);
+            }
             checkRequest(requestDeadline, cancelled);
             success = true;
             return output;

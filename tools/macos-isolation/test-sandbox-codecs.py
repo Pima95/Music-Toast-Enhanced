@@ -50,7 +50,7 @@ def execute(exe, args, data, root, expect_success=True, input_file=None):
                 raise AssertionError("Expected explicit denied external file read: " + message[:4096])
         return audio
 
-def arguments(fmt, source, pcm=False, wave_output=False):
+def arguments(fmt, source, wave_output=False):
     # The file protocol is enabled only for the explicit external-file
     # positive/negative control. Ordinary inherited inputs need no path access.
     protocol = "fd" if source == "fd:" else "pipe" if source == "pipe:0" else "file"
@@ -61,9 +61,8 @@ def arguments(fmt, source, pcm=False, wave_output=False):
             "-format_whitelist", fmt, "-f", fmt, *mov_options, "-i", source,
             "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1",
             "-map_chapters", "-1", "-ac", "2", "-ar", "44100", "-t", "1",
-            "-c:a", "pcm_s16le" if pcm else "vorbis",
-            *([] if pcm else ["-strict", "-2", "-q:a", "5"]),
-            "-threads", "1", "-f", "wav" if wave_output else "s16le" if pcm else "ogg",
+            "-c:a", "pcm_s16le",
+            "-threads", "1", "-f", "wav" if wave_output else "s16le",
             "-fs", "1048576", "fd:" if wave_output else "pipe:1"]
 
 def padded_tail_index(path):
@@ -185,27 +184,23 @@ def main():
         execute(executable, arguments("wav", str(external)), b"", root, expect_success=False)
         print("Signed packaged FFmpeg explicitly refused external synthetic WAV", flush=True)
         mp3 = (media / "input.mp3").read_bytes()
-        for fmt, data in [("wav", wav), ("mp3", mp3)]:
+        ogg = (media / "input.ogg").read_bytes()
+        for fmt, data in [("wav", wav), ("mp3", mp3), ("ogg", ogg)]:
             audio = execute(executable, arguments(fmt, "pipe:0"), data, root)
-            with (media / ("out-" + fmt + ".ogg")).open("xb") as output:
+            with (media / ("out-" + fmt + ".raw")).open("xb") as output:
                 output.write(audio)
-        pcm = execute(executable, arguments("ogg", "pipe:0", True),
-                      (media / "out-wav.ogg").read_bytes(), root)
-        with (media / "out-pcm.raw").open("xb") as output:
-            output.write(pcm)
         for extension, fixture in seekable:
             original_bytes = fixture.read_bytes()
             # First show that the same file cannot be reopened by pathname.
             execute(executable, arguments("mov", str(fixture)), b"", root, expect_success=False)
             audio = execute(executable, arguments("mov", "fd:"), None, root,
                             input_file=fixture)
-            with (media / ("out-" + extension + ".ogg")).open("xb") as output:
+            with (media / ("out-" + extension + ".raw")).open("xb") as output:
                 output.write(audio)
             if fixture.read_bytes() != original_bytes:
                 raise AssertionError("Read-only inherited source changed")
             print("Sandboxed " + extension + ": tail-index conversion via read-only inherited descriptor", flush=True)
-        wave = execute(executable, arguments("ogg", "pipe:0", pcm=True, wave_output=True),
-                       (media / "out-wav.ogg").read_bytes(), root)
+        wave = execute(executable, arguments("ogg", "pipe:0", wave_output=True), ogg, root)
         with (media / "out-seek.wav").open("xb") as output:
             output.write(wave)
         if external.read_bytes() != wav:

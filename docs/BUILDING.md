@@ -208,3 +208,8 @@ This change uses absolute GUI coordinates under a scoped identity matrix, skips 
 ## Phase 8G — decoder selection and shutdown (supersedes historical external lookup instructions)
 
 Use the verified packaged decoder by default. No automatic search of PATH, WinGet, or instance tools. The older setupFfmpeg task is still explicit developer tooling; its result must now be selected with `-Dmusictoastenhanced.ffmpeg=<absolute executable path>` in the actual game JVM if needed. No separate installation is required on supported packaged platforms. The standalone shell smoke test resolves the installed executable as an explicit override. See SECURITY_VERIFICATION_8G.md.
+
+
+## Current decoder output (2026-12-18)
+
+The previous Vorbis-conversion and PCM-retry notes above describe historical builds. Current local conversion and HTTPS import produce validated PCM WAV. Native compatible OGG and WAV still play directly. The standalone and explicit setup checks now verify PCM. See [the stability follow-up](FFMPEG_PCM_STABILITY_2026-12-18.md) for storage limits and current verification.

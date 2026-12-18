@@ -188,8 +188,8 @@ public final class MusicPacksScreen extends Screen {
                     importStatus = result.ok() ? Component.translatable(KEY + ".url.success")
                             : Component.translatable(KEY + ".url.error." + result.failure().name().toLowerCase(java.util.Locale.ROOT),
                                     result.httpStatus());
-                    if (importFailed) MusicToastEnhanced.LOGGER.warn("Music URL import failed: category={}, HTTP={}",
-                            result.failure(), result.httpStatus());
+                    if (importFailed) MusicToastEnhanced.LOGGER.warn("Music URL import failed: category={}, HTTP={}, decoder={}",
+                            result.failure(), result.httpStatus(), result.decoderDiagnostic());
                     else MusicToastEnhanced.LOGGER.info("Music URL import completed");
                     if (client.screen == this) {
                         if (getFocused() == addUrlButton) setFocused(null);

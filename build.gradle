@@ -289,7 +289,7 @@ subprojects {
         commandLine args
         doFirst {
             if (!System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('win')) {
-                throw new GradleException('setupFfmpeg is Windows-only; install ffmpeg with libvorbis using your system package manager.')
+                throw new GradleException('setupFfmpeg is Windows-only; install ffmpeg using your system package manager.')
             }
         }
     }

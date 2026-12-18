@@ -60,7 +60,15 @@ public final class NativeAudioFormat {
         long length = Files.size(path);
         require(length > 0 && length <= limit(ext));
         try (var in = new BufferedInputStream(Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS))) {
-            double duration = ext.equals("wav") ? wave(in, length) : vorbis(in, length, deadline, cancelled, normalized);
+            double duration;
+            if (ext.equals("wav")) {
+                in.mark(44);
+                try { duration = wave(in, length); }
+                catch (IOException incompatible) {
+                    in.reset();
+                    duration = decodedWave(in, length, deadline, cancelled);
+                }
+            } else duration = vorbis(in, length, deadline, cancelled, normalized);
             require(Double.isFinite(duration) && duration > 0 && duration <= 7200);
             FfmpegDecoder.checkRequest(deadline, cancelled);
             return new Snapshot(path, !ext.equals("wav"), duration);
@@ -134,7 +142,7 @@ public final class NativeAudioFormat {
     // The converter specifies stereo, 44.1 kHz, signed 16-bit little-endian PCM.
     // Allow bounded ancillary chunks ahead of data, not a second fmt/data chunk,
     // a trailing payload, RF64, extensible PCM or an arbitrary audio encoding.
-    private static void decodedWave(InputStream in, long length, Long deadline,
+    private static double decodedWave(InputStream in, long length, Long deadline,
                                     BooleanSupplier cancelled) throws IOException {
         byte[] riff = new byte[12], chunk = new byte[8], fmt = new byte[18];
         read(in, riff, riff.length);
@@ -170,8 +178,9 @@ public final class NativeAudioFormat {
                     remaining -= n;
                 }
                 require(in.read() == -1);
-                return;
+                return size / 176400.0;
             } else {
+                require(ascii(chunk, 0, "LIST") || ascii(chunk, 0, "JUNK"));
                 ancillary += 8 + padded;
                 require(ancillary <= 65536);
                 in.skipNBytes(padded);

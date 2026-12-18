@@ -133,3 +133,8 @@ The [Windows game test](WINDOWS_LOCAL_ISOLATION_TEST.md#isolated-game-session-on
 - Input coverage includes changing file sizes, ZIP member CRC and entry limits, unregistered or modified import deletion refusal, preservation of unknown staged files, HTTP framing, transfer deadlines and local TLS identity checks. The 2,000 seeded inputs cover URL parsing and Ogg duration only. They do not measure other parsers or simulate a concurrent local attacker.
 
 A separate local Java 21 test reproduced a title split inside a UTF-16 pair at the 160-unit boundary, a control-only title that hid the filename fallback and an unpaired surrogate. After correction all three returned encodable text. PackMetadataTest exercises these cases, optional and malformed properties, the 64 KiB UTF-8 limit, exact ZIP title keys, oversized ZIP metadata and both axes of the 2048-pixel icon limit. The standalone test passed locally and joins musicHistoryTest on both loaders. These additions follow the run above. See [remaining conditions](SECURITY_CLOSURE.md).
+
+
+## FFmpeg fatal-exit follow-up — 2026-12-18
+
+The maintainer reported a repeated Windows fatal application exit in the extracted FFmpeg process. [PCM-only conversion and diagnostics follow-up](FFMPEG_PCM_STABILITY_2026-12-18.md) removes normal and test encoder requests for experimental Vorbis, preserves native compatible OGG/WAV playback, and changes new HTTPS imports to validated WAV. Standalone regressions passed using system FFmpeg; exact packaged CI and in-game confirmation remain pending. No archive or sandbox-policy relaxation, release or gate closure.

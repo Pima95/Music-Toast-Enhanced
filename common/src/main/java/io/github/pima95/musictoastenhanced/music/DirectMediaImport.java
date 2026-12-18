@@ -2,7 +2,6 @@
 package io.github.pima95.musictoastenhanced.music;
 
 import io.github.pima95.musictoastenhanced.audio.FfmpegDecoder;
-import io.github.pima95.musictoastenhanced.audio.OggVorbisDuration;
 import java.io.*;
 import java.net.URI;
 import java.nio.file.*;
@@ -18,13 +17,18 @@ public final class DirectMediaImport {
     private DirectMediaImport() {}
     public static boolean busy() { return BUSY.get(); }
     public enum Failure { NETWORK, TLS, DNS, TIMEOUT, HTTP, DECODE, STORAGE, INVALID }
-    public record Result(Failure failure, int httpStatus) {
+    public record Result(Failure failure, int httpStatus, String decoderDiagnostic) {
+        public Result(Failure failure, int httpStatus) { this(failure, httpStatus, ""); }
         public boolean ok() { return failure == null; }
     }
     private static final class ImportFailure extends IOException {
         final Failure failure;
         final int status;
-        ImportFailure(Failure failure, int status) { super(failure.name()); this.failure = failure; this.status = status; }
+        final String diagnostic;
+        ImportFailure(Failure failure, int status) { this(failure, status, ""); }
+        ImportFailure(Failure failure, int status, String diagnostic) {
+            super(failure.name()); this.failure = failure; this.status = status; this.diagnostic = diagnostic;
+        }
     }
 
     public static boolean start(String url, Path gameDirectory, java.util.function.Consumer<Result> completion) {
@@ -32,7 +36,7 @@ public final class DirectMediaImport {
         Thread worker = new Thread(() -> {
             Result result = new Result(Failure.INVALID, 0);
             try { importUrl(url, gameDirectory); result = new Result(null, 0); }
-            catch (ImportFailure e) { result = new Result(e.failure, e.status); }
+            catch (ImportFailure e) { result = new Result(e.failure, e.status, e.diagnostic); }
             catch (IOException | SecurityException e) { result = new Result(Failure.STORAGE, 0); }
             catch (RuntimeException ignored) { /* fixed diagnostic, no raw exception or URL */ }
             finally {
@@ -94,7 +98,16 @@ public final class DirectMediaImport {
         return total;
     }
 
+    @FunctionalInterface
+    interface Download {
+        long transfer(URI uri, OutputStream out, long limit, long deadline) throws IOException;
+    }
     static void importUrl(String raw, Path gameDirectory) throws IOException {
+        importUrl(raw, gameDirectory, DirectMediaImport::download);
+    }
+    // Package-private offline regression seam. The public worker always uses
+    // SafeMediaUrl through download(), including its DNS/TLS/redirect controls.
+    static void importUrl(String raw, Path gameDirectory, Download transport) throws IOException {
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
         URI uri = SafeMediaUrl.parse(raw);
         Path root = LocalTrackLibrary.directory(gameDirectory).toRealPath();
@@ -103,7 +116,7 @@ public final class DirectMediaImport {
         List<URI> tracks;
         if (group) {
             var content = new ByteArrayOutputStream();
-            download(uri, content, SafeMediaUrl.PLAYLIST_LIMIT, deadline);
+            transport.transfer(uri, content, SafeMediaUrl.PLAYLIST_LIMIT, deadline);
             try { tracks = SafeMediaUrl.parsePlaylist(uri, content.toByteArray()); }
             catch (IOException e) { throw new ImportFailure(Failure.INVALID, 0); }
         } else tracks = List.of(uri);
@@ -120,19 +133,18 @@ public final class DirectMediaImport {
                 Path converted = null;
                 try {
                     try (var out = staging.create(input)) {
-                        downloaded += download(track, out, Math.min(SafeMediaUrl.FILE_LIMIT, TOTAL - downloaded), deadline);
+                        downloaded += transport.transfer(track, out, Math.min(SafeMediaUrl.FILE_LIMIT, TOTAL - downloaded), deadline);
                     }
                     if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
                     try { converted = FfmpegDecoder.convert(new LocalTrackLibrary.Source(input, null), gameDirectory, deadline); }
                     catch (FfmpegDecoder.ConversionTimeoutException e) { throw new ImportFailure(Failure.TIMEOUT, 0); }
-                    catch (IOException | RuntimeException e) { throw new ImportFailure(Failure.DECODE, 0); }
+                    catch (IOException | RuntimeException e) { throw new ImportFailure(Failure.DECODE, 0, FfmpegDecoder.exitDiagnostic(e)); }
                     if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
-                    double duration;
-                    try (var in = new BufferedInputStream(Files.newInputStream(converted))) { duration = OggVorbisDuration.read(in); }
-                    if (!Double.isFinite(duration) || duration <= 0 || duration > 7200) throw new ImportFailure(Failure.DECODE, 0);
+                    // FfmpegDecoder validates the complete normalized PCM
+                    // container before returning. Do not retry the experimental encoder.
                     convertedBytes = addWithinLimit(convertedBytes, Files.size(converted), TOTAL);
                     addWithinLimit(used, convertedBytes, STORAGE);
-                    String fileName = group ? String.format(Locale.ROOT, "%02d - %s.ogg", ++index, title(track)) : name + ".ogg";
+                    String fileName = group ? String.format(Locale.ROOT, "%02d - %s.wav", ++index, title(track)) : name + ".wav";
                     try (var in = new LocalTrackLibrary.Source(converted, null).open();
                          var out = staging.create(result.resolve(fileName))) {
                         in.transferTo(out); // bounded source, CREATE_NEW, no replacement
@@ -146,8 +158,8 @@ public final class DirectMediaImport {
             if (!LocalTrackLibrary.directory(gameDirectory).toRealPath().equals(root)) throw new IOException("Tracks directory changed");
             // Recheck immediately before publication; other applications may have added imports.
             addWithinLimit(existingStorage(root), convertedBytes, STORAGE);
-            Path staged = group ? result : result.resolve(name + ".ogg");
-            Path destination = root.resolve(group ? name : name + ".ogg");
+            Path staged = group ? result : result.resolve(name + ".wav");
+            Path destination = root.resolve(group ? name : name + ".wav");
             String id = (group ? "folder:" : "file:") + destination.getFileName();
             if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Import already exists");
             Path record = ImportedMedia.register(root, id, staged);

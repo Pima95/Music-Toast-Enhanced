@@ -15,3 +15,8 @@ Development only, no publication authorized. This is the finite remaining work l
 | Final phase 8 decision | Evidence consolidated in SECURITY_AUDIT.md and 8L/8M docs | Close or explicitly review residuals with maintainer; no high/critical findings silently accepted, do not mark gates complete on green smoke tests alone |
 
 The experimental codec allowlist passed but excludes valid ADPCM; no default activation without a compatibility decision. The complete FFmpeg package and approved graphics remain unchanged. Production signing remains open. The 24.04 ARM64 host failure remains documented independently of tests on newer images. No mandatory further GPU test unless the incident recurs. The next maintainer check is one [Windows gameplay session](WINDOWS_LOCAL_ISOLATION_TEST.md#isolated-game-session-on-fabric) with a personal track and a direct HTTPS import. No malicious media or security-setting changes.
+
+
+### FFmpeg stability follow-up
+
+[PCM-only conversion](FFMPEG_PCM_STABILITY_2026-12-18.md) addresses the known encoder assertion reached by the old smoke tests. Review the PCM size/track-duration trade-off, exact packaged CI results and the maintainer Windows runtime check before closing stability.

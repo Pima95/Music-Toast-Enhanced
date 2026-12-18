@@ -65,7 +65,7 @@ public final class DecoderIsolation {
         return path;
     }
 
-    static List<String> wrapWindows(String executable, Path input, Path output, String format, boolean pcm) throws IOException {
+    static List<String> wrapWindows(String executable, Path input, Path output, String format) throws IOException {
         if (!BundledFfmpeg.owns(executable)) throw new IOException("Windows isolation requires packaged FFmpeg");
         Path decoder = Path.of(executable).toRealPath();
         input = ordinary(input);
@@ -77,7 +77,7 @@ public final class DecoderIsolation {
             throw new IOException("Invalid generated Windows isolation paths");
         // The helper constructs the fixed FFmpeg argument vector itself.
         return List.of(windowsHelper().toString(), "--convert", decoder.toString(),
-                input.toString(), output.toString(), format, pcm ? "pcm" : "vorbis");
+                input.toString(), output.toString(), format, "pcm");
     }
 
     static void configureWindowsHelper(ProcessBuilder builder) throws IOException {

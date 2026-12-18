@@ -39,18 +39,18 @@ function Invoke-CodecCheck([string]$Executable) {
     try {
         foreach ($ext in @('mp3', 'mp4', 'mov')) {
             $inputFile = Join-Path $temp ("test source." + $ext)
-            $outputFile = Join-Path $temp ("test result " + $ext + ".ogg")
+            $outputFile = Join-Path $temp ("test result " + $ext + ".wav")
             $codec = if ($ext -eq 'mp3') { 'libmp3lame' } else { 'aac' }
             & $Executable -nostdin -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=440:duration=1.5' -c:a $codec $inputFile
             if ($LASTEXITCODE -ne 0) { throw "FFmpeg cannot generate $ext test media." }
-            & $Executable -nostdin -loglevel error -y -hwaccel none -threads 1 -protocol_whitelist 'file,pipe' -i $inputFile -map '0:a:0' -vn -sn -dn -ac 2 -ar 44100 -c:a libvorbis -q:a 5 -threads 1 -f ogg $outputFile
+            & $Executable -nostdin -loglevel error -y -hwaccel none -threads 1 -protocol_whitelist 'file,pipe' -i $inputFile -map '0:a:0' -vn -sn -dn -ac 2 -ar 44100 -c:a pcm_s16le -threads 1 -fflags +bitexact -f wav $outputFile
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $outputFile -PathType Leaf)) {
-                throw "FFmpeg cannot convert $ext to Ogg Vorbis."
+                throw "FFmpeg cannot convert $ext to PCM WAV."
             }
-            if ((Get-Item -LiteralPath $outputFile).Length -le 44) { throw "Empty Ogg output for $ext." }
+            if ((Get-Item -LiteralPath $outputFile).Length -le 44) { throw "Empty PCM WAV output for $ext." }
             & $Executable -nostdin -loglevel error -xerror -i $outputFile -map '0:a:0' -f null -
-            if ($LASTEXITCODE -ne 0) { throw "FFmpeg cannot decode the resulting Ogg for $ext." }
-            Write-Host "PASS: $ext -> Ogg Vorbis"
+            if ($LASTEXITCODE -ne 0) { throw "FFmpeg cannot decode the resulting WAV for $ext." }
+            Write-Host "PASS: $ext -> PCM WAV"
         }
     } finally {
         Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
