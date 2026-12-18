@@ -117,7 +117,7 @@ public final class FfmpegDecoder {
             checkRequest(null, cancelled);
             sessionDirectory();
             long total = 0, limit = NativeAudioFormat.limit(ext);
-            session.reserve(limit);
+            session.reserve(limit, null, cancelled);
             path = session.create("mte-native-", "." + ext);
             try (var in = source.open(); var out = Files.newOutputStream(path)) {
                 byte[] buffer = new byte[65536];
@@ -192,7 +192,7 @@ public final class FfmpegDecoder {
             String format = format(source.extension());
             // Copy via bounded, checked Source.open; no untrusted filenames passed to the CLI.
             Path workspace = sessionDirectory();
-            session.reserve(LIMIT + outputLimit);
+            session.reserve(LIMIT + outputLimit, requestDeadline, cancelled);
             input = session.create("mte-input-", "." + source.extension());
             try (var in = source.open(); var out = Files.newOutputStream(input)) {
                 byte[] buf = new byte[65536];

@@ -22,14 +22,26 @@ Send security-windows-local.txt. Synthetic codec, wrong-helper-hash rejection, c
 
 The maintainer supplied `security-windows-local.txt`, a successful Fabric windowsIsolationRuntimeTest, BUILD SUCCESSFUL in 57s. All five archive baselines verified; bundled Windows FFmpeg 8.1.2; invalid media and wrong helper hash refused; MP3/MP4/MOV/ZIP MOV/imported OGG passed, native OGG/ZIP OGG/WAV snapshots byte-identical; known Vorbis re-encode assertion recovered using PCM; temporary conversion cleanup, cancellation and recovery passed. This is the maintainer's reported local test, not independently reproduced on their computer; no actual game or native crash test in that log. The log does not print the helper digest itself; expected-hash comparison is part of the prescribed Gradle invocation. No personal paths or raw log uploaded to the repository.
 
-## Next: isolated game session (Fabric only)
+## Isolated game session on Fabric
 
-Keep the same already tested MteDecoderBroker.exe. Update main; from the repo in ordinary PowerShell with Java 21 run:
+The second synthetic run passed in 2m55s. Both existing game logs show the requested mode and vanilla music only. No need to repeat the synthetic run or graphics checks. Reuse the previously tested private candidate above in the same Windows x64 checkout. In a normal PowerShell on main with Java 21, run the following block.
 
 ```powershell
+if ((git branch --show-current) -ne 'main') { throw 'Use the existing main checkout' }
 git pull --ff-only origin main
+if ($LASTEXITCODE -ne 0) { throw 'Update failed. Stop here.' }
 $expected = '66ebbd9f981cc345398f740af089b66f5aa2ac99159d60855fe9dc248b1835e1'
 .\gradlew.bat :fabric:runClient "-PwindowsGameIsolationSha256=$expected" --no-daemon
 ```
 
-This opt-in property affects only the Fabric development runClient task, validates the explicit SHA-256 before launch and passes properties to the Minecraft JVM only. Ordinary runClient remains compatibility mode. Confirm startup log says Requested decoder isolation mode: windows-appcontainer. Enable a small test music pack containing local MP3, MP4/MOV and valid OGG, verify native OGG and isolated FFmpeg tracks play, change pack while preparing and confirm playback recovers, optionally import one previously approved direct HTTPS OGG. Close Minecraft normally. Send fabric/run/logs/latest.log (or the actual game directory's latest.log if configured differently), and describe any delay or error. Do not disable system protection, test malicious media or run the CI-only forced-exit fixture locally. A mode log reports requested configuration, not alone proof of containment; successful FFmpeg preparation in the fail-closed mode is the relevant functional evidence. New game configuration not yet run.
+This opt-in Fabric development task checks the broker hash before launching the client. If the file is absent, blocked or mismatched, stop and report the error. Leave system protections enabled. The ordinary client configuration remains unchanged.
+
+1. Select a small personal music pack with a trusted MP3 or MP4 containing audio. Wait for playback and change tracks. Vanilla music and native Vorbis/PCM alone do not exercise conversion.
+2. Import one previously trusted direct HTTPS audio link. Wait for the success message, enable the imported track and play it. Note any delay, interruption or error. Close the game normally.
+3. In the same checkout, share only the matching messages below and the playback result. Omit personal paths, track names, links and unrelated log lines.
+
+```powershell
+Select-String -LiteralPath 'fabric/run/logs/latest.log' -Pattern 'Requested decoder isolation mode:|Local music prepared: format=|Music URL import (completed|failed)' | ForEach-Object { $_.Line }
+```
+
+Look for `windows-appcontainer`, a local `method=FFmpeg (Windows AppContainer requested)` and `Music URL import completed` from the same run. The completion line is emitted after successful import publication. An imported OGG can subsequently play as native Vorbis. Startup configuration alone does not demonstrate conversion or certify the OS boundary.

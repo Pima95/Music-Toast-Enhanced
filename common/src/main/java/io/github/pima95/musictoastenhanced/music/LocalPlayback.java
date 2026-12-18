@@ -216,8 +216,8 @@ public final class LocalPlayback {
         cachedBytes += bytes;
         var track = new Track(pack, sound, title, audio);
         TRACKS.put(sound.getPath(), track);
-        MusicToastEnhanced.LOGGER.info("Local music prepared: pack={}, file={}, title={}, method={}",
-                pack, source.name(), title, audio.converted().getFileName().toString().startsWith("mte-native-")
+        MusicToastEnhanced.LOGGER.info("Local music prepared: format={}, method={}",
+                source.extension(), audio.converted().getFileName().toString().startsWith("mte-native-")
                         ? (audio.vorbis() ? "native Vorbis" : "native PCM")
                         : switch (System.getProperty("musictoastenhanced.decoderIsolation", "compatibility")) {
                             case "windows-appcontainer" -> "FFmpeg (Windows AppContainer requested)";

@@ -3,9 +3,11 @@ package io.github.pima95.musictoastenhanced.audio;
 
 import java.io.IOException;
 import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /** Current-JVM generated files only. Call while holding the decoder conversion lock. */
 final class AudioSession {
@@ -28,19 +30,27 @@ final class AudioSession {
     /** Called under the conversion lock before allocating any new input/output.
      * Reserve worst-case space against all surviving owned files, not just cache entries.
      * This is admission control, not an OS filesystem quota. */
-    void reserve(long bytes) throws IOException {
+    void reserve(long bytes, Long deadline, BooleanSupplier cancelled) throws IOException {
         directory();
         if (bytes < 0 || bytes > maxBytes) throw new IOException("Audio session byte limit reached");
-        owned.removeIf(p -> Files.notExists(p, LinkOption.NOFOLLOW_LINKS));
         long remaining = maxBytes - bytes;
-        for (Path path : owned) {
-            var attributes = Files.readAttributes(path, java.nio.file.attribute.BasicFileAttributes.class,
-                    LinkOption.NOFOLLOW_LINKS);
-            if (!attributes.isRegularFile() || !path.toRealPath().equals(path))
-                throw new IOException("Unexpected temporary audio file");
-            long size = attributes.size();
-            if (size < 0 || size > remaining) throw new IOException("Audio session byte limit reached; restart to clear");
-            remaining -= size;
+        int scanned = 0;
+        for (var paths = owned.iterator(); paths.hasNext();) {
+            if (++scanned % 16 == 0) FfmpegDecoder.checkRequest(deadline, cancelled);
+            Path path = paths.next();
+            try {
+                var attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                if (!attributes.isRegularFile() || !path.toRealPath().equals(path))
+                    throw new IOException("Unexpected temporary audio file");
+                long size = attributes.size();
+                if (size < 0 || size > remaining) throw new IOException("Audio session byte limit reached; restart to clear");
+                remaining -= size;
+            } catch (NoSuchFileException missing) {
+                // Import and playback consumers can discard a finished output
+                // during this scan. Only forget a confirmed absent entry.
+                if (!Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) throw missing;
+                paths.remove();
+            }
         }
     }
 
@@ -53,9 +63,8 @@ final class AudioSession {
 
     Path create(String prefix, String suffix) throws IOException {
         directory();
-        // Callers may delete successfully consumed outputs themselves.
-        // Prune confirmed absent paths, never retain an unlimited deleteOnExit list.
-        owned.removeIf(p -> Files.notExists(p, LinkOption.NOFOLLOW_LINKS));
+        // reserve already prunes missing files. Recheck only at the file limit.
+        if (owned.size() >= MAX_FILES) owned.removeIf(p -> Files.notExists(p, LinkOption.NOFOLLOW_LINKS));
         if (owned.size() >= MAX_FILES) throw new IOException("Audio session file limit reached");
         Path path = Files.createTempFile(directory, prefix, suffix);
         owned.add(path);
