@@ -5,10 +5,13 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.Properties;
+import java.util.regex.Pattern;
 
 /** Optional UTF-8 pack metadata. Keys are exact relative media names, not executable paths. */
 public final class TrackMetadata {
     private static final int LIMIT = 65536;
+    private static final int TITLE_LIMIT = 160;
+    private static final Pattern UNSAFE_TITLE = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}]");
     private TrackMetadata() {}
 
     public static Properties read(LocalTrackLibrary.Pack pack) throws IOException {
@@ -30,13 +33,20 @@ public final class TrackMetadata {
 
     public static String title(Properties properties, LocalTrackLibrary.Source source) {
         String key = source.entry() == null ? source.name() : source.entry();
-        String title = properties.getProperty("title." + key, "").strip();
-        if (title.isBlank()) {
-            title = source.name();
-            int dot = title.lastIndexOf('.');
-            if (dot > 0) title = title.substring(0, dot);
+        String title = clean(properties.getProperty("title." + key, ""));
+        if (title.isEmpty()) {
+            String name = source.name();
+            int dot = name.lastIndexOf('.');
+            title = clean(dot > 0 ? name.substring(0, dot) : name);
+            if (title.isEmpty()) title = clean(name);
         }
-        title = title.replaceAll("[\\p{Cntrl}\\p{Cf}]", " ").strip();
-        return title.length() > 160 ? title.substring(0, 160) : title;
+        if (title.length() <= TITLE_LIMIT) return title;
+        // Keep the existing UTF-16 budget without splitting a supplementary character.
+        int end = Character.isHighSurrogate(title.charAt(TITLE_LIMIT - 1)) ? TITLE_LIMIT - 1 : TITLE_LIMIT;
+        return title.substring(0, end).stripTrailing();
+    }
+
+    private static String clean(String title) {
+        return UNSAFE_TITLE.matcher(title).replaceAll(" ").strip();
     }
 }

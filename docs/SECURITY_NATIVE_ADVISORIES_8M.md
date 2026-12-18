@@ -44,3 +44,18 @@ New runtime post-conversion validation: reuse the existing bounded whole-file Og
 ## CI 50147912106 — normalized output gate verified
 
 [Run](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/50147912106) eight of nine jobs passed. Actual normalized OGG/PCM accepted, CRC corruption/truncation/trailing bytes/wrong encoding and cancellation/deadline refused on all five architectures, Windows isolated probe and conversion-only candidate (both loaders), and Linux x64 isolated conversion. ARM64 compatibility and validation passed before the independent namespace failure. No change to full FFmpeg archive or prospective codec allowlist default.
+
+## Recipe and binary evidence
+
+On 2026-12-18 we compared the [JavaCPP Presets release POM](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/pom.xml) and [build recipe](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/cppbuild.sh) at tag 1.5.14 with [run 50249870378](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/50249870378). The POM selects 8.1.2-1.5.14 and the script downloads the upstream FFmpeg 8.1.2 tarball. All five packaged executables report FFmpeg 8.1.2. The following versions describe recipe inputs. The logs confirm configure switches only. Independent binary build provenance and exact linked versions still need verification.
+
+| Components | Recipe versions in the same order | Observed switches |
+| --- | --- | --- |
+| LAME, Speex, Opus | 3.100, 1.2.1, 1.3.1 | libmp3lame, libspeex and libopus on all five |
+| OpenCORE AMR, VisualOn AMR-WB encoder | 0.1.6, 0.1.3 | libopencore-amrnb, libopencore-amrwb and libvo-amrwbenc on all five |
+| zlib, OpenSSL, libxml2, SRT | 1.3.2, 3.5.7, 2.9.12, 1.5.6 | zlib, openssl, libxml2 and libsrt on all five |
+| FreeType, HarfBuzz, WebP, zimg | 2.14.3, 14.3.0, 1.6.0, 3.0.6 | libfreetype, libharfbuzz, libwebp and libzimg on all five |
+| OpenH264, libvpx, AOM, SVT-AV1 | 2.6.0, 1.16.0, 3.14.1, 4.2.0 | libopenh264, libvpx, libaom and libsvtav1 on all five |
+| Media SDK dispatcher | 1.35.1 | libmfx on Windows x64 and Linux x64 |
+
+The recipe applies [configure changes](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/ffmpeg.patch), [Vulkan changes](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/ffmpeg-vulkan.patch), a [V4L2 request patch](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/ffmpeg-v4l2-request-20847-ffmpeg-8.1.patch), a [macOS configure patch](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/ffmpeg-macosx.patch) and inline edits including H.264 and MediaCodec. The inspected patch file lists show no direct changes to the MOV or Matroska demuxers or the ADX or MACE decoders. This evidence does not establish whether an advisory applies to a binary. Keep MTE-04 open pending per-classifier provenance, patch mapping, platform libraries and independent source verification. No change to archives, pins, capabilities or runtime policy.

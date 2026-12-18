@@ -595,6 +595,7 @@ public final class MusicControllerTest {
         testImportedDeletion();
         testCheckedMediaReads();
         testBoundedParserInputs();
+        PackMetadataTest.run();
         testImportPolicy();
         testHttpFraming();
         testLocalStartPolicy();
