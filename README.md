@@ -22,7 +22,7 @@ The public name, mod ID (`musictoastenhanced`), Java packages, resource namespac
 
 ## License
 
-Music Toast Enhanced is licensed under the Apache License, Version 2.0 (Apache-2.0). See [LICENSE](LICENSE). Third-party components retain their respective licenses.
+Music Toast Enhanced is licensed under the Apache License, Version 2.0 (Apache-2.0). See [LICENSE](LICENSE). Third-party components retain their respective licenses. Development builds include FFmpeg from JavaCPP Presets as a separate executable; see [third-party notices](THIRD_PARTY_NOTICES.md) and [decoder distribution requirements](docs/DECODER_LICENSES.md).
 
 ## Release hold
 

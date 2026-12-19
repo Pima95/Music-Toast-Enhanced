@@ -18,7 +18,7 @@ Maintainer decision, 2026-12-13: no public release, no public repository visibil
 - [ ] Windows/Linux/macOS supported architecture tests, crashes and regressions reviewed.
 
 ## 10 — release preparation
-- [ ] Verify decoder redistribution obligations and complete corresponding source, notices and provenance for each archive.
+- [ ] Verify decoder redistribution obligations and complete corresponding source, notices and provenance for each archive; reconcile the [third-party register](../THIRD_PARTY_NOTICES.md), inspect both final JARs and nested notices, verify durable source distribution and review asset provenance and patent obligations.
 - [ ] Verify exact JAR sizes, contents and hashes; platform upload limits.
 - [ ] Update README, changelog, platform descriptions and support/security reporting instructions.
 - [ ] Agree final version (1.0.0 proposed only); prepare private candidate artifacts, no release.
