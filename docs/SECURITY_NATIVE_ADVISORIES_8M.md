@@ -59,19 +59,3 @@ On 2026-12-18 we compared the [JavaCPP Presets release POM](https://github.com/b
 | Media SDK dispatcher | 1.35.1 | libmfx on Windows x64 and Linux x64 |
 
 The recipe applies [configure changes](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/ffmpeg.patch), [Vulkan changes](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/ffmpeg-vulkan.patch), a [V4L2 request patch](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/ffmpeg-v4l2-request-20847-ffmpeg-8.1.patch), a [macOS configure patch](https://github.com/bytedeco/javacpp-presets/blob/d57d8a28635211e174df378611cb1952f751c943/ffmpeg/ffmpeg-macosx.patch) and inline edits including H.264 and MediaCodec. The inspected patch file lists show no direct changes to the MOV or Matroska demuxers or the ADX or MACE decoders. This evidence does not establish whether an advisory applies to a binary. Keep MTE-04 open pending per-classifier provenance, patch mapping, platform libraries and independent source verification. No change to archives, pins, capabilities or runtime policy.
-
-## 2026-12-19 — additional advisory triage
-
-The maintainer reports successful in-game checks of the PCM conversion revision. This does not establish native vulnerability remediation. Keep the existing five archive pins and isolation policy unchanged until a replacement is verified.
-
-| Advisory | Preliminary applicability |
-| --- | --- |
-| [CVE-2026-125064](https://security.snyk.io/vuln/SNYK-ALPINE324-FFMPEG-23321516) | G.726 audio decoder: prioritize checking allowed containers and exact upstream fix. |
-| [CVE-2026-66041](https://nvd.nist.gov/vuln/detail/CVE-2026-66041) | vf_quirc subtitle filter: not an intended audio conversion operation; build presence and reachability not established. |
-| [CVE-2026-154767](https://www.openadvisories.org/vuln/CVE-2026-154767) | v210 video decoder: conditional exposure, not intended output; probing remains relevant. |
-| [CVE-2026-154763](https://www.openadvisories.org/vuln/CVE-2026-154763) | Dirac video decoder: review probing and input bounds. |
-| [CVE-2026-154766](https://www.openadvisories.org/vuln/CVE-2026-154766) | DCA encoder: PCM output reduces expected exposure; verify all invocation paths. |
-
-The December 17 disclosures identify 8.1.4 as a fixed upstream release for the three listed CVE-2026-15476x entries. This is not a complete scan or proof that 8.1.4 fixes every outstanding issue. Official reference: https://ffmpeg.org/security.html. No new classifier availability or binary patch provenance established in this pass.
-
-Next gates: map upstream fixes to candidate source, verify all five platform artifacts and corresponding source/licenses, compare registered capabilities and linked libraries, rerun codec and isolation regressions before changing pins. Evaluate an audio-focused build or expanded candidate codec policy separately; do not silently remove supported formats. No runtime changes or new test execution in this documentation-only pass. MTE-04 remains open.
