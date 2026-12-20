@@ -5,7 +5,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
 import io.github.pima95.musictoastenhanced.mixin.MusicManagerAccessor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.NowPlayingToast;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -105,8 +105,8 @@ public final class HudToastOverlay {
         }
         return owned;
     }
-    public static void render(Minecraft client, GuiGraphics g) { render(client, g, -1, -1, 0); }
-    public static void render(Minecraft client, GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public static void render(Minecraft client, GuiGraphicsExtractor g) { render(client, g, -1, -1, 0); }
+    public static void render(Minecraft client, GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         Object next = context(client);
         if (next != context) reset(next);
         visible = null;
@@ -154,7 +154,7 @@ public final class HudToastOverlay {
         drawing = true;
         // The shared renderer already scopes its own identity matrix. Avoid an
         // extra pose-stack layer and fully off-screen draw submissions.
-        try { NowPlayingToast.renderToast(g, client.font); }
+        try { NowPlayingToast.extractToast(g, client.font); }
         finally { drawing = false; }
     }
 }

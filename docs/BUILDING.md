@@ -1,6 +1,6 @@
 # Development setup
 
-Install JDK 21. The included Gradle Wrapper pins Gradle 9.2.1. From the repository root:
+Install JDK 25. The included Gradle Wrapper pins Gradle 9.2.1. From the repository root:
 
 ```powershell
 .\gradlew.bat clean build
@@ -12,7 +12,7 @@ On Linux/macOS, substitute `./gradlew` for `.\gradlew.bat`.
 
 The individual builds are `:fabric:build` and `:neoforge:build`; artifacts are in each module's `build/libs`. Import the root Gradle project in IntelliJ IDEA.
 
-This branch targets Minecraft 1.21.11 only. The common directory is a shared source set, not a standalone JAR. Use separate game profiles with backed-up worlds. See [port validation](PORT_1.21.11.md).
+This branch targets Minecraft 26.1, 26.1.1 and 26.1.2 (default 26.1). Pass e.g. `-Pminecraft_version=26.1.2` to any build or run task. The common directory is a shared source set, not a standalone JAR. Use separate game profiles with backed-up worlds. See [port validation](PORT_26.1.md).
 
 ## Phase 1 smoke test
 
@@ -24,11 +24,11 @@ The regular build runs dependency-free controller regression checks for each loa
 
 Launch either client with the commands above. Keep music volume above zero, wait for a background track, and inspect the console or the respective module's `run/logs/latest.log` for `Music STARTED`, `Music CHANGED`, and `Music ENDED`. Repeat after joining a world, returning to the menu, and reloading resources. Entries report the event, selected sound identifier and actual resource path. Idle periods and repeated ticks should not spam logs. Observe normal vanilla music and notifications; this build adds no buttons or audio actions. A music engine active state does not guarantee audible playback.
 
-NeoForge 21.11.48 is pinned for this port. The project is licensed under Apache-2.0. Both loader metadata files use the shared mod_license property, and binary and source JARs include the root LICENSE.
+NeoForge and Fabric API are pinned separately for each exact Minecraft target. The project is licensed under Apache-2.0. Both loader metadata files use the shared mod_license property, and binary and source JARs include the root LICENSE.
 
 ## Phase 2A smoke test — Next
 
-1. Build and launch either client using Java 21.
+1. Build and launch either client using Java 25.
 2. Enter a world, enable music and wait until a track plays.
 3. Open the pause menu and press **N** once (Ctrl+Alt+N is still accepted). The console should show `Music NEXT key detected`, `Music NEXT requested`, and `Music NEXT dispatched`, then an observed STARTED or CHANGED transition if a new sound becomes active. If the key log is absent, the input path has not fired. If dispatch is present but no new track becomes active, report the surrounding audio logs. A new `Music NEXT selected` line reports the actual event, final selection and original weighted draw. Manual Next prefers unseen or least recent sampled resources; a single-track pool or bounded sampling can still repeat.
 4. Check that the ordinary interval is skipped, only background music is stopped, and other sounds (including jukebox records) are unaffected. Repeat during an idle music interval, after a world transition, and with music set to zero (respect vanilla settings).
@@ -54,7 +54,7 @@ The P shortcut is temporary and restricted to PauseScreen. The new implementatio
 
 ## Phase 3A smoke test — native controls (0.4.0-dev)
 
-1. Build with Java 21 and launch either client. Enable the vanilla Now Playing toast. While a track plays, open the real pause menu; the existing panel should grow by 18 GUI pixels and contain Previous, Pause/Play and Next beneath the original title and icon.
+1. Build with Java 25 and launch either client. Enable the vanilla Now Playing toast. While a track plays, open the real pause menu; the existing panel should grow by 18 GUI pixels and contain Previous, Pause/Play and Next beneath the original title and icon.
 2. Click Next, Previous, then Next and verify the same historical song returns. Click Pause, confirm the icon becomes Play, close the menu and verify only music remains paused. Resume with Play. Check disabled Previous at the oldest compatible history entry and tooltip translations.
 3. Try Tab and Enter/Space, different GUI scales and window sizes, long names, Italian and English, and toggling vanilla toast visibility. If there is no safe room the original panel should remain unmodified. Gameplay transient toast must be unchanged. P/O/N are retained as development fallbacks during this increment.
 4. The first GUI revision compiled for both loaders but was invisible in the maintainer test. The follow-up allows the vanilla top-left anchor and logs each changed outcome. While a track is active, look for `Music toast UI: controls attached` or the explicit reason for omission. If no controls appear, provide the relevant line from `run/logs/latest.log` and the loader. No progress bar in this increment. No progress bar in this increment.
@@ -88,7 +88,7 @@ Open Options → Music & Sounds. Music Toast... replaces the original visibility
 
 After the owner renames the GitHub repository to Music-Toast-Enhanced, update an existing local clone using `git remote set-url origin https://github.com/Pima95/Music-Toast-Enhanced.git`, then `git remote -v` and `git pull`. No reclone or local folder rename is required. Until the owner completes the rename the original remote remains valid. The internal mod ID is now musictoastenhanced. Remove old development JARs before launching. On clean builds the JAR basename is music-toast-enhanced; do not keep both the old and new JAR in the mods folder.
 
-Use Java 21 for the IntelliJ project SDK, Gradle JVM and game launch configuration; check the runtime initialization log. Java 25 can remain installed for other projects.
+Use Java 25 for the IntelliJ project SDK, Gradle JVM and game launch configuration; check the runtime initialization log. Java 21 remains appropriate for the earlier Minecraft branches.
 
 ## Gradle daemon JDK
 

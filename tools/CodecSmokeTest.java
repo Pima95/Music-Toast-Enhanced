@@ -138,13 +138,13 @@ public class CodecSmokeTest {
                         + ", actual " + BundledFfmpeg.platform());
             System.out.println("Codec backend: " + (BundledFfmpeg.owns(executable) ? "bundled " + BundledFfmpeg.platform() : "external"));
             // Trusted, already selected executable: capture actual version, build flags and library versions.
-            var version = new ProcessBuilder(executable, "-version").inheritIO();
+            var version = new ProcessBuilder(executable, "-nostdin", "-version");
             BundledFfmpeg.configure(version, executable);
-            var probe = version.start();
-            try {
-                if (!probe.waitFor(15, java.util.concurrent.TimeUnit.SECONDS) || probe.exitValue() != 0)
-                    throw new AssertionError("Decoder version probe failed");
-            } finally { if (probe.isAlive()) probe.destroyForcibly(); }
+            // Do not inherit Gradle's console handles or conflate a cold-start
+            // timeout with a native exit. The probe must still actually pass.
+            String versionOutput = DecoderTestProcess.run(version, "Decoder version probe", 60);
+            if (versionOutput.isBlank()) throw new AssertionError("Decoder version probe returned no output");
+            System.out.print(versionOutput);
             Path invalid = Files.writeString(root.resolve("invalid.ogg"), "Not an audio file.");
             try {
                 Path unexpected = FfmpegDecoder.convert(new LocalTrackLibrary.Source(invalid, null), game);
@@ -180,8 +180,7 @@ public class CodecSmokeTest {
                     var builder = new ProcessBuilder(executable, "-nostdin", "-loglevel", "error", "-y",
                             "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5", "-c:a", "aac", media.toString());
                     BundledFfmpeg.configure(builder, executable);
-                    var process = builder.inheritIO().start();
-                    if (process.waitFor() != 0) throw new AssertionError("Fixture generation failed: " + extension);
+                    DecoderTestProcess.run(builder, "Fixture generation (" + extension + ")", 60);
                 }
                 verify(new LocalTrackLibrary.Source(media, null), game);
                 if (extension.equals("mov")) {

@@ -3,7 +3,7 @@ package io.github.pima95.musictoastenhanced.mixin;
 
 import io.github.pima95.musictoastenhanced.gui.MusicToastControls;
 import io.github.pima95.musictoastenhanced.gui.MusicToastHost;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.toasts.NowPlayingToast;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -33,17 +33,17 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
         }
     }
 
-    @Inject(method = "render", at = @At("HEAD"))
-    private void musictoastenhanced$beginFrame(GuiGraphics g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void musictoastenhanced$beginFrame(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         musictoastenhanced$renderedToast = false;
         if (musictoastenhanced$controls != null) musictoastenhanced$controls.beginFrame(mouseX, mouseY, delta);
     }
 
     // Only the call from PauseScreen.render is allowed to use the extended renderer.
-    // The gameplay notification also calls the static renderToast method.
-    @Redirect(method = "render", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/components/toasts/NowPlayingToast;renderToast(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;)V"))
-    private void musictoastenhanced$renderPauseToast(GuiGraphics graphics, Font font) {
+    // The gameplay notification also calls the static extractToast method.
+    @Redirect(method = "extractRenderState", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/components/toasts/NowPlayingToast;extractToast(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;)V"))
+    private void musictoastenhanced$renderPauseToast(GuiGraphicsExtractor graphics, Font font) {
         musictoastenhanced$renderedToast = true;
         var controls = musictoastenhanced$controls;
         if (minecraft != null && (!minecraft.options.musicToast().get().renderInPauseScreen()
@@ -52,12 +52,12 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
             return;
         }
         if (controls == null) {
-            NowPlayingToast.renderToast(graphics, font);
+            NowPlayingToast.extractToast(graphics, font);
             return;
         }
         controls.setRenderingPauseToast(true);
         try {
-            NowPlayingToast.renderToast(graphics, font);
+            NowPlayingToast.extractToast(graphics, font);
         } finally {
             controls.setRenderingPauseToast(false);
         }
@@ -65,8 +65,8 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
 
     // Vanilla can omit the entire static toast call between songs. Render the
     // same scoped enhanced panel once, after native widgets, in that case.
-    @Inject(method = "render", at = @At("RETURN"))
-    private void musictoastenhanced$renderIdleToast(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
+    private void musictoastenhanced$renderIdleToast(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (musictoastenhanced$renderedToast || musictoastenhanced$controls == null || minecraft == null
                 || minecraft.player == null || !minecraft.options.musicToast().get().renderInPauseScreen()
                 || minecraft.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0) return;

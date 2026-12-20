@@ -3,7 +3,7 @@ package io.github.pima95.musictoastenhanced.gui;
 
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -61,7 +61,7 @@ final class MusicControlButton extends AbstractButton {
         defaultButtonNarrationText(output);
     }
 
-    @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         int x = getX(), y = getY();
         // A mouse click leaves native keyboard focus behind. It must not pin the hover fill.
         boolean hover = active && isHovered;

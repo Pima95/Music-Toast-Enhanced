@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
@@ -341,7 +341,7 @@ public final class MusicPacksScreen extends Screen {
         if (minecraft != null) minecraft.setScreen(parent);
     }
 
-    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         boolean busy = io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy();
         if (importWasBusy && !busy) {
             scan(); loadIcons(); refreshLists();
@@ -353,17 +353,17 @@ public final class MusicPacksScreen extends Screen {
         else if (getFocused() == selected && selected.getSelected() != null)
             deleteTarget = selected.getSelected().id;
         updateDelete();
-        super.render(g, mouseX, mouseY, delta);
-        g.drawCenteredString(font, title, width / 2, 8, 0xFFFFFFFF);
-        g.drawCenteredString(font, Component.translatable("pack.available.title"),
+        super.extractRenderState(g, mouseX, mouseY, delta);
+        g.centeredText(font, title, width / 2, 8, 0xFFFFFFFF);
+        g.centeredText(font, Component.translatable("pack.available.title"),
                 available.getX() + available.getWidth() / 2, 23, 0xFFFFFFFF);
-        g.drawCenteredString(font, Component.translatable("pack.selected.title"),
+        g.centeredText(font, Component.translatable("pack.selected.title"),
                 selected.getX() + selected.getWidth() / 2, 23, 0xFFFFFFFF);
-        if (scanError) g.drawCenteredString(font, Component.translatable(KEY + ".scan_error"),
+        if (scanError) g.centeredText(font, Component.translatable(KEY + ".scan_error"),
                 width / 2, height - 87, 0xFFFF7777);
         else if (busy || !importStatus.getString().isBlank()) {
             Component status = busy ? Component.translatable(KEY + ".url.importing") : importStatus;
-            g.drawCenteredString(font, font.plainSubstrByWidth(status.getString(), width - 12),
+            g.centeredText(font, font.plainSubstrByWidth(status.getString(), width - 12),
                     width / 2, height - 87, importFailed ? 0xFFFF7777 : 0xFFD0D0D0);
         }
     }
@@ -385,7 +385,7 @@ public final class MusicPacksScreen extends Screen {
     }
 
     /** Pixel-aligned chain badge; no generated image or external texture. */
-    private static void drawLinkBadge(GuiGraphics g, int x, int y) {
+    private static void drawLinkBadge(GuiGraphicsExtractor g, int x, int y) {
         String[] pixels = {
                 ".....####.",
                 "....#....#",
@@ -441,7 +441,7 @@ public final class MusicPacksScreen extends Screen {
             return name().copy().append(" — ").append(description());
         }
 
-        @Override public void renderContent(GuiGraphics g, int mouseX, int mouseY, boolean hovered, float delta) {
+        @Override public void extractContent(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean hovered, float delta) {
             int x = getContentX(), y = getContentY(), rowWidth = getContentWidth();
             iconX = x;
             iconY = y;
@@ -456,7 +456,7 @@ public final class MusicPacksScreen extends Screen {
             try {
                 g.pose().translate(x, y);
                 g.pose().scale(2, 2);
-                g.renderItem(!builtin() && pack() != null && pack().folder()
+                g.item(!builtin() && pack() != null && pack().folder()
                         ? new ItemStack(Items.JUKEBOX) : ICON, 0, 0);
             } finally { g.pose().popMatrix(); }
             }
@@ -481,10 +481,10 @@ public final class MusicPacksScreen extends Screen {
             int textWidth = Math.max(0, rowWidth - 36);
             g.enableScissor(x + 35, y, x + 35 + textWidth, y + 32);
             try {
-                g.drawString(font, name(), x + 35, y + 1, exists(id) ? 0xFFFFFFFF : 0xFFFF7777);
+                g.text(font, name(), x + 35, y + 1, exists(id) ? 0xFFFFFFFF : 0xFFFF7777);
                 var status = io.github.pima95.musictoastenhanced.music.LocalPlayback.status(id);
                 boolean failed = enabled && status != null && !status.preparing() && status.failed() > 0;
-                g.drawString(font, description(), x + 35, y + 13, failed ? 0xFFFFAA66 : 0xFFD0D0D0);
+                g.text(font, description(), x + 35, y + 13, failed ? 0xFFFFAA66 : 0xFFD0D0D0);
             } finally { g.disableScissor(); }
             var status = io.github.pima95.musictoastenhanced.music.LocalPlayback.status(id);
             if (hovered && mouseX >= x + 35 && enabled && status != null && status.failed() > 0) {

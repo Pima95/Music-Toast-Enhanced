@@ -7,7 +7,7 @@ import java.util.List;
 import io.github.pima95.musictoastenhanced.mixin.ContainerBoundsAccessor;
 import io.github.pima95.musictoastenhanced.mixin.RecipeBookBoundsAccessor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.toasts.NowPlayingToast;
 import net.minecraft.client.gui.screens.Screen;
@@ -98,7 +98,7 @@ public final class InventoryToastOverlay {
         return result;
     }
 
-    public static void render(Screen screen, GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    public static void render(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         Minecraft client = Minecraft.getInstance();
         if (owner != screen) forget();
         if (!enabled(client, screen)) { if (controls != null) controls.suspendInventory(); return; }
@@ -114,7 +114,7 @@ public final class InventoryToastOverlay {
         NowPlayingToast.tickMusicNotes();
         drawing = true;
         graphics.pose().pushMatrix().identity();
-        try { NowPlayingToast.renderToast(graphics, client.font); }
+        try { NowPlayingToast.extractToast(graphics, client.font); }
         finally { graphics.pose().popMatrix(); drawing = false; }
     }
 

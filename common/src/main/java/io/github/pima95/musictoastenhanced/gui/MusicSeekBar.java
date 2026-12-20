@@ -4,7 +4,7 @@ package io.github.pima95.musictoastenhanced.gui;
 import net.minecraft.client.input.MouseButtonEvent;
 import io.github.pima95.musictoastenhanced.music.MusicProgressTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -82,7 +82,7 @@ final class MusicSeekBar extends AbstractWidget {
         defaultButtonNarrationText(out);
     }
 
-    @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         boolean hover = active && (isHovered || dragTrack != null);
         int half = hover ? 2 : 1;
         g.fill(start - 1, centerY - half - 1, end + 1, centerY + half + 2, 0xFF181C18);

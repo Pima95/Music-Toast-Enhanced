@@ -6,7 +6,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.EditBox;
@@ -112,8 +112,8 @@ public final class ToastColorScreen extends Screen {
         hexField = addRenderableWidget(new EditBox(font, left + 27, previewY + 2, hexWidth, 20,
                 Component.translatable("options.musictoastenhanced.color.hex")));
         hexField.setMaxLength(7);
-        hexField.setFilter(value -> value.matches("#?[0-9a-fA-F]{0,6}"));
-        // Populate after the widget, limit, filter and responder are installed.
+        // EditBox no longer exposes setFilter; validate the bounded draft before applying.
+        // Populate after the widget, limit and responder are installed.
         hexField.setResponder(this::hexChanged);
         syncingHex = true;
         try {
@@ -213,9 +213,9 @@ public final class ToastColorScreen extends Screen {
         if (parent instanceof MusicToastOptionsScreen options) options.refreshColorLabel();
         if (minecraft != null) minecraft.setScreen(parent);
     }
-    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        g.drawCenteredString(font, title, width / 2, 8, 0xFFFFFFFF);
-        super.render(g, mouseX, mouseY, delta);
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        g.centeredText(font, title, width / 2, 8, 0xFFFFFFFF);
+        super.extractRenderState(g, mouseX, mouseY, delta);
         int hueY = hueSlider.getY() + hueSlider.getHeight();
         for (int i = 0; i < 24; i++) {
             int x1 = left + hueSlider.getWidth() * i / 24, x2 = left + hueSlider.getWidth() * (i + 1) / 24;
@@ -237,7 +237,7 @@ public final class ToastColorScreen extends Screen {
     }
 
     /** 17x17 bevel: stepped corners, separate edge lights, and subtle asymmetric pixel detail. */
-    private static void drawSwatch(GuiGraphics g, int x, int y, int color) {
+    private static void drawSwatch(GuiGraphicsExtractor g, int x, int y, int color) {
         int base = 0xFF000000 | color;
         int rim = AccentPalette.shade(color, 0xFF55794F);
         int shadow = AccentPalette.shade(color, 0xFF79A76A);
@@ -267,7 +267,7 @@ public final class ToastColorScreen extends Screen {
 
     // The pixel-art tile itself is the button. A tiny underline indicates
     // selection/focus without a separate gray backing or rectangular border.
-    private static void drawPaletteColor(GuiGraphics g, int x, int y, int w, int h,
+    private static void drawPaletteColor(GuiGraphicsExtractor g, int x, int y, int w, int h,
             int color, boolean selected, boolean highlighted) {
         int side = Math.min(SWATCH_SIZE, w);
         int sx = x + (w - side) / 2, sy = y + (h - SWATCH_SIZE) / 2;
@@ -287,7 +287,7 @@ public final class ToastColorScreen extends Screen {
         }
         @Override public void onPress(InputWithModifiers input) { setRgb(color); }
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
-        @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             drawPaletteColor(g, x, y, w, h, color, color == rgb, isHovered || isFocused());
         }
@@ -308,7 +308,7 @@ public final class ToastColorScreen extends Screen {
         }
         @Override public void onPress(InputWithModifiers input) { if (color != null) setRgb(color); }
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
-        @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY();
             if (color != null) drawPaletteColor(g, x, y, getWidth(), getHeight(), color,
                     color == rgb, isHovered || isFocused());
@@ -348,7 +348,7 @@ public final class ToastColorScreen extends Screen {
         @Override public void onClick(MouseButtonEvent event, boolean doubleClick) { select(event.x(), event.y()); }
         @Override protected void onDrag(MouseButtonEvent event, double dx, double dy) { select(event.x(), event.y()); }
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
-        @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             // Column gradients avoid hundreds of separate tiny rectangles.
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             int strips = Math.min(32, w);
@@ -359,8 +359,8 @@ public final class ToastColorScreen extends Screen {
             }
             int cx = Math.clamp(x + Math.round(saturation * (w - 1)), x + 2, x + w - 3);
             int cy = Math.clamp(y + Math.round((1 - brightness) * (h - 1)), y + 2, y + h - 3);
-            g.renderOutline(cx - 2, cy - 2, 5, 5, 0xFF000000);
-            g.renderOutline(cx - 1, cy - 1, 3, 3, 0xFFFFFFFF);
+            g.outline(cx - 2, cy - 2, 5, 5, 0xFF000000);
+            g.outline(cx - 1, cy - 1, 3, 3, 0xFFFFFFFF);
         }
     }
 }

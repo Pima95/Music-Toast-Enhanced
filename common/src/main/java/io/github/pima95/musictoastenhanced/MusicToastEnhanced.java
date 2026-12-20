@@ -26,8 +26,8 @@ public final class MusicToastEnhanced {
         if (DISABLE_CUSTOM_TOAST) LOGGER.info("Diagnostic mode: custom toast disabled; vanilla renderer retained");
         if (DISABLE_TITLE_TOAST) LOGGER.info("Diagnostic mode: title screen compact toast disabled; vanilla renderer retained");
         if (DISABLE_PAUSE_TOAST) LOGGER.info("Diagnostic mode: extended pause toast disabled; vanilla pause renderer retained");
-        if (Runtime.version().feature() != 21) {
-            LOGGER.warn("Minecraft 1.21.11 development target is Java 21; unexpected Java version can cause native LWJGL incompatibilities");
+        if (Runtime.version().feature() != 25) {
+            LOGGER.warn("Minecraft 26.1.x development target is Java 25; unexpected Java version can cause native LWJGL incompatibilities");
         }
     }
 }

@@ -12,7 +12,7 @@ import net.minecraft.locale.Language;
 import org.spongepowered.asm.mixin.Unique;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.NowPlayingToast;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -36,9 +36,9 @@ public abstract class NowPlayingToastMixin {
     @Shadow private static Component getNowPlayingString(String key) { throw new AssertionError(); }
 
     // The instance render belongs to the temporary vanilla notification. The
-    // persistent inventory panel calls the static renderToast directly.
-    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void musictoastenhanced$hideDuplicateInventoryToast(GuiGraphics graphics, Font font, long time, CallbackInfo ci) {
+    // persistent inventory panel calls the static extractToast directly.
+    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+    private void musictoastenhanced$hideDuplicateInventoryToast(GuiGraphicsExtractor graphics, Font font, long time, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
         if (!client.options.musicToast().get().renderToast() || !musictoastenhanced$visible(client)) { ci.cancel(); return; }
         if (io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST) return;
@@ -75,8 +75,8 @@ public abstract class NowPlayingToastMixin {
             cir.setReturnValue(musictoastenhanced$lastTitle);
     }
 
-    @Inject(method = "renderToast", at = @At("HEAD"), cancellable = true)
-    private static void musictoastenhanced$renderFixed(GuiGraphics graphics, Font font, CallbackInfo ci) {
+    @Inject(method = "extractToast", at = @At("HEAD"), cancellable = true)
+    private static void musictoastenhanced$renderFixed(GuiGraphicsExtractor graphics, Font font, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
         // Cancel the vanilla fallback too, not just the custom renderer.
         if (!musictoastenhanced$visible(client)) {

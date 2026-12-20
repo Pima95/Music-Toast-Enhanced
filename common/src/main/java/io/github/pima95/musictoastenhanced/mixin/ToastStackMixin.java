@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(targets = "net.minecraft.client.gui.components.toasts.ToastManager$ToastInstance")
 public abstract class ToastStackMixin {
-    @Redirect(method = "render", at = @At(value = "INVOKE",
+    @Redirect(method = "extractRenderState", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/components/toasts/Toast;yPos(I)F"))
     private float musictoastenhanced$reserveMusicSlot(Toast toast, int slot) {
         float original = toast.yPos(slot);

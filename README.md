@@ -8,7 +8,7 @@
 
 A lightweight client-side Minecraft mod that adds previous, play/pause and next controls to the vanilla music toast in the pause menu.
 
-This branch targets Minecraft 1.21.11, Fabric and NeoForge, Java 21. The main branch remains on Minecraft 1.21.6.
+This branch targets Minecraft 26.1, 26.1.1 and 26.1.2, Fabric and NeoForge, Java 25. The main branch remains on Minecraft 1.21.6.
 
 **Status:** `1.0.0` port candidate (not a public release) — the maintainer validated position and size options. The maintainer validated the previous palette and pack UI. Idle toast, frameless palette and native-style music pack lists are implemented. Inventory notification deduplication and built-in pack playback gating are implemented for testing; local multi-format catalog discovery, ZIP packs with custom icons, and pack selection are implemented for testing. Local playback has been validated using external FFmpeg. Development builds now package a portable decoder for supported desktop platforms, with no separate FFmpeg installation intended (Linux requires compatible OS shared libraries). Packaged decoder tests and [distribution review](docs/DECODER_LICENSES.md) are pending. Configurable keybindings remain planned. See [settings roadmap](docs/TOAST_SETTINGS.md).
 

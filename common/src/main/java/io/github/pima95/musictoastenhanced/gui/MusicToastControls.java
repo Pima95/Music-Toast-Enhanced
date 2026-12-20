@@ -10,7 +10,7 @@ import io.github.pima95.musictoastenhanced.music.MusicProgressTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -117,7 +117,7 @@ public final class MusicToastControls {
     /** Called at the real vanilla sprite draw, not from guessed screen coordinates.
      * Only accept unit-scale translations, keeping hitboxes aligned with the actual GUI.
      */
-    public int place(GuiGraphics g, PauseScreen screen, ToastPreferences.Values preferences) {
+    public int place(GuiGraphicsExtractor g, PauseScreen screen, ToastPreferences.Values preferences) {
         if (layout != null) return 0;
         // The native pause title spans the full GUI as a widget but paints only
         // centered text. Do not treat its invisible margins as occupied space.
@@ -162,7 +162,7 @@ public final class MusicToastControls {
         return layout.height();
     }
 
-    public int placeInventory(GuiGraphics g, ToastPreferences.Values preferences,
+    public int placeInventory(GuiGraphicsExtractor g, ToastPreferences.Values preferences,
             java.util.List<MusicToastLayout.Bounds> occupied) {
         // Inventory renderer supplies an identity matrix. Keep one stable hitbox per frame.
         if (!preferences.equals(lastInventoryPrefs) || !occupied.equals(lastInventoryBounds)
@@ -221,7 +221,7 @@ public final class MusicToastControls {
     private static net.minecraft.resources.Identifier foldSprite(String name) {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath("musictoastenhanced", "toast/fold_" + name);
     }
-    public void drawFoldArrow(GuiGraphics g) {
+    public void drawFoldArrow(GuiGraphicsExtractor g) {
         if (foldFrame == null || !foldFrame.arrowFits() || !foldFrame.hovered(mouseX, mouseY)) return;
         var a = foldFrame.arrow();
         int size = layout.size() == ToastPreferences.Size.SMALL ? 0 : 1;
@@ -237,7 +237,7 @@ public final class MusicToastControls {
     public MusicToastLayout headerLayout() { return layout; }
 
     /** Draw the actual vanilla localized title through a bounded, moving viewport. */
-    public void drawTitle(GuiGraphics g, Font font, Component title, int x, int y, int width, int color) {
+    public void drawTitle(GuiGraphicsExtractor g, Font font, Component title, int x, int y, int width, int color) {
         String key = title.getString();
         long now = System.nanoTime() / 1_000_000L;
         if (!key.equals(lastTitle)) {
@@ -260,18 +260,18 @@ public final class MusicToastControls {
         int centered = layout != null && layout.size() != ToastPreferences.Size.LARGE && textWidth + 1 <= width
                 ? (width - textWidth) / 2 : 0;
         if (textWidth + 1 <= width) {
-            g.drawString(font, title, x + centered, y, color | 0xFF000000);
+            g.text(font, title, x + centered, y, color | 0xFF000000);
             return;
         }
         g.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
         try {
-            g.drawString(font, title, x + centered - scroll, y, color | 0xFF000000);
+            g.text(font, title, x + centered - scroll, y, color | 0xFF000000);
         } finally {
             g.disableScissor();
         }
     }
 
-    private void drawProgress(GuiGraphics g, Minecraft client, boolean idle) {
+    private void drawProgress(GuiGraphicsExtractor g, Minecraft client, boolean idle) {
         var p = idle ? new MusicProgressTracker.Progress(Double.NaN, Double.NaN, null, null) : progress.sample(client);
         Font font = client.font;
         int x = layout.x() + 8, right = layout.x() + layout.width() - 8;
@@ -282,12 +282,12 @@ public final class MusicToastControls {
         int start = x + clockWidth + 7, end = right - clockWidth - 7;
         seekBar.update(p, start, end, y + 4);
         String elapsed = MusicProgressTracker.format(seekBar.displayTime(mouseX, mouseY));
-        g.drawString(font, elapsed, x, y, 0xFFE5E9E5);
-        g.drawString(font, total, right - font.width(total), y, 0xFFE5E9E5);
-        seekBar.render(g, mouseX, mouseY, delta);
+        g.text(font, elapsed, x, y, 0xFFE5E9E5);
+        g.text(font, total, right - font.width(total), y, 0xFFE5E9E5);
+        seekBar.extractRenderState(g, mouseX, mouseY, delta);
     }
 
-    public void finishToast(GuiGraphics g, Minecraft client, boolean idle) {
+    public void finishToast(GuiGraphicsExtractor g, Minecraft client, boolean idle) {
         if (frameResult != null && !frameResult.equals(lastResult)) {
             MusicToastEnhanced.LOGGER.info("Music toast UI: {}", frameResult);
             lastResult = frameResult;
@@ -317,7 +317,7 @@ public final class MusicToastControls {
         try {
             if (layout.showsProgress()) drawProgress(g, client, idle);
             else seekBar.cancelDrag();
-            if (showButtons) for (var button : buttons) button.render(g, mouseX, mouseY, delta);
+            if (showButtons) for (var button : buttons) button.extractRenderState(g, mouseX, mouseY, delta);
         } finally {
             g.pose().popMatrix();
         }

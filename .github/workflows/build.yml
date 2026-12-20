@@ -12,13 +12,13 @@ jobs:
       fail-fast: false
       matrix:
         loader: [fabric, neoforge]
-        minecraft: ['1.21.11']
+        minecraft: ['26.1', '26.1.1', '26.1.2']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Install Linux runtime libraries for packaged decoder
         run: |
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify packaged decoder on Windows
         shell: pwsh
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Install Linux sandbox and decoder runtime libraries
         run: |
@@ -102,7 +102,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify actual packaged FFmpeg within AppContainer
         shell: pwsh
@@ -124,7 +124,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile conversion-only Windows broker candidate
         shell: pwsh
@@ -226,7 +226,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
           architecture: ${{ matrix.java-arch }}
       - uses: gradle/actions/setup-gradle@v4
       - name: Require actual native runner architecture
