@@ -19,3 +19,11 @@ Local checks: all production Java sources for both loader entrypoints compile
 against the official 26.2 client and loader APIs. Static bytecode checks
 found all 44 injection/redirect/accessor/invoker method and instruction
 targets. Full Gradle builds, loader startup and gameplay still require validation.
+
+Build verification: both loader build jobs and Windows codec tests passed.
+The Linux ARM64 codec job initially failed during Fabric compile dependency
+resolution: the Mojang-patched FreeType artifact is hosted by Mojang, not
+Maven Central. Repository routing is restricted to that exact dependency;
+no FFmpeg verification has been disabled. Minecraft 26.2 gameplay on Linux
+ARM64 is not claimed (the official manifest does not supply an ARM64 Linux
+FreeType native).

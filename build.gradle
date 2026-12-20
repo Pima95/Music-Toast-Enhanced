@@ -32,6 +32,18 @@ subprojects {
         options.release = 25
     }
     repositories {
+        // Minecraft 26.2 ships a Mojang-specific FreeType build, not a
+        // Maven Central artifact. Route only the exact game dependency.
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'MinecraftFreeType'
+                    url = 'https://libraries.minecraft.net/'
+                    metadataSources { mavenPom(); artifact() }
+                }
+            }
+            filter { includeVersion('org.lwjgl', 'lwjgl-freetype', '3.4.1-mojang-2.15.0.3') }
+        }
         mavenCentral()
         maven { url = 'https://maven.fabricmc.net/' }
     }
