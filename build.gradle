@@ -13,6 +13,14 @@ ext.fabric_api_version = target.fabricApi
 ext.neoforge_version = target.neoForge
 ext.neoforge_version_range = "[${target.neoForge},${target.neoForgeUpper})"
 
+// Both loader smoke tests extract and launch the same native decoder. Keep
+// ordinary compilation parallel, but avoid competing native smoke tests in a
+// single Gradle invocation (especially during cold Windows executable scans).
+abstract class DecoderSmokeLease implements org.gradle.api.services.BuildService<org.gradle.api.services.BuildServiceParameters.None> {}
+def decoderSmokeLease = gradle.sharedServices.registerIfAbsent('mteDecoderSmokeLease', DecoderSmokeLease) {
+    maxParallelUsages = 1
+}
+
 subprojects {
     apply plugin: 'java'
     group = rootProject.maven_group
@@ -193,6 +201,7 @@ subprojects {
                 rootProject.file('decoder-publisher-check.tsv').absolutePath
     }
     tasks.register('bundledCodecTest', JavaExec) {
+        usesService decoderSmokeLease
         group = 'verification'
         description = 'Decode real MP3/MP4/MOV using only packaged FFmpeg'
         dependsOn tasks.named('musicChecksClasses')
