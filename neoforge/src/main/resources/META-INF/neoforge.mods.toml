@@ -5,7 +5,7 @@ license="${license}"
 modId="musictoastenhanced"
 version="${version}"
 displayName="Music Toast Enhanced"
-logoFile="assets/musictoastenhanced/icon.png"
+iconFile="assets/musictoastenhanced/icon.png"
 description="Vanilla music toast playback controls."
 [[mixins]]
 config="musictoastenhanced.mixins.json"
