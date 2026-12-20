@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class AbstractSoundInstanceMixin {
     @Shadow protected Sound sound;
 
-    @Inject(method = "resolve", at = @At("RETURN"))
+    @Inject(method = "getOrResolve", at = @At("RETURN"))
     private void musictoastenhanced$preferDifferentTrack(SoundManager manager,
             CallbackInfoReturnable<WeighedSoundEvents> cir) {
         sound = MusicSelection.select((SoundInstance) (Object) this, cir.getReturnValue(), sound);

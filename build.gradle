@@ -1,12 +1,12 @@
 plugins {
     id 'base'
 }
-// This branch intentionally targets only Minecraft 26.2.
-if (rootProject.minecraft_version.toString() != '26.2')
-    throw new GradleException('Supported Minecraft target: 26.2')
-ext.fabric_api_version = '0.161.2+26.2'
-ext.neoforge_version = '26.2.0.95'
-ext.neoforge_version_range = '[26.2.0.95,26.2.1)'
+// This branch intentionally targets only Minecraft 26.3.
+if (rootProject.minecraft_version.toString() != '26.3')
+    throw new GradleException('Supported Minecraft target: 26.3')
+ext.fabric_api_version = '0.170.0+26.3'
+ext.neoforge_version = '26.3.0.119'
+ext.neoforge_version_range = '[26.3.0.119,26.3.1)'
 
 // Keep native smoke tests serial without disabling parallel compilation.
 abstract class DecoderSmokeLease implements org.gradle.api.services.BuildService<org.gradle.api.services.BuildServiceParameters.None> {}
@@ -137,7 +137,7 @@ subprojects {
     }
     sourceSets.main.java.srcDir(rootProject.file('common/src/main/java'))
     sourceSets.main.resources.srcDir(rootProject.file('common/src/main/resources'))
-    // Minecraft 26.2 does not ship its patched FreeType native for Linux ARM64.
+    // Minecraft 26.3 does not ship its patched FreeType native for Linux ARM64.
     // On that CI runner exercise the exact dependency-free production sources
     // and loader-processed, hash-verified resources without resolving game natives.
     // Ordinary builds still compile and package the full mod on both loaders.

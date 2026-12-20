@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import io.github.pima95.musictoastenhanced.music.LocalTrackLibrary;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
-import net.minecraft.util.Util;
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import java.util.HashMap;
@@ -28,7 +28,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Resource-pack-style native lists backed exclusively by music preferences.
  * Reads local files without copying or registering audio resources. */
@@ -107,7 +107,7 @@ public final class MusicPacksScreen extends Screen {
         updateDelete();
 
         openFolder = addRenderableWidget(Button.builder(Component.translatable(KEY + ".open_tracks"), b -> {
-            try { Util.getPlatform().openPath(LocalTrackLibrary.directory(directory)); }
+            try { Blaze3D.openPath(LocalTrackLibrary.directory(directory)); }
             catch (java.io.IOException | RuntimeException e) {
                 MusicToastEnhanced.LOGGER.warn("Could not open tracks directory", e);
                 scanError = true;
@@ -245,8 +245,9 @@ public final class MusicPacksScreen extends Screen {
         if (minecraft == null || Boolean.getBoolean("musictoastenhanced.disablePackIcons")) return;
         // Read Mojang's original pack.png exactly as a resource-pack icon.
         // Do not downsample or reconstruct the image in PackIconImage.
-        try {
-            var supplier = minecraft.getVanillaPackResources().getRootResource("pack.png");
+        var vanillaPack = minecraft.getResourcePackRepository().getPack("vanilla");
+        try (var metadata = vanillaPack == null ? null : vanillaPack.openMetadata()) {
+            var supplier = metadata == null ? null : metadata.getRootResource("pack.png");
             if (supplier != null) try (var in = supplier.get()) {
                 NativeImage image = NativeImage.read(in);
                 DynamicTexture texture = null;
@@ -510,11 +511,11 @@ public final class MusicPacksScreen extends Screen {
 
         @Override public boolean keyPressed(KeyEvent event) {
             int key = event.key();
-            if (key == GLFW.GLFW_KEY_DELETE && registeredImports.contains(id)) {
+            if (key == InputConstants.KEY_DELETE && registeredImports.contains(id)) {
                 confirmDelete(id);
                 return true;
             }
-            if (key != GLFW.GLFW_KEY_ENTER && key != GLFW.GLFW_KEY_KP_ENTER && key != GLFW.GLFW_KEY_SPACE)
+            if (key != InputConstants.KEY_RETURN && key != InputConstants.KEY_NUMPADENTER && key != InputConstants.KEY_SPACE)
                 return false;
             transfer(id, enabled);
             return true;

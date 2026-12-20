@@ -7,7 +7,7 @@ import io.github.pima95.musictoastenhanced.music.MusicCommands;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,16 +27,19 @@ public abstract class DevelopmentMusicKeysMixin {
     private void musictoastenhanced$testControls(long window, int action, KeyEvent event, CallbackInfo ci) {
         if (!(minecraft.gui.screen() instanceof PauseScreen)) return;
         int key = event.key(), modifiers = event.modifiers();
-        if (window != minecraft.getWindow().handle() || (key != GLFW.GLFW_KEY_N && key != GLFW.GLFW_KEY_P && key != GLFW.GLFW_KEY_O)) return;
+        if (window != minecraft.getWindow().handle() || (key != InputConstants.KEY_N && key != InputConstants.KEY_P && key != InputConstants.KEY_O)) return;
         // Ignore lock-key flags; accept plain N or the original Ctrl+Alt+N chord.
-        int chord = modifiers & (GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL
-                | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER);
-        if (chord != 0 && chord != (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) return;
-        if (action == GLFW.GLFW_PRESS) {
-            if (key == GLFW.GLFW_KEY_N) {
+        int chord = modifiers & (InputConstants.MOD_SHIFT | InputConstants.MOD_CONTROL
+                | InputConstants.MOD_ALT | InputConstants.MOD_SUPER);
+        // SDL represents left/right modifier keys with separate bits.
+        if (chord != 0 && ((chord & (InputConstants.MOD_SHIFT | InputConstants.MOD_SUPER)) != 0
+                || (chord & InputConstants.MOD_CONTROL) == 0
+                || (chord & InputConstants.MOD_ALT) == 0)) return;
+        if (action == InputConstants.PRESS) {
+            if (key == InputConstants.KEY_N) {
                 MusicToastEnhanced.LOGGER.info("Music NEXT key detected: modifiers={}", modifiers);
                 MusicCommands.next(minecraft);
-            } else if (key == GLFW.GLFW_KEY_P) {
+            } else if (key == InputConstants.KEY_P) {
                 MusicToastEnhanced.LOGGER.info("Music PREVIOUS key detected: modifiers={}", modifiers);
                 MusicCommands.previous(minecraft);
             } else {
