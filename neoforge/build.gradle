@@ -18,7 +18,10 @@ neoForge {
 processResources {
     inputs.property 'version', project.version
     inputs.property 'license', rootProject.mod_license
+    inputs.property 'minecraft_version', rootProject.minecraft_version
+    inputs.property 'neoforge_version_range', rootProject.neoforge_version_range
     filesMatching('META-INF/neoforge.mods.toml') {
-        expand version: project.version, license: rootProject.mod_license
+        expand version: project.version, license: rootProject.mod_license,
+                minecraft_version: rootProject.minecraft_version, neoforge_version_range: rootProject.neoforge_version_range
     }
 }

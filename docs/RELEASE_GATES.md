@@ -1,6 +1,6 @@
 # Release hold — phases 8 through 11
 
-Maintainer decision, 2026-12-13: no public release, no public repository visibility change, no release tag/upload until every gate below is complete and the maintainer explicitly approves. Keep development version 0.6.0-dev. Feature freeze; corrective work only. This is a project policy, not an enforced GitHub permissions rule.
+Maintainer decision, 2026-12-13: no public release, no public repository visibility change, no release tag/upload until every gate below is complete and the maintainer explicitly approves. The maintainer selected version 1.0.0 and authorized porting on 2026-12-20. Feature freeze and public release hold remain in force. This is a project policy, not an enforced GitHub permissions rule.
 
 ## 8 — security
 - [x] Initial source review and threat register.
@@ -21,7 +21,8 @@ Maintainer decision, 2026-12-13: no public release, no public repository visibil
 - [ ] Verify decoder redistribution obligations and complete corresponding source, notices and provenance for each archive; reconcile the [third-party register](../THIRD_PARTY_NOTICES.md), inspect both final JARs and nested notices, verify durable source distribution and review asset provenance and patent obligations.
 - [ ] Verify exact JAR sizes, contents and hashes; platform upload limits.
 - [ ] Update README, changelog, platform descriptions and support/security reporting instructions.
-- [ ] Agree final version (1.0.0 proposed only); prepare private candidate artifacts, no release.
+- [x] Agree mod version (1.0.0).
+- [ ] Prepare private candidate artifacts, no release.
 
 ## 11 — porting
 - [ ] Agree exact Minecraft versions and loader/architecture matrix with maintainer.

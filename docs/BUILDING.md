@@ -12,7 +12,18 @@ On Linux/macOS, substitute `./gradlew` for `.\gradlew.bat`.
 
 The individual builds are `:fabric:build` and `:neoforge:build`; artifacts are in each module's `build/libs`. Import the root Gradle project in IntelliJ IDEA.
 
-Versions are pinned in gradle.properties for Minecraft 1.21.6. The common directory is a shared source set, not a standalone JAR. Phase 1 registers a passive MusicManager mixin. Both loader CI builds passed and the maintainer reports successful initial gameplay testing. Phase 2 is in development; no finished UI is available.
+The default Minecraft target is 1.21.7. Select 1.21.8 by appending `-Pminecraft_version=1.21.8` to any Gradle command. Both loader dependency versions are selected from the pinned target table in `build.gradle`. The common directory is a shared source set, not a standalone JAR.
+
+```powershell
+.\gradlew.bat clean build -Pminecraft_version=1.21.7
+.\gradlew.bat :fabric:runClient -Pminecraft_version=1.21.7
+.\gradlew.bat :neoforge:runClient -Pminecraft_version=1.21.7
+.\gradlew.bat clean build -Pminecraft_version=1.21.8
+.\gradlew.bat :fabric:runClient -Pminecraft_version=1.21.8
+.\gradlew.bat :neoforge:runClient -Pminecraft_version=1.21.8
+```
+
+Keep test worlds backed up and use separate game profiles; the development run directories are shared across targets. Copy the build artifacts before running another clean build. See [port validation](PORT_1.21.7-1.21.8.md).
 
 ## Phase 1 smoke test
 
@@ -24,7 +35,7 @@ The regular build runs dependency-free controller regression checks for each loa
 
 Launch either client with the commands above. Keep music volume above zero, wait for a background track, and inspect the console or the respective module's `run/logs/latest.log` for `Music STARTED`, `Music CHANGED`, and `Music ENDED`. Repeat after joining a world, returning to the menu, and reloading resources. Entries report the event, selected sound identifier and actual resource path. Idle periods and repeated ticks should not spam logs. Observe normal vanilla music and notifications; this build adds no buttons or audio actions. A music engine active state does not guarantee audible playback.
 
-The NeoForge 1.21.6 version is a beta. The project is licensed under Apache-2.0. Both loader metadata files use the shared mod_license property, and binary and source JARs include the root LICENSE.
+The NeoForge 1.21.7 dependency is a beta; 1.21.8 uses a stable dependency. The project is licensed under Apache-2.0. Both loader metadata files use the shared mod_license property, and binary and source JARs include the root LICENSE.
 
 ## Phase 2A smoke test — Next
 
