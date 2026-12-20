@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.mixin;
 
+import net.minecraft.client.input.KeyEvent;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
 import io.github.pima95.musictoastenhanced.music.MusicCommands;
 import net.minecraft.client.KeyboardHandler;
@@ -23,9 +24,9 @@ public abstract class DevelopmentMusicKeysMixin {
     @Shadow @Final private Minecraft minecraft;
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
-    private void musictoastenhanced$testControls(long window, int key, int scancode,
-                                           int action, int modifiers, CallbackInfo ci) {
+    private void musictoastenhanced$testControls(long window, int action, KeyEvent event, CallbackInfo ci) {
         if (!(minecraft.screen instanceof PauseScreen)) return;
+        int key = event.key(), modifiers = event.modifiers();
         if (window != minecraft.getWindow().getWindow() || (key != GLFW.GLFW_KEY_N && key != GLFW.GLFW_KEY_P && key != GLFW.GLFW_KEY_O)) return;
         // Ignore lock-key flags; accept plain N or the original Ctrl+Alt+N chord.
         int chord = modifiers & (GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL

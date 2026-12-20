@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.MouseButtonEvent;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -283,7 +285,7 @@ public final class ToastColorScreen extends Screen {
             this.color = color;
             setTooltip(Tooltip.create(getMessage().copy().append(" " + AccentPalette.hex(color))));
         }
-        @Override public void onPress() { setRgb(color); }
+        @Override public void onPress(InputWithModifiers input) { setRgb(color); }
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
         @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
@@ -304,7 +306,7 @@ public final class ToastColorScreen extends Screen {
             setTooltip(next == null ? null : Tooltip.create(Component.translatable(
                     "options.musictoastenhanced.color.saved", AccentPalette.hex(next))));
         }
-        @Override public void onPress() { if (color != null) setRgb(color); }
+        @Override public void onPress(InputWithModifiers input) { if (color != null) setRgb(color); }
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
         @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY();
@@ -343,8 +345,8 @@ public final class ToastColorScreen extends Screen {
             setHsv(hue, (float)Math.clamp((x - getX()) / Math.max(1, getWidth() - 1), 0.0, 1.0),
                     1 - (float)Math.clamp((y - getY()) / Math.max(1, getHeight() - 1), 0.0, 1.0));
         }
-        @Override public void onClick(double x, double y) { select(x, y); }
-        @Override protected void onDrag(double x, double y, double dx, double dy) { select(x, y); }
+        @Override public void onClick(MouseButtonEvent event, boolean doubleClick) { select(event.x(), event.y()); }
+        @Override protected void onDrag(MouseButtonEvent event, double dx, double dy) { select(event.x(), event.y()); }
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
         @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
             // Column gradients avoid hundreds of separate tiny rectangles.
@@ -357,8 +359,8 @@ public final class ToastColorScreen extends Screen {
             }
             int cx = Math.clamp(x + Math.round(saturation * (w - 1)), x + 2, x + w - 3);
             int cy = Math.clamp(y + Math.round((1 - brightness) * (h - 1)), y + 2, y + h - 3);
-            g.renderOutline(cx - 2, cy - 2, 5, 5, 0xFF000000);
-            g.renderOutline(cx - 1, cy - 1, 3, 3, 0xFFFFFFFF);
+            g.submitOutline(cx - 2, cy - 2, 5, 5, 0xFF000000);
+            g.submitOutline(cx - 1, cy - 1, 3, 3, 0xFFFFFFFF);
         }
     }
 }

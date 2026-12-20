@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Screen.class)
 public abstract class InventoryRenderMixin {
-    @Inject(method = "renderWithTooltip", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphics;renderDeferredTooltip()V"))
+    @Inject(method = "renderWithTooltipAndSubtitles", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphics;renderDeferredElements()V"))
     private void musictoastenhanced$inventory(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         InventoryToastOverlay.render((Screen)(Object)this, graphics, mouseX, mouseY, delta);
     }

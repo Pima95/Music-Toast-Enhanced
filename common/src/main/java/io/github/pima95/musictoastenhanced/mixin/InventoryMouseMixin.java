@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.mixin;
 
+import net.minecraft.client.input.MouseButtonEvent;
 import io.github.pima95.musictoastenhanced.gui.InventoryToastOverlay;
 import io.github.pima95.musictoastenhanced.gui.HudToastOverlay;
 import net.minecraft.client.MouseHandler;
@@ -26,26 +27,26 @@ public abstract class InventoryMouseMixin {
         musictoastenhanced$foldPress = screen;
         return true;
     }
-    @Redirect(method = "onPress", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/screens/Screen;mouseClicked(DDI)Z"))
-    private boolean musictoastenhanced$click(Screen screen, double x, double y, int button) {
-        if (button == 0) musictoastenhanced$foldPress = null;
-        return musictoastenhanced$pauseFold(screen, x, y, button) || HudToastOverlay.click(screen, x, y, button) || InventoryToastOverlay.click(screen, x, y, button) || screen.mouseClicked(x, y, button);
+    @Redirect(method = "onButton", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/screens/Screen;mouseClicked(Lnet/minecraft/client/input/MouseButtonEvent;Z)Z"))
+    private boolean musictoastenhanced$click(Screen screen, MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0) musictoastenhanced$foldPress = null;
+        return musictoastenhanced$pauseFold(screen, event.x(), event.y(), event.button()) || HudToastOverlay.click(screen, event, doubleClick) || InventoryToastOverlay.click(screen, event, doubleClick) || screen.mouseClicked(event, doubleClick);
     }
-    @Redirect(method = "onPress", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/screens/Screen;mouseReleased(DDI)Z"))
-    private boolean musictoastenhanced$release(Screen screen, double x, double y, int button) {
-        if (button == 0 && musictoastenhanced$foldPress != null) {
+    @Redirect(method = "onButton", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/screens/Screen;mouseReleased(Lnet/minecraft/client/input/MouseButtonEvent;)Z"))
+    private boolean musictoastenhanced$release(Screen screen, MouseButtonEvent event) {
+        if (event.button() == 0 && musictoastenhanced$foldPress != null) {
             boolean owned = musictoastenhanced$foldPress == screen;
             musictoastenhanced$foldPress = null;
             if (owned) return true;
         }
-        return HudToastOverlay.release(screen, x, y, button) || InventoryToastOverlay.release(screen, x, y, button) || screen.mouseReleased(x, y, button);
+        return HudToastOverlay.release(screen, event) || InventoryToastOverlay.release(screen, event) || screen.mouseReleased(event);
     }
     @Redirect(method = "handleAccumulatedMovement", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/screens/Screen;mouseDragged(DDIDD)Z"))
-    private boolean musictoastenhanced$drag(Screen screen, double x, double y, int button, double dx, double dy) {
-        if (button == 0 && musictoastenhanced$foldPress == screen) return true;
-        return HudToastOverlay.drag(screen, x, y, button, dx, dy) || InventoryToastOverlay.drag(screen, x, y, button, dx, dy) || screen.mouseDragged(x, y, button, dx, dy);
+            target = "Lnet/minecraft/client/gui/screens/Screen;mouseDragged(Lnet/minecraft/client/input/MouseButtonEvent;DD)Z"))
+    private boolean musictoastenhanced$drag(Screen screen, MouseButtonEvent event, double dx, double dy) {
+        if (event.button() == 0 && musictoastenhanced$foldPress == screen) return true;
+        return HudToastOverlay.drag(screen, event, dx, dy) || InventoryToastOverlay.drag(screen, event, dx, dy) || screen.mouseDragged(event, dx, dy);
     }
 }
