@@ -5,7 +5,7 @@ plugins {
 // exact game/loader dependencies rather than assuming binary compatibility.
 def targets = [
     '1.21.9': [fabricApi: '0.134.1+1.21.9', neoForge: '21.9.16-beta', neoForgeUpper: '21.10'],
-    '1.21.10': [fabricApi: '0.134.1+1.21.10', neoForge: '21.10.63', neoForgeUpper: '21.11']
+    '1.21.10': [fabricApi: '0.134.1+1.21.10', neoForge: '21.10.64', neoForgeUpper: '21.11']
 ]
 def target = targets[rootProject.minecraft_version]
 if (target == null) throw new GradleException('Supported Minecraft targets: 1.21.9, 1.21.10')

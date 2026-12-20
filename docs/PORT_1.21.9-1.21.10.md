@@ -5,7 +5,7 @@ Base: `3fc54e48539f00e476662a21dd5c706856ee6b59`. Maintainer confirmed 1.21.7 an
 | Minecraft | Fabric Loader | Fabric API | NeoForge |
 |---|---|---|---|
 | 1.21.9 (default) | 0.17.2 | 0.134.1+1.21.9 | 21.9.16-beta |
-| 1.21.10 | 0.17.2 | 0.134.1+1.21.10 | 21.10.63 |
+| 1.21.10 | 0.17.2 | 0.134.1+1.21.10 | 21.10.64 |
 
 Fabric Loom 1.11.8; shared sources with exact-version JAR variants. [Fabric migration notes](https://fabricmc.net/2025/09/23/1219.html), [NeoForge 1.21.9 primer](https://docs.neoforged.net/primer/docs/1.21.9/), [1.21.10 primer](https://docs.neoforged.net/primer/docs/1.21.10/).
 
@@ -22,3 +22,5 @@ Run `./gradlew :fabric:runClient` or `./gradlew :neoforge:runClient` for 1.21.9.
 - [ ] Local WAV/OGG, MP3 conversion, HTTPS authorized import, resource reload, clean exit.
 
 No release authorized.
+
+Initial CI detected the renamed `Window.handle()` accessor and a binary-patch checksum mismatch in NeoForge 21.10.63. Corrected the accessor and pinned 21.10.64, whose upstream changelog fixes the joined-patch base. No checksum checks disabled.

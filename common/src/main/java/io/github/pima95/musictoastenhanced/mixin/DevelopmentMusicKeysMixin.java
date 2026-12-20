@@ -27,7 +27,7 @@ public abstract class DevelopmentMusicKeysMixin {
     private void musictoastenhanced$testControls(long window, int action, KeyEvent event, CallbackInfo ci) {
         if (!(minecraft.screen instanceof PauseScreen)) return;
         int key = event.key(), modifiers = event.modifiers();
-        if (window != minecraft.getWindow().getWindow() || (key != GLFW.GLFW_KEY_N && key != GLFW.GLFW_KEY_P && key != GLFW.GLFW_KEY_O)) return;
+        if (window != minecraft.getWindow().handle() || (key != GLFW.GLFW_KEY_N && key != GLFW.GLFW_KEY_P && key != GLFW.GLFW_KEY_O)) return;
         // Ignore lock-key flags; accept plain N or the original Ctrl+Alt+N chord.
         int chord = modifiers & (GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL
                 | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER);
