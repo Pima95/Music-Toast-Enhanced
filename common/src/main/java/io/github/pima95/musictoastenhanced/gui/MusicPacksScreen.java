@@ -211,7 +211,7 @@ public final class MusicPacksScreen extends Screen {
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         boolean result = super.mouseClicked(event, doubleClick);
         // Screen assigns focus after the click callback, so clear it here, not in onPress.
-        if (event.button() == 0 && (getFocused() == openFolder || getFocused() == refreshButton || getFocused() == addUrlButton || getFocused() == deleteButton)) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && (getFocused() == openFolder || getFocused() == refreshButton || getFocused() == addUrlButton || getFocused() == deleteButton)) {
             setFocused(null);
         }
         return result;
@@ -495,7 +495,7 @@ public final class MusicPacksScreen extends Screen {
 
         @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
             double x = event.x(), y = event.y();
-            if (event.button() != 0) return false;
+            if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
             boolean overIcon = x >= iconX && x < iconX + 32 && y >= iconY && y < iconY + 32;
             if (!overIcon) {
                 deleteTarget = id;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.function.Consumer;
@@ -44,7 +45,7 @@ public final class MusicToastControls {
         double x = event.x(), y = event.y();
         int button = event.button();
         if (clickFold(x, y, button)) return true;
-        if (layout == null || button != 0 || !layout.contains(x, y)
+        if (layout == null || button != InputConstants.MOUSE_BUTTON_LEFT || !layout.contains(x, y)
                 || (foldFrame != null && !foldFrame.expanded())) return false;
         if (captured != null) cancelCapture();
         if (seekBar.mouseClicked(event, doubleClick)) captured = seekBar;
@@ -52,13 +53,24 @@ public final class MusicToastControls {
         if (captured != null) { captured.setFocused(true); return true; }
         return false;
     }
+    // In 26.3 the native container dispatches only to its first hovered child.
+    // The full-width pause title can therefore mask our independently rendered widgets.
+    // Give the toast first refusal, while leaving other clicks and keyboard navigation native.
+    public boolean clickPause(PauseScreen screen, MouseButtonEvent event, boolean doubleClick) {
+        if (!click(event, doubleClick)) return false;
+        screen.setFocused(null);
+        screen.setDragging(false);
+        if (captured != null) captured.setFocused(true);
+        return true;
+    }
+
     public boolean drag(MouseButtonEvent event, double dx, double dy) {
-        if (captured == null || event.button() != 0) return false;
+        if (captured == null || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         if (captured.visible && captured.active) captured.mouseDragged(event, dx, dy);
         return true;
     }
     public boolean release(MouseButtonEvent event) {
-        if (captured == null || event.button() != 0) return false;
+        if (captured == null || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         if (captured.visible && captured.active) captured.mouseReleased(event);
         cancelCapture();
         return true;
@@ -68,7 +80,7 @@ public final class MusicToastControls {
         captured = null;
         seekBar.cancelDrag();
     }
-    public void suspendInventory() { hide(); seekBar.cancelDrag(); lastInventoryLayout = null; lastInventoryBounds = null; }
+    public void suspendInventory() { hide(); cancelCapture(); lastInventoryLayout = null; lastInventoryBounds = null; }
     private String lastTitle;
     private long titleSince;
     private final MusicProgressTracker progress = new MusicProgressTracker();
@@ -196,7 +208,7 @@ public final class MusicToastControls {
         return foldFrame;
     }
     public boolean clickFold(double x, double y, int button) {
-        if (button != 0 || foldFrame == null || !foldFrame.toggleAt(x, y)) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || foldFrame == null || !foldFrame.toggleAt(x, y)) return false;
         fold.toggle();
         cancelCapture();
         hideWidgets();

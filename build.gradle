@@ -219,6 +219,26 @@ subprojects {
         systemProperty 'java.awt.headless', 'true'
     }
     tasks.named('check') { dependsOn tasks.named('toastSpriteTest') }
+    // SDL mouse buttons are one-based in 26.3. Guard against reintroducing
+    // GLFW numeric button checks in the shared input handlers.
+    def pointerSources = rootProject.fileTree('common/src/main/java') {
+        include '**/gui/**/*.java', '**/mixin/**/*.java'
+    }
+    tasks.register('verifyMouseButtonConstants') {
+        group = 'verification'
+        description = 'Reject numeric mouse button comparisons in shared client input'
+        inputs.files(pointerSources)
+        doLast {
+            pointerSources.each { source ->
+                source.readLines('UTF-8').eachWithIndex { line, number ->
+                    if (line =~ /\b(?:button\(\)|button|mouseButton)\s*(?:==|!=)\s*\d+\b/)
+                        throw new GradleException("Use InputConstants.MOUSE_BUTTON_* at ${source.name}:${number + 1}")
+                }
+            }
+        }
+    }
+    tasks.named('check') { dependsOn tasks.named('verifyMouseButtonConstants') }
+
     // Explicit audit of capabilities of the verified bundled executable on the actual host.
     tasks.register('decoderCapabilities', JavaExec) {
         group = 'verification'

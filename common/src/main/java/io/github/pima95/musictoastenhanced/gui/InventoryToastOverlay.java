@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -119,7 +120,8 @@ public final class InventoryToastOverlay {
     }
 
     public static boolean click(Screen screen, MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (ownsPress && controls != null) controls.cancelCapture();
         ownsPress = false;
         Minecraft client = Minecraft.getInstance();
         if (screen != owner || controls == null || !enabled(client, screen)
@@ -130,7 +132,7 @@ public final class InventoryToastOverlay {
         return ownsPress;
     }
     public static boolean drag(Screen screen, MouseButtonEvent event, double dx, double dy) {
-        if (!ownsPress || event.button() != 0) return false;
+        if (!ownsPress || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         if (screen == owner && controls != null && enabled(Minecraft.getInstance(), screen)
                 && !itemGesture(Minecraft.getInstance(), (AbstractContainerScreen<?>)screen)) {
             controls.drag(event, dx, dy);
@@ -138,7 +140,7 @@ public final class InventoryToastOverlay {
         return true;
     }
     public static boolean release(Screen screen, MouseButtonEvent event) {
-        if (!ownsPress || event.button() != 0) return false;
+        if (!ownsPress || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         ownsPress = false;
         if (screen == owner && controls != null) {
             if (enabled(Minecraft.getInstance(), screen)

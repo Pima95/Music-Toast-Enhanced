@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
 import io.github.pima95.musictoastenhanced.mixin.MusicManagerAccessor;
@@ -83,7 +84,8 @@ public final class HudToastOverlay {
                 && visible != null && screen.width == frameWidth && screen.height == frameHeight;
     }
     public static boolean click(Screen screen, MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (pressOwner != null && controls != null) controls.cancelCapture();
         pressOwner = null;
         if (!acceptsInput(screen)) return false;
         if (!controls.click(event, doubleClick)) return false;
@@ -91,12 +93,12 @@ public final class HudToastOverlay {
         return true;
     }
     public static boolean drag(Screen screen, MouseButtonEvent event, double dx, double dy) {
-        if (event.button() != 0 || pressOwner != screen) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || pressOwner != screen) return false;
         if (acceptsInput(screen)) controls.drag(event, dx, dy);
         return true;
     }
     public static boolean release(Screen screen, MouseButtonEvent event) {
-        if (event.button() != 0 || pressOwner == null) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || pressOwner == null) return false;
         boolean owned = pressOwner == screen;
         pressOwner = null;
         if (controls != null) {
