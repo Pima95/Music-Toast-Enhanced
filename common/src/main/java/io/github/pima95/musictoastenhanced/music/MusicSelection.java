@@ -7,7 +7,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 
 /** Client-thread recency tracking; only explicit music commands change resolution. */
@@ -58,7 +58,7 @@ public final class MusicSelection {
     /** Resolve an exact historical resource against the current event before stopping music.
      * Bounded sampling handles weighted and nested events without caching stale sound objects.
      */
-    static Sound findHistorical(SoundManager manager, ResourceLocation eventId, MusicTrack target) {
+    static Sound findHistorical(SoundManager manager, Identifier eventId, MusicTrack target) {
         if (LocalPlayback.HISTORY_EVENT.equals(target.eventId())) return LocalPlayback.historical(target);
         WeighedSoundEvents event = manager.getSoundEvent(eventId);
         if (event == null || event.getWeight() <= 0) return null;

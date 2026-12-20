@@ -25,7 +25,7 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
 
     @Override
     protected void addOptions() {
-        list.addBig(options.showNowPlayingToast());
+        list.addBig(options.musicToast());
         if (minecraft == null) return;
         Path directory = minecraft.gameDirectory.toPath();
         var prefs = ToastPreferences.get(directory);

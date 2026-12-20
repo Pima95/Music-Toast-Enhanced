@@ -13,7 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import io.github.pima95.musictoastenhanced.gui.SeekMath;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** GUI-owned tracker. Metadata I/O runs off the render thread; AL reads run on the audio executor. */
 public final class MusicProgressTracker {
@@ -32,7 +32,7 @@ public final class MusicProgressTracker {
     }
     private record Position(ChannelAccess.ChannelHandle handle, double seconds) {}
     private static final AtomicLong RESOURCE_EPOCH = new AtomicLong();
-    private final LinkedHashMap<ResourceLocation, CompletableFuture<Double>> durations = new LinkedHashMap<>();
+    private final LinkedHashMap<Identifier, CompletableFuture<Double>> durations = new LinkedHashMap<>();
     private long epoch = -1;
     private long lastProbe;
     private ChannelAccess.ChannelHandle lastHandle;
@@ -55,7 +55,7 @@ public final class MusicProgressTracker {
             position = null;
             return new Progress(Double.NaN, Double.NaN, null, null);
         }
-        ResourceLocation path = instance.getSound().getPath();
+        Identifier path = instance.getSound().getPath();
         var future = durations.get(path);
         if (future == null) {
             var local = LocalPlayback.track(path);

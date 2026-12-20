@@ -15,7 +15,7 @@
     "musictoastenhanced.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.17.2",
+    "fabricloader": ">=0.18.6",
     "minecraft": "${minecraft_version}",
     "java": ">=21",
     "fabric-api": "*"

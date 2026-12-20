@@ -6,8 +6,8 @@ import io.github.pima95.musictoastenhanced.mixin.MusicManagerAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.client.sounds.MusicInfo;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.Music;
 import net.minecraft.client.sounds.MusicManager;
 import net.minecraft.sounds.SoundSource;
 
@@ -21,14 +21,14 @@ public final class MusicCommands {
                 .get(minecraft.gameDirectory.toPath()).minecraftPackEnabled();
     }
 
-    private static MusicInfo context(Minecraft minecraft) {
+    private static Music context(Minecraft minecraft) {
         if (!minecraftPackEnabled(minecraft) && !LocalPlayback.available()) return null;
         if (minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0.0F) return null;
-        MusicInfo info = LocalPlayback.context(minecraft, minecraft.getSituationalMusic(), managed(minecraft.getMusicManager()));
-        return info != null && info.music() != null && info.volume() > 0.0F ? info : null;
+        Music info = LocalPlayback.context(minecraft, minecraft.getSituationalMusic(), managed(minecraft.getMusicManager()));
+        return info != null && (LocalPlayback.available() || minecraft.getMusicVolume() > 0.0F) ? info : null;
     }
 
-    private static java.util.function.Predicate<MusicTrack> allowed(Minecraft client, MusicInfo info) {
+    private static java.util.function.Predicate<MusicTrack> allowed(Minecraft client, Music info) {
         String event = event(info).toString();
         boolean nativeEligible = !LocalPlayback.available() ? minecraftPackEnabled(client)
                 : LocalPlayback.nativeEligible(client, client.getSituationalMusic());
@@ -37,8 +37,8 @@ public final class MusicCommands {
                 : nativeEligible && track.eventId().equals(event);
     }
 
-    private static ResourceLocation event(MusicInfo info) {
-        return info.music().event().value().location();
+    private static Identifier event(Music info) {
+        return info.sound().value().location();
     }
 
     private static SoundInstance managed(MusicManager manager) {
@@ -46,7 +46,7 @@ public final class MusicCommands {
     }
 
     public static void next(Minecraft minecraft) {
-        MusicInfo info = context(minecraft);
+        Music info = context(minecraft);
         if (info == null) return;
         MusicManager manager = minecraft.getMusicManager();
         MusicController controller = MusicController.getInstance();
@@ -64,7 +64,7 @@ public final class MusicCommands {
     }
 
     public static void previous(Minecraft minecraft) {
-        MusicInfo info = context(minecraft);
+        Music info = context(minecraft);
         if (info == null) return;
         MusicController controller = MusicController.getInstance();
         controller.reconcileReplay(managed(minecraft.getMusicManager()));
@@ -85,14 +85,14 @@ public final class MusicCommands {
         MusicController controller = MusicController.getInstance();
         if (!controller.isObserved(ended) || controller.hasPendingReplay()
                 || minecraft.getSoundManager().isActive(ended)) return false;
-        MusicInfo info = context(minecraft);
+        Music info = context(minecraft);
         if (info == null || (LocalPlayback.track(ended) == null && !event(info).equals(ended.getLocation()))) return false;
         var target = controller.forwardTarget(allowed(minecraft, info));
         return target != null && replay(minecraft, info, target, "AUTO_FORWARD");
     }
 
-    private static boolean replay(Minecraft minecraft, MusicInfo info, MusicNavigation.Target target, String action) {
-        ResourceLocation eventId = event(info);
+    private static boolean replay(Minecraft minecraft, Music info, MusicNavigation.Target target, String action) {
+        Identifier eventId = event(info);
         Sound sound = MusicSelection.findHistorical(minecraft.getSoundManager(), eventId, target.track());
         if (sound == null) {
             MusicToastEnhanced.LOGGER.info("Music {} ignored: historical resource not resolved: {}", action, target.track().soundId());
@@ -115,7 +115,7 @@ public final class MusicCommands {
 
     /** Read-only snapshot for the native widgets; no audio operation is dispatched here. */
     public static ControlState controls(Minecraft minecraft) {
-        MusicInfo info = context(minecraft);
+        Music info = context(minecraft);
         MusicController controller = MusicController.getInstance();
         SoundInstance instance = managed(minecraft.getMusicManager());
         boolean pending = controller.hasPendingReplay();

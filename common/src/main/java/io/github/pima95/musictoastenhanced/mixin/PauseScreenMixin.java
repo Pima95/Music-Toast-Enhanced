@@ -46,7 +46,7 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
     private void musictoastenhanced$renderPauseToast(GuiGraphics graphics, Font font) {
         musictoastenhanced$renderedToast = true;
         var controls = musictoastenhanced$controls;
-        if (minecraft != null && (!minecraft.options.showNowPlayingToast().get()
+        if (minecraft != null && (!minecraft.options.musicToast().get().renderInPauseScreen()
                 || minecraft.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0)) {
             if (controls != null) controls.suspendInventory();
             return;
@@ -68,7 +68,7 @@ public abstract class PauseScreenMixin extends Screen implements MusicToastHost 
     @Inject(method = "render", at = @At("RETURN"))
     private void musictoastenhanced$renderIdleToast(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (musictoastenhanced$renderedToast || musictoastenhanced$controls == null || minecraft == null
-                || minecraft.player == null || !minecraft.options.showNowPlayingToast().get()
+                || minecraft.player == null || !minecraft.options.musicToast().get().renderInPauseScreen()
                 || minecraft.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0) return;
         // The shared fixed renderer already scopes its own identity matrix.
         musictoastenhanced$renderPauseToast(graphics, font);

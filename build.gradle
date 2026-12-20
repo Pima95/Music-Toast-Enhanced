@@ -1,17 +1,12 @@
 plugins {
     id 'base'
 }
-// Keep both Minecraft patch versions in one source branch. Compile against the
-// exact game/loader dependencies rather than assuming binary compatibility.
-def targets = [
-    '1.21.9': [fabricApi: '0.134.1+1.21.9', neoForge: '21.9.16-beta', neoForgeUpper: '21.10'],
-    '1.21.10': [fabricApi: '0.134.1+1.21.10', neoForge: '21.10.64', neoForgeUpper: '21.11']
-]
-def target = targets[rootProject.minecraft_version]
-if (target == null) throw new GradleException('Supported Minecraft targets: 1.21.9, 1.21.10')
-ext.fabric_api_version = target.fabricApi
-ext.neoforge_version = target.neoForge
-ext.neoforge_version_range = "[${target.neoForge},${target.neoForgeUpper})"
+// This branch builds only Minecraft 1.21.11.
+if (rootProject.minecraft_version != '1.21.11')
+    throw new GradleException('Supported Minecraft target: 1.21.11')
+ext.fabric_api_version = '0.141.7+1.21.11'
+ext.neoforge_version = '21.11.48'
+ext.neoforge_version_range = '[21.11.48,21.12)'
 
 subprojects {
     apply plugin: 'java'

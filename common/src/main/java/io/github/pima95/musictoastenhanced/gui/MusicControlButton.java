@@ -13,14 +13,14 @@ import net.minecraft.network.chat.Component;
 final class MusicControlButton extends AbstractButton {
     enum Kind { PREVIOUS, PLAY_PAUSE, NEXT }
     // Fixed sprites stitched into the GUI atlas on resource reload, not per frame.
-    private static final net.minecraft.resources.ResourceLocation[][] GLYPHS = {
+    private static final net.minecraft.resources.Identifier[][] GLYPHS = {
         {sprite("previous"), sprite("previous_disabled")},
         {sprite("play"), sprite("play_disabled")},
         {sprite("pause"), sprite("pause_disabled")},
         {sprite("next"), sprite("next_disabled")}
     };
-    private static net.minecraft.resources.ResourceLocation sprite(String name) {
-        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("musictoastenhanced", "toast/" + name);
+    private static net.minecraft.resources.Identifier sprite(String name) {
+        return net.minecraft.resources.Identifier.fromNamespaceAndPath("musictoastenhanced", "toast/" + name);
     }
     private final Kind kind;
     private final Runnable action;

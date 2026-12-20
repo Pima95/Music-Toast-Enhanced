@@ -17,7 +17,7 @@ import net.minecraft.client.gui.components.toasts.NowPlayingToast;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -29,11 +29,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Enhanced static panels, with a separate guard against duplicate inventory notifications. */
 @Mixin(NowPlayingToast.class)
 public abstract class NowPlayingToastMixin {
-    @Shadow @Final private static ResourceLocation NOW_PLAYING_BACKGROUND_SPRITE;
-    @Shadow @Final private static ResourceLocation MUSIC_NOTES_SPRITE;
+    @Shadow @Final private static Identifier NOW_PLAYING_BACKGROUND_SPRITE;
+    @Shadow @Final private static Identifier MUSIC_NOTES_SPRITE;
     @Shadow @Final private static int TEXT_COLOR;
     @Shadow private static int musicNoteColor;
-    @Shadow private static String currentSong;
     @Shadow private static Component getNowPlayingString(String key) { throw new AssertionError(); }
 
     // The instance render belongs to the temporary vanilla notification. The
@@ -41,14 +40,14 @@ public abstract class NowPlayingToastMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void musictoastenhanced$hideDuplicateInventoryToast(GuiGraphics graphics, Font font, long time, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
-        if (!musictoastenhanced$visible(client)) { ci.cancel(); return; }
+        if (!client.options.musicToast().get().renderToast() || !musictoastenhanced$visible(client)) { ci.cancel(); return; }
         if (io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST) return;
         if (InventoryToastOverlay.replacesTransientToast(client)
                 || HudToastOverlay.replacesTransientToast(client)) ci.cancel();
     }
 
     @Unique private static boolean musictoastenhanced$visible(Minecraft client) {
-        return client.options.showNowPlayingToast().get()
+        return client.options.musicToast().get().renderInPauseScreen()
                 && client.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) > 0;
     }
 
@@ -99,6 +98,7 @@ public abstract class NowPlayingToastMixin {
             if (controls == null || !controls.renderingPauseToast()) return;
         }
 
+        String currentSong = client.getMusicManager().getCurrentMusicTranslationKey();
         var instance = ((MusicManagerAccessor) client.getMusicManager()).musictoastenhanced$getCurrentMusic();
         boolean idle = instance == null || !client.getSoundManager().isActive(instance);
         Component title = idle ? Component.translatable("gui.musictoastenhanced.idle")

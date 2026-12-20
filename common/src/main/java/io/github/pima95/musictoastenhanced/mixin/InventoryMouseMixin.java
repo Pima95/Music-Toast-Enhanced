@@ -20,7 +20,7 @@ public abstract class InventoryMouseMixin {
     @Unique private boolean musictoastenhanced$pauseFold(Screen screen, double x, double y, int button) {
         var client = Minecraft.getInstance();
         if (button != 0 || client.screen != screen || !(screen instanceof PauseScreen pause)
-                || !pause.showsPauseMenu() || !client.options.showNowPlayingToast().get()
+                || !pause.showsPauseMenu() || !client.options.musicToast().get().renderInPauseScreen()
                 || client.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0) return false;
         var controls = ((MusicToastHost) screen).musictoastenhanced$controls();
         if (controls == null || !controls.clickFold(x, y, button)) return false;

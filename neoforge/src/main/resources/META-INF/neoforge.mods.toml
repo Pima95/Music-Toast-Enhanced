@@ -9,7 +9,6 @@ logoFile="assets/musictoastenhanced/icon.png"
 description="Vanilla music toast playback controls."
 [[mixins]]
 config="musictoastenhanced.mixins.json"
-${mod_list_compat_mixins}
 [[dependencies.musictoastenhanced]]
 modId="neoforge"
 type="required"

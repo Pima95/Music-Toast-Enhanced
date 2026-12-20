@@ -214,12 +214,12 @@ public final class MusicToastControls {
         return foldFrame != null && !foldFrame.right() && layout.size() != ToastPreferences.Size.SMALL
                 && foldFrame.hovered(mouseX, mouseY) ? 14 : 0;
     }
-    private static final net.minecraft.resources.ResourceLocation[][] FOLD_SPRITES = {
+    private static final net.minecraft.resources.Identifier[][] FOLD_SPRITES = {
         {foldSprite("small_left"), foldSprite("small_right")},
         {foldSprite("large_left"), foldSprite("large_right")}
     };
-    private static net.minecraft.resources.ResourceLocation foldSprite(String name) {
-        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("musictoastenhanced", "toast/fold_" + name);
+    private static net.minecraft.resources.Identifier foldSprite(String name) {
+        return net.minecraft.resources.Identifier.fromNamespaceAndPath("musictoastenhanced", "toast/fold_" + name);
     }
     public void drawFoldArrow(GuiGraphics g) {
         if (foldFrame == null || !foldFrame.arrowFits() || !foldFrame.hovered(mouseX, mouseY)) return;

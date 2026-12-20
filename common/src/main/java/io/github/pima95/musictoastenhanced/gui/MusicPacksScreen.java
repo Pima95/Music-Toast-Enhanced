@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import io.github.pima95.musictoastenhanced.music.LocalTrackLibrary;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import java.util.HashMap;
@@ -25,7 +25,7 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 import io.github.pima95.musictoastenhanced.music.ImportedMedia;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
@@ -34,17 +34,17 @@ import org.lwjgl.glfw.GLFW;
  * Reads local files without copying or registering audio resources. */
 public final class MusicPacksScreen extends Screen {
     private static final String KEY = "options.musictoastenhanced.packs";
-    private static final ResourceLocation SELECT = sprite("select");
-    private static final ResourceLocation SELECT_HIGHLIGHTED = sprite("select_highlighted");
-    private static final ResourceLocation UNSELECT = sprite("unselect");
-    private static final ResourceLocation UNSELECT_HIGHLIGHTED = sprite("unselect_highlighted");
-    private static final ResourceLocation MOVE_UP = sprite("move_up");
-    private static final ResourceLocation MOVE_DOWN = sprite("move_down");
-    private static final ResourceLocation MOVE_UP_HIGHLIGHTED = sprite("move_up_highlighted");
-    private static final ResourceLocation MOVE_DOWN_HIGHLIGHTED = sprite("move_down_highlighted");
+    private static final Identifier SELECT = sprite("select");
+    private static final Identifier SELECT_HIGHLIGHTED = sprite("select_highlighted");
+    private static final Identifier UNSELECT = sprite("unselect");
+    private static final Identifier UNSELECT_HIGHLIGHTED = sprite("unselect_highlighted");
+    private static final Identifier MOVE_UP = sprite("move_up");
+    private static final Identifier MOVE_DOWN = sprite("move_down");
+    private static final Identifier MOVE_UP_HIGHLIGHTED = sprite("move_up_highlighted");
+    private static final Identifier MOVE_DOWN_HIGHLIGHTED = sprite("move_down_highlighted");
 
-    private static ResourceLocation sprite(String name) {
-        return ResourceLocation.withDefaultNamespace("transferable_list/" + name);
+    private static Identifier sprite(String name) {
+        return Identifier.withDefaultNamespace("transferable_list/" + name);
     }
     private static final ItemStack ICON = new ItemStack(Items.MUSIC_DISC_CAT);
     private final Screen parent;
@@ -53,7 +53,7 @@ public final class MusicPacksScreen extends Screen {
     private final LinkedHashMap<String, LocalTrackLibrary.Pack> catalog = new LinkedHashMap<>();
     private boolean scanError;
     private static final AtomicLong ICON_SEQUENCE = new AtomicLong();
-    private final Map<String, ResourceLocation> icons = new HashMap<>();
+    private final Map<String, Identifier> icons = new HashMap<>();
     private int vanillaIconWidth = 32, vanillaIconHeight = 32;
     private PackList available, selected;
     private Button openFolder, refreshButton, addUrlButton, deleteButton;
@@ -253,7 +253,7 @@ public final class MusicPacksScreen extends Screen {
                 try {
                     vanillaIconWidth = image.getWidth();
                     vanillaIconHeight = image.getHeight();
-                    var id = ResourceLocation.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID,
+                    var id = Identifier.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID,
                             "vanilla_pack_icon/" + ICON_SEQUENCE.incrementAndGet());
                     texture = new DynamicTexture(() -> id.toString(), image);
                     minecraft.getTextureManager().register(id, texture);
@@ -272,7 +272,7 @@ public final class MusicPacksScreen extends Screen {
             if (pack.icon() == null) continue;
             try {
                 int[] pixels = PackIconImage.decode(pack.icon().readIcon());
-                var id = ResourceLocation.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID,
+                var id = Identifier.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID,
                         "local_pack_icon/" + ICON_SEQUENCE.incrementAndGet());
                 NativeImage image = new NativeImage(PackIconImage.SIDE, PackIconImage.SIDE, false);
                 DynamicTexture texture = null;
@@ -445,7 +445,7 @@ public final class MusicPacksScreen extends Screen {
             int x = getContentX(), y = getContentY(), rowWidth = getContentWidth();
             iconX = x;
             iconY = y;
-            ResourceLocation icon = icons.get(id);
+            Identifier icon = icons.get(id);
             if (icon != null) {
                 if (builtin()) {
                     g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32,

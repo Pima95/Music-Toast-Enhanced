@@ -12,8 +12,8 @@ import io.github.pima95.musictoastenhanced.gui.ToastPreferences;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.MusicInfo;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.Music;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.Musics;
 import net.minecraft.util.valueproviders.ConstantFloat;
 
@@ -27,17 +27,17 @@ public final class LocalPlayback {
             TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), r -> {
         Thread t = new Thread(r, "Music Toast local media"); t.setDaemon(true); return t;
     }, new ThreadPoolExecutor.DiscardOldestPolicy());
-    private static final Map<ResourceLocation, Track> TRACKS = new ConcurrentHashMap<>();
+    private static final Map<Identifier, Track> TRACKS = new ConcurrentHashMap<>();
     /** Publish the playlist and its lookup indexes together, only when its contents/order change. */
-    private record Catalog(List<Track> tracks, List<ResourceLocation> paths, Map<String, Track> byPath,
+    private record Catalog(List<Track> tracks, List<Identifier> paths, Map<String, Track> byPath,
                            List<String> withNative, List<String> withoutNative) {
         static Catalog build(List<Track> tracks, List<String> order) {
             var snapshot = List.copyOf(tracks);
-            var paths = new ArrayList<ResourceLocation>(snapshot.size());
+            var paths = new ArrayList<Identifier>(snapshot.size());
             var byPath = new HashMap<String, Track>();
             Map<String, List<String>> byPack = new LinkedHashMap<>();
             for (Track track : snapshot) {
-                ResourceLocation path = track.sound().getPath();
+                Identifier path = track.sound().getPath();
                 String key = path.toString();
                 paths.add(path);
                 byPath.putIfAbsent(key, track);
@@ -70,10 +70,10 @@ public final class LocalPlayback {
     private static List<String> order = List.of();
     private static volatile long generation;
     private static boolean initialized;
-    private static final ShuffleCycle<ResourceLocation> SHUFFLE = new ShuffleCycle<>(new Random());
+    private static final ShuffleCycle<Identifier> SHUFFLE = new ShuffleCycle<>(new Random());
     private static boolean lastWasLocal;
     private static String lastSequential;
-    private static MusicInfo pinnedInfo;
+    private static Music pinnedInfo;
     private static SoundInstance pinnedInstance;
     private LocalPlayback() {}
 
@@ -192,7 +192,7 @@ public final class LocalPlayback {
         String identity = pack + "|" + source.path() + "|" + source.entry() + "|" + Files.size(source.path())
                 + "|" + Files.getLastModifiedTime(source.path()).toMillis();
         String key = UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString().replace("-", "");
-        var id = ResourceLocation.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID, "local/" + key);
+        var id = Identifier.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID, "local/" + key);
         Sound sound = new Sound(id, ConstantFloat.of(1), ConstantFloat.of(1), 1, Sound.Type.FILE, true, false, 16);
         Track previous = TRACKS.get(sound.getPath());
         if (previous != null && previous.pack().equals(pack)) {
@@ -227,7 +227,7 @@ public final class LocalPlayback {
         return track;
     }
 
-    public static Track track(ResourceLocation path) { return TRACKS.get(path); }
+    public static Track track(Identifier path) { return TRACKS.get(path); }
     public static Track track(SoundInstance instance) {
         return instance == null || instance.getSound() == null ? null : track(instance.getSound().getPath());
     }
@@ -252,7 +252,7 @@ public final class LocalPlayback {
         return catalog.find(PlaybackSequence.next(sequence, lastSequential));
     }
 
-    public static void started(SoundInstance instance, MusicInfo info) {
+    public static void started(SoundInstance instance, Music info) {
         var local = track(instance);
         lastWasLocal = local != null;
         lastSequential = local == null ? LocalTrackLibrary.MINECRAFT : local.sound().getPath().toString();
@@ -268,19 +268,19 @@ public final class LocalPlayback {
     }
 
     /** Check the unmodified situational music, not the synthetic local fallback. */
-    public static boolean nativeEligible(Minecraft client, MusicInfo vanilla) {
-        boolean hasMusic = vanilla != null && vanilla.music() != null;
-        var event = hasMusic ? client.getSoundManager().getSoundEvent(vanilla.music().event().value().location()) : null;
+    public static boolean nativeEligible(Minecraft client, Music vanilla) {
+        boolean hasMusic = vanilla != null;
+        var event = hasMusic ? client.getSoundManager().getSoundEvent(vanilla.sound().value().location()) : null;
         return LocalStartPolicy.nativeEligible(MusicCommands.minecraftPackEnabled(client),
-                hasMusic, hasMusic && vanilla.volume() > 0, event != null && event.getWeight() > 0);
+                hasMusic, hasMusic && client.getMusicVolume() > 0, event != null && event.getWeight() > 0);
     }
 
     /** Personal music uses a stable context while playing, including in otherwise silent biomes. */
-    public static MusicInfo context(Minecraft client, MusicInfo vanilla, SoundInstance current) {
+    public static Music context(Minecraft client, Music vanilla, SoundInstance current) {
         if (current != null && current == pinnedInstance && pinnedInfo != null
                 && client.getSoundManager().isActive(current)) return pinnedInfo;
         if (available() && !nativeEligible(client, vanilla))
-            return new MusicInfo(Musics.GAME, 1.0F);
+            return Musics.GAME;
         return vanilla;
     }
 }

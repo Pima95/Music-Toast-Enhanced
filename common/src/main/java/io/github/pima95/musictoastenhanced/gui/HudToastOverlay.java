@@ -31,7 +31,7 @@ public final class HudToastOverlay {
     private HudToastOverlay() {}
 
     private static Object context(Minecraft client) {
-        if (MusicToastEnhanced.DISABLE_CUSTOM_TOAST || !client.options.showNowPlayingToast().get()
+        if (MusicToastEnhanced.DISABLE_CUSTOM_TOAST || !client.options.musicToast().get().renderInPauseScreen()
                 || client.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0) return null;
         var prefs = ToastPreferences.get(client.gameDirectory.toPath());
         if (client.screen instanceof TitleScreen title && prefs.titleToast()

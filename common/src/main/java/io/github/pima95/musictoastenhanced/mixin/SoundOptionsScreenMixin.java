@@ -29,7 +29,7 @@ public abstract class SoundOptionsScreenMixin extends OptionsSubScreen {
         // Leave every unrelated vanilla option row untouched, including slider bookkeeping.
         boolean containsToast = false;
         for (OptionInstance<?> entry : entries) {
-            if (entry == options.showNowPlayingToast()) containsToast = true;
+            if (entry == options.musicToast()) containsToast = true;
         }
         if (!containsToast) {
             target.addSmall(entries);
@@ -40,7 +40,7 @@ public abstract class SoundOptionsScreenMixin extends OptionsSubScreen {
         // Preserve the row and its native frequency widget.
         var widgets = new ArrayList<AbstractWidget>(entries.length);
         for (OptionInstance<?> entry : entries) {
-            if (entry == options.showNowPlayingToast()) {
+            if (entry == options.musicToast()) {
                 widgets.add(Button.builder(Component.translatable("options.musictoastenhanced.open"), button -> {
                     target.applyUnsavedChanges();
                     options.save();

@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.MusicManager;
-import net.minecraft.client.sounds.MusicInfo;
+import net.minecraft.sounds.Music;
 import net.minecraft.client.sounds.SoundEngine;
 import io.github.pima95.musictoastenhanced.music.LocalPlayback;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -40,14 +40,14 @@ public abstract class MusicManagerMixin {
     // Do not stop a track when deselecting a pack. Block all new manager starts
     // (natural transitions, context changes and explicit calls), not other sounds.
     @Inject(method = "startPlaying", at = @At("HEAD"), cancellable = true)
-    private void musictoastenhanced$respectPackSelection(MusicInfo info, CallbackInfo ci) {
+    private void musictoastenhanced$respectPackSelection(Music info, CallbackInfo ci) {
         if (!LocalPlayback.canStart() && (!MusicCommands.minecraftPackEnabled(minecraft)
                 || (LocalPlayback.available() && !LocalPlayback.nativeEligible(minecraft, minecraft.getSituationalMusic())))) ci.cancel();
     }
 
     @Redirect(method = "startPlaying", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/sounds/SoundManager;play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;"))
-    private SoundEngine.PlayResult musictoastenhanced$playSelected(SoundManager manager, SoundInstance instance, MusicInfo info) {
+    private SoundEngine.PlayResult musictoastenhanced$playSelected(SoundManager manager, SoundInstance instance, Music info) {
         SoundEngine.PlayResult result;
         if (MusicSelection.forcedHistory()) {
             result = manager.play(instance);
@@ -65,9 +65,21 @@ public abstract class MusicManagerMixin {
     }
 
     @Redirect(method = "tick", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/Minecraft;getSituationalMusic()Lnet/minecraft/client/sounds/MusicInfo;"))
-    private MusicInfo musictoastenhanced$localContext(Minecraft client) {
+            target = "Lnet/minecraft/client/Minecraft;getSituationalMusic()Lnet/minecraft/sounds/Music;"))
+    private Music musictoastenhanced$localContext(Minecraft client) {
         return LocalPlayback.context(client, client.getSituationalMusic(), currentMusic);
+    }
+
+    // Since 1.21.11 the environmental gain is queried separately from the
+    // Music record. Preserve the native gain for vanilla, but keep selected
+    // local tracks audible in otherwise silent biomes.
+    @Redirect(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/Minecraft;getMusicVolume()F"))
+    private float musictoastenhanced$localGain(Minecraft client) {
+        if (LocalPlayback.track(currentMusic) != null
+                || (currentMusic == null && LocalPlayback.available()
+                    && !LocalPlayback.nativeEligible(client, client.getSituationalMusic()))) return 1.0F;
+        return client.getMusicVolume();
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
