@@ -3,6 +3,8 @@ import io.github.pima95.musictoastenhanced.audio.BundledFfmpeg;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeoutException;
 import javax.sound.sampled.AudioSystem;
 
 /** Experimental decoder allowlist, deliberately NOT enabled in gameplay.
@@ -88,31 +90,42 @@ public final class DecoderPolicyTest {
     private static Result run(Path exe, Path root, Path output, List<String> options) throws Exception {
         var args = new ArrayList<>(List.of(exe.toString(),"-nostdin","-loglevel","error","-y"));
         args.addAll(options);
-        Path log = Files.createTempFile(root,"diagnostics-",".txt");
+        // Drain bounded output through a pipe instead of a redirected file.
+        // On Windows a temporary diagnostics file can remain locked after the
+        // process exits. No diagnostic file or cleanup retry is required here.
+        var builder = new ProcessBuilder(args).redirectErrorStream(true);
+        BundledFfmpeg.configure(builder, exe.toString(), root);
+        Process process = builder.start();
         try {
-            var builder = new ProcessBuilder(args).redirectErrorStream(true).redirectOutput(log.toFile());
-            BundledFfmpeg.configure(builder, exe.toString(), root);
-            Process process = builder.start();
-            try {
-                process.getOutputStream().close();
-                long start = System.nanoTime();
-                while (!process.waitFor(50, TimeUnit.MILLISECONDS)) {
-                    if (System.nanoTime()-start >= TimeUnit.SECONDS.toNanos(20)
-                            || Files.size(log) > 65536
-                            || (Files.exists(output) && Files.size(output) > 1048576))
-                        throw new AssertionError("Synthetic decoder test resource limit");
-                }
-                if (Files.size(log)>65536 || (Files.exists(output) && Files.size(output)>1048576))
-                    throw new AssertionError("Synthetic decoder test output limit");
-                return new Result(process.exitValue(), Files.readString(log, java.nio.charset.StandardCharsets.UTF_8));
-            } finally {
-                if (process.isAlive()) {
-                    process.destroyForcibly();
-                    if (!process.waitFor(5, TimeUnit.SECONDS)) throw new AssertionError("Fixture process still alive");
-                }
+            process.getOutputStream().close();
+            var reader = new FutureTask<byte[]>(() -> {
+                try (var in = process.getInputStream()) { return in.readNBytes(65537); }
+            });
+            Thread thread = new Thread(reader, "Decoder policy test output");
+            thread.setDaemon(true);
+            thread.start();
+            long start = System.nanoTime();
+            while (!process.waitFor(50, TimeUnit.MILLISECONDS)) {
+                if (System.nanoTime()-start >= TimeUnit.SECONDS.toNanos(20)
+                        || (reader.isDone() && reader.get().length > 65536)
+                        || (Files.exists(output) && Files.size(output) > 1048576))
+                    throw new AssertionError("Synthetic decoder test resource limit");
             }
-        } finally { Files.deleteIfExists(log); }
+            byte[] data;
+            try { data = reader.get(5, TimeUnit.SECONDS); }
+            catch (TimeoutException e) { throw new AssertionError("Synthetic decoder test output reader timed out"); }
+            if (data.length > 65536 || (Files.exists(output) && Files.size(output)>1048576))
+                throw new AssertionError("Synthetic decoder test output limit");
+            return new Result(process.exitValue(), new String(data, java.nio.charset.StandardCharsets.UTF_8));
+        } finally {
+            if (process.isAlive()) {
+                process.destroyForcibly();
+                if (!process.waitFor(5, TimeUnit.SECONDS)) throw new AssertionError("Fixture process still alive");
+            }
+            process.getInputStream().close();
+        }
     }
+
     private static void success(Result result, String stage) {
         if (result.status()!=0) throw new AssertionError(stage+": "+result);
     }
