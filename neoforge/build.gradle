@@ -15,13 +15,47 @@ neoForge {
         }
     }
 }
+// NeoForge 21.9.16-beta creates an immutable filtered mod list and then sorts
+// it in ModListScreen.tick. NeoForge 21.10.64 already fixes this upstream.
+def needsModListFix = rootProject.minecraft_version == '1.21.9'
+if (needsModListFix) {
+    sourceSets.main.java.srcDir('src/mc1219/java')
+    sourceSets.main.resources.srcDir('src/mc1219/resources')
+}
+
+def modListFixConfig = 'musictoastenhanced.neoforge1219.mixins.json'
+def metadata = [
+    version: project.version.toString(),
+    license: rootProject.mod_license,
+    minecraft_version: rootProject.minecraft_version,
+    neoforge_version_range: rootProject.neoforge_version_range,
+    mod_list_compat_mixins: needsModListFix ? "[[mixins]]\nconfig=\"${modListFixConfig}\"".toString() : ''
+]
 processResources {
-    inputs.property 'version', project.version
-    inputs.property 'license', rootProject.mod_license
-    inputs.property 'minecraft_version', rootProject.minecraft_version
-    inputs.property 'neoforge_version_range', rootProject.neoforge_version_range
+    inputs.properties(metadata)
     filesMatching('META-INF/neoforge.mods.toml') {
-        expand version: project.version, license: rootProject.mod_license,
-                minecraft_version: rootProject.minecraft_version, neoforge_version_range: rootProject.neoforge_version_range
+        expand metadata
     }
 }
+
+// Ensure the loader-specific workaround cannot leak into the 1.21.10 JAR.
+def modJar = tasks.named('jar', Jar)
+def verifyModListFix = tasks.register('verifyModListFixPackaging') {
+    group = 'verification'
+    dependsOn modJar
+    inputs.file(modJar.flatMap { it.archiveFile })
+    inputs.property('needsModListFix', needsModListFix)
+    doLast {
+        new java.util.zip.ZipFile(modJar.get().archiveFile.get().asFile).withCloseable { zip ->
+            def mixinClass = 'io/github/pima95/musictoastenhanced/neoforge/compat/ModListScreenMixin.class'
+            def toml = zip.getInputStream(zip.getEntry('META-INF/neoforge.mods.toml')).withCloseable { it.getText('UTF-8') }
+            if ((zip.getEntry(modListFixConfig) != null) != needsModListFix ||
+                    (zip.getEntry(mixinClass) != null) != needsModListFix ||
+                    toml.contains('config="' + modListFixConfig + '"') != needsModListFix) {
+                throw new GradleException('Unexpected NeoForge mod list compatibility packaging')
+            }
+        }
+        logger.lifecycle('NeoForge mod list compatibility packaging verified (fix enabled: {})', needsModListFix)
+    }
+}
+tasks.named('check') { dependsOn verifyModListFix }

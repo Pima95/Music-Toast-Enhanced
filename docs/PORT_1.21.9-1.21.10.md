@@ -24,3 +24,9 @@ Run `./gradlew :fabric:runClient` or `./gradlew :neoforge:runClient` for 1.21.9.
 No release authorized.
 
 Initial CI detected the renamed `Window.handle()` accessor and a binary-patch checksum mismatch in NeoForge 21.10.63. Corrected the accessor and pinned 21.10.64, whose upstream changelog fixes the joined-patch base. No checksum checks disabled.
+
+## Runtime follow-up — 2026-12-20
+
+Maintainer's NeoForge 1.21.9 log shows `UnsupportedOperationException` in `ModListScreen.tick` (line 316), when the native Mods screen sorts the list returned by `Stream.toList()` in `reloadMods`. Verified the official 21.9.16-beta sources and that 21.10.64 already creates a mutable list upstream. The 1.21.9 NeoForge variant alone registers a client compatibility mixin that copies the filtered list at `reloadMods` return; it does not alter filtering, sorting, or the global mod list. The Gradle check verifies class, configuration and TOML registration are present only in the affected variant. Re-test opening Mods, changing sort order, searching and clearing search.
+
+Fabric 1.21.10 supplied log shows 17 playable local tracks, successful Next transitions and normal shutdown; no fatal exception was recorded. Both logs contain Realms/authentication 401 warnings from the development session, not the cause of the reported crash. No Fabric runtime change is indicated by these logs. If a separate Fabric crash persists, capture its actual crash report or complete console output.
