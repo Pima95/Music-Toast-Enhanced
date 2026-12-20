@@ -287,7 +287,7 @@ public final class ToastColorScreen extends Screen {
         }
         @Override public void onPress(InputWithModifiers input) { setRgb(color); }
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
-        @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             drawPaletteColor(g, x, y, w, h, color, color == rgb, isHovered || isFocused());
         }
@@ -308,7 +308,7 @@ public final class ToastColorScreen extends Screen {
         }
         @Override public void onPress(InputWithModifiers input) { if (color != null) setRgb(color); }
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
-        @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY();
             if (color != null) drawPaletteColor(g, x, y, getWidth(), getHeight(), color,
                     color == rgb, isHovered || isFocused());
@@ -359,8 +359,8 @@ public final class ToastColorScreen extends Screen {
             }
             int cx = Math.clamp(x + Math.round(saturation * (w - 1)), x + 2, x + w - 3);
             int cy = Math.clamp(y + Math.round((1 - brightness) * (h - 1)), y + 2, y + h - 3);
-            g.submitOutline(cx - 2, cy - 2, 5, 5, 0xFF000000);
-            g.submitOutline(cx - 1, cy - 1, 3, 3, 0xFFFFFFFF);
+            g.renderOutline(cx - 2, cy - 2, 5, 5, 0xFF000000);
+            g.renderOutline(cx - 1, cy - 1, 3, 3, 0xFFFFFFFF);
         }
     }
 }

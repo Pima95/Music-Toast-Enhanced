@@ -86,7 +86,7 @@ public final class MusicCommands {
         if (!controller.isObserved(ended) || controller.hasPendingReplay()
                 || minecraft.getSoundManager().isActive(ended)) return false;
         Music info = context(minecraft);
-        if (info == null || (LocalPlayback.track(ended) == null && !event(info).equals(ended.getLocation()))) return false;
+        if (info == null || (LocalPlayback.track(ended) == null && !event(info).equals(ended.getIdentifier()))) return false;
         var target = controller.forwardTarget(allowed(minecraft, info));
         return target != null && replay(minecraft, info, target, "AUTO_FORWARD");
     }

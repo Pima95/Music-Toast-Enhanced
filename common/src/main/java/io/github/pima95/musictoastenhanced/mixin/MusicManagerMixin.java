@@ -58,7 +58,7 @@ public abstract class MusicManagerMixin {
             var local = LocalPlayback.choose(nativeEligible,
                     io.github.pima95.musictoastenhanced.gui.ToastPreferences.get(minecraft.gameDirectory.toPath()).shuffle());
             result = local == null ? manager.play(instance)
-                    : MusicSelection.duringLocal(instance.getLocation().toString(), local.sound(), () -> manager.play(instance));
+                    : MusicSelection.duringLocal(instance.getIdentifier().toString(), local.sound(), () -> manager.play(instance));
         }
         if (result != SoundEngine.PlayResult.NOT_STARTED) LocalPlayback.started(instance, info);
         return result;
@@ -126,7 +126,7 @@ public abstract class MusicManagerMixin {
             if (resolved != null && resolved != SoundManager.EMPTY_SOUND
                     && resolved != SoundManager.INTENTIONALLY_EMPTY_SOUND) {
                 observed = new MusicTrack(LocalPlayback.track(instance) == null
-                        ? instance.getLocation().toString() : LocalPlayback.HISTORY_EVENT,
+                        ? instance.getIdentifier().toString() : LocalPlayback.HISTORY_EVENT,
                         resolved.getLocation().toString(), resolved.getPath().toString());
             }
         }

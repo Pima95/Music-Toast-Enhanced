@@ -95,7 +95,7 @@ public final class MusicSelection {
                 || event == null) return original;
         // Limit the override to the first music instance resolved by this command.
         if (scope.instance != null) return scope.instance == instance ? scope.selected : original;
-        String eventId = instance.getLocation().toString();
+        String eventId = instance.getIdentifier().toString();
         if (scope.forcedSound != null) {
             if (!eventId.equals(scope.forcedEvent)) return original;
             scope.instance = instance;

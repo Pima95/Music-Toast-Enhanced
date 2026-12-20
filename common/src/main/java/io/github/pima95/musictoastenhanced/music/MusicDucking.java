@@ -34,7 +34,7 @@ public final class MusicDucking {
                 var sound = entry.getKey();
                 if (sound.getSource() != SoundSource.RECORDS || entry.getValue().isStopped()
                         || sound.getVolume() <= 0) continue;
-                boolean isNote = sound.getLocation().getPath().startsWith("block.note_block.");
+                boolean isNote = sound.getIdentifier().getPath().startsWith("block.note_block.");
                 double dx = sound.getX() - client.player.getX(), dy = sound.getY() - client.player.getY(),
                         dz = sound.getZ() - client.player.getZ();
                 double range = isNote ? 32.0 : 64.0;

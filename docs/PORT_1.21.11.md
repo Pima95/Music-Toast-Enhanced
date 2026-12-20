@@ -25,3 +25,5 @@ Adapted renamed Identifier and Util classes, MusicInfo removal (Music and separa
 - Review both full CI builds and platform isolation/codec checks.
 
 Run `./gradlew :fabric:runClient` or `./gradlew :neoforge:runClient` (Windows: `.\\gradlew.bat`). Keep separate backed-up profiles. Automated checks are not a gameplay test. No public release authorized.
+
+CI compile follow-up: migrated custom AbstractButton subclasses to renderContents, GuiGraphics outline drawing to renderOutline, and SoundInstance event access to getIdentifier (Sound retains getLocation).

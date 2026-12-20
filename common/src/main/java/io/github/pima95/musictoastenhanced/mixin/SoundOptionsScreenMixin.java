@@ -36,7 +36,7 @@ public abstract class SoundOptionsScreenMixin extends OptionsSubScreen {
             return;
         }
 
-        // Minecraft 1.21.6 places the music frequency cycle button beside the toast toggle.
+        // Preserve the native music frequency control beside the toast option.
         // Preserve the row and its native frequency widget.
         var widgets = new ArrayList<AbstractWidget>(entries.length);
         for (OptionInstance<?> entry : entries) {

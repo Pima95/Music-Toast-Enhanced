@@ -61,7 +61,7 @@ final class MusicControlButton extends AbstractButton {
         defaultButtonNarrationText(output);
     }
 
-    @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
         int x = getX(), y = getY();
         // A mouse click leaves native keyboard focus behind. It must not pin the hover fill.
         boolean hover = active && isHovered;
