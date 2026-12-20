@@ -85,8 +85,7 @@ public final class MusicSelection {
     }
 
     private static boolean playable(Sound sound) {
-        return sound != null && sound != SoundManager.EMPTY_SOUND
-                && sound != SoundManager.INTENTIONALLY_EMPTY_SOUND;
+        return sound != null;
     }
 
     public static Sound select(SoundInstance instance, WeighedSoundEvents event, Sound original) {

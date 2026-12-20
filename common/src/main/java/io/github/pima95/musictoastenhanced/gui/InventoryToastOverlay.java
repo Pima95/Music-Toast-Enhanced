@@ -6,7 +6,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.List;
 import io.github.pima95.musictoastenhanced.mixin.ContainerBoundsAccessor;
-import io.github.pima95.musictoastenhanced.mixin.RecipeBookBoundsAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -72,14 +71,19 @@ public final class InventoryToastOverlay {
         for (var child : screen.children()) {
             if (child instanceof RecipeBookComponent<?> book) {
                 if (book.isVisible()) {
-                    var bookBounds = (RecipeBookBoundsAccessor)book;
-                    // Include the tabs and margins around the actual recipe-book origin.
-                    result.add(new MusicToastLayout.Bounds(bookBounds.musictoastenhanced$x() - 32,
-                            bookBounds.musictoastenhanced$y() - 2, RecipeBookComponent.IMAGE_WIDTH + 36,
-                            RecipeBookComponent.IMAGE_HEIGHT + 4));
+                    // In 26.4 the book is a native container widget. Its active
+                    // children include the tabs and any open recipe overlay.
+                    result.add(new MusicToastLayout.Bounds(book.getX() - 32,
+                            book.getY() - 2, book.getWidth() + 36, book.getHeight() + 4));
+                    for (var entry : book.children()) {
+                        if (entry instanceof AbstractWidget childWidget && !childWidget.isVisible()) continue;
+                        var r = entry.getRectangle();
+                        if (r.width() > 0 && r.height() > 0)
+                            result.add(new MusicToastLayout.Bounds(r.left(), r.top(), r.width(), r.height()));
+                    }
                 }
             } else if (child instanceof AbstractWidget widget) {
-                if (widget.visible) result.add(new MusicToastLayout.Bounds(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()));
+                if (widget.isVisible()) result.add(new MusicToastLayout.Bounds(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()));
             } else {
                 var r = child.getRectangle();
                 if (r.width() > 0 && r.height() > 0)
@@ -99,7 +103,7 @@ public final class InventoryToastOverlay {
         return result;
     }
 
-    public static void render(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public static void render(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         Minecraft client = Minecraft.getInstance();
         if (owner != screen) forget();
         if (!enabled(client, screen)) { if (controls != null) controls.suspendInventory(); return; }
@@ -111,7 +115,7 @@ public final class InventoryToastOverlay {
             controls = new MusicToastControls(client, widget -> {});
         }
         occupied = bounds(client, container);
-        controls.beginFrame(mouseX, mouseY, delta);
+        controls.beginFrame(mouseX, mouseY);
         NowPlayingToast.tickMusicNotes();
         drawing = true;
         graphics.pose().pushMatrix().identity();

@@ -61,7 +61,7 @@ final class MusicControlButton extends AbstractButton {
         defaultButtonNarrationText(output);
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    @Override protected void extractContents(GuiGraphicsExtractor g) {
         int x = getX(), y = getY();
         // A mouse click leaves native keyboard focus behind. It must not pin the hover fill.
         boolean hover = active && isHovered;
@@ -81,7 +81,7 @@ final class MusicControlButton extends AbstractButton {
             case PLAY_PAUSE -> paused ? 1 : 2;
             case NEXT -> 3;
         };
-        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+        g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED,
                 GLYPHS[glyph][active ? 0 : 1], x + 4, y + 4, 8, 8);
     }
 }

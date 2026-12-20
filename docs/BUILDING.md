@@ -1,6 +1,6 @@
 # Development setup
 
-Install JDK 25. The included Gradle Wrapper pins Gradle 9.6.1. From the repository root:
+Install JDK 25. The included Gradle Wrapper pins Gradle 9.8.1. From the repository root:
 
 ```powershell
 .\gradlew.bat clean build
@@ -12,7 +12,7 @@ On Linux/macOS, substitute `./gradlew` for `.\gradlew.bat`.
 
 The individual builds are `:fabric:build` and `:neoforge:build`; artifacts are in each module's `build/libs`. Import the root Gradle project in IntelliJ IDEA.
 
-This branch targets Minecraft 26.3 only. The common directory is a shared source set, not a standalone JAR. Use separate game profiles with backed-up worlds. See [port validation](PORT_26.3.md).
+This branch targets Minecraft 26.4 and 26.4.1 (default). Use `-Pminecraft_version=26.4` or `-Pminecraft_version=26.4.1` for the desired build or development run; the generated loader metadata targets that exact game version. The common directory is a shared source set, not a standalone JAR. Use separate game profiles with backed-up worlds. See [port validation](PORT_26.4.md).
 
 ## Phase 1 smoke test
 
@@ -24,7 +24,7 @@ The regular build runs dependency-free controller regression checks for each loa
 
 Launch either client with the commands above. Keep music volume above zero, wait for a background track, and inspect the console or the respective module's `run/logs/latest.log` for `Music STARTED`, `Music CHANGED`, and `Music ENDED`. Repeat after joining a world, returning to the menu, and reloading resources. Entries report the event, selected sound identifier and actual resource path. Idle periods and repeated ticks should not spam logs. Observe normal vanilla music and notifications; this build adds no buttons or audio actions. A music engine active state does not guarantee audible playback.
 
-NeoForge and Fabric API are pinned for Minecraft 26.3. The project is licensed under Apache-2.0. Both loader metadata files use the shared mod_license property, and binary and source JARs include the root LICENSE.
+NeoForge and Fabric API are pinned separately for Minecraft 26.4 and 26.4.1. The project is licensed under Apache-2.0. Both loader metadata files use the shared mod_license property, and binary and source JARs include the root LICENSE.
 
 ## Phase 2A smoke test — Next
 

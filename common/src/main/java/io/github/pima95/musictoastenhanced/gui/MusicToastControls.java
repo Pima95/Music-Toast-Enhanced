@@ -22,7 +22,6 @@ public final class MusicToastControls {
     private final MusicSeekBar seekBar;
     private MusicToastLayout layout;
     private int mouseX, mouseY;
-    private float delta;
     private String frameResult;
     private String lastResult;
     private boolean renderingPauseToast;
@@ -66,12 +65,12 @@ public final class MusicToastControls {
 
     public boolean drag(MouseButtonEvent event, double dx, double dy) {
         if (captured == null || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
-        if (captured.visible && captured.active) captured.mouseDragged(event, dx, dy);
+        if (captured.isVisible() && captured.active) captured.mouseDragged(event, dx, dy);
         return true;
     }
     public boolean release(MouseButtonEvent event) {
         if (captured == null || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
-        if (captured.visible && captured.active) captured.mouseReleased(event);
+        if (captured.isVisible() && captured.active) captured.mouseReleased(event);
         cancelCapture();
         return true;
     }
@@ -99,10 +98,9 @@ public final class MusicToastControls {
         for (var button : buttons) register.accept(button);
     }
 
-    public void beginFrame(int x, int y, float delta) {
+    public void beginFrame(int x, int y) {
         mouseX = x;
         mouseY = y;
-        this.delta = delta;
         hide();
     }
 
@@ -113,10 +111,10 @@ public final class MusicToastControls {
     }
 
     private void hideWidgets() {
-        seekBar.visible = false;
+        seekBar.setVisible(false);
         seekBar.active = false;
         for (var button : buttons) {
-            button.visible = false;
+            button.setVisible(false);
             button.active = false;
         }
     }
@@ -135,7 +133,7 @@ public final class MusicToastControls {
         // centered text. Do not treat its invisible margins as occupied space.
         var occupied = new ArrayList<MusicToastLayout.Bounds>();
         for (var child : screen.children()) {
-            if (!(child instanceof AbstractWidget widget) || !widget.visible
+            if (!(child instanceof AbstractWidget widget) || !widget.isVisible()
                     || widget instanceof MusicControlButton || widget == seekBar) continue;
             if (widget instanceof StringWidget && widget.getX() == 0
                     && widget.getWidth() == g.guiWidth()
@@ -239,7 +237,7 @@ public final class MusicToastControls {
         int size = layout.size() == ToastPreferences.Size.SMALL ? 0 : 1;
         g.pose().pushMatrix().identity();
         try {
-            g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+            g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED,
                     FOLD_SPRITES[size][foldFrame.pointsLeft() ? 0 : 1],
                     a.x(), a.y(), a.width(), a.height());
         } finally { g.pose().popMatrix(); } 
@@ -296,7 +294,7 @@ public final class MusicToastControls {
         String elapsed = MusicProgressTracker.format(seekBar.displayTime(mouseX, mouseY));
         g.text(font, elapsed, x, y, 0xFFE5E9E5);
         g.text(font, total, right - font.width(total), y, 0xFFE5E9E5);
-        seekBar.extractRenderState(g, mouseX, mouseY, delta);
+        seekBar.extractRenderState(g);
     }
 
     public void finishToast(GuiGraphicsExtractor g, Minecraft client, boolean idle) {
@@ -322,14 +320,14 @@ public final class MusicToastControls {
                 case 1 -> !idle && state.pause();
                 default -> state.next();
             }, showButtons && i == 1 && !idle && state.paused());
-            button.visible = showButtons;
+            button.setVisible(showButtons);
             if (!showButtons) button.active = false;
         }
         g.pose().pushMatrix().identity();
         try {
             if (layout.showsProgress()) drawProgress(g, client, idle);
             else seekBar.cancelDrag();
-            if (showButtons) for (var button : buttons) button.extractRenderState(g, mouseX, mouseY, delta);
+            if (showButtons) for (var button : buttons) button.extractRenderState(g);
         } finally {
             g.pose().popMatrix();
         }

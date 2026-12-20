@@ -123,8 +123,7 @@ public abstract class MusicManagerMixin {
         if (instance != null && instance.getSource() == SoundSource.MUSIC
                 && minecraft.getSoundManager().isActive(instance)) {
             Sound resolved = instance.getSound();
-            if (resolved != null && resolved != SoundManager.EMPTY_SOUND
-                    && resolved != SoundManager.INTENTIONALLY_EMPTY_SOUND) {
+            if (resolved != null) {
                 observed = new MusicTrack(LocalPlayback.track(instance) == null
                         ? instance.getIdentifier().toString() : LocalPlayback.HISTORY_EVENT,
                         resolved.getLocation().toString(), resolved.getPath().toString());

@@ -82,7 +82,8 @@ final class MusicSeekBar extends AbstractWidget {
         defaultButtonNarrationText(out);
     }
 
-    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX();
         boolean hover = active && (isHovered || dragTrack != null);
         int half = hover ? 2 : 1;
         g.fill(start - 1, centerY - half - 1, end + 1, centerY + half + 2, 0xFF181C18);

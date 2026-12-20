@@ -21,7 +21,6 @@
     "OptionsMixin",
     "SoundOptionsScreenMixin",
     "ContainerBoundsAccessor",
-    "RecipeBookBoundsAccessor",
     "InventoryRenderMixin",
     "InventoryMouseMixin",
     "SoundBufferLibraryMixin"

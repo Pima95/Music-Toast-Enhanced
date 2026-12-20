@@ -11,7 +11,8 @@ import io.github.pima95.musictoastenhanced.music.LocalTrackLibrary;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
 import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -23,7 +24,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import io.github.pima95.musictoastenhanced.music.ImportedMedia;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -53,7 +54,8 @@ public final class MusicPacksScreen extends Screen {
     private final LinkedHashMap<String, LocalTrackLibrary.Pack> catalog = new LinkedHashMap<>();
     private boolean scanError;
     private static final AtomicLong ICON_SEQUENCE = new AtomicLong();
-    private final Map<String, Identifier> icons = new HashMap<>();
+    private record PackIcon(Identifier id, TextureResources texture) {}
+    private final Map<String, PackIcon> icons = new HashMap<>();
     private int vanillaIconWidth = 32, vanillaIconHeight = 32;
     private PackList available, selected;
     private Button openFolder, refreshButton, addUrlButton, deleteButton;
@@ -235,8 +237,25 @@ public final class MusicPacksScreen extends Screen {
     }
 
     private void releaseIcons() {
-        if (minecraft != null) for (var id : icons.values()) minecraft.getTextureManager().release(id);
+        if (minecraft != null) for (var icon : icons.values()) {
+            try { minecraft.getTextureManager().release(icon.id()); }
+            finally { icon.texture().close(); }
+        }
         icons.clear();
+    }
+
+    private void registerIcon(String key, Identifier id, NativeImage image) {
+        TextureResources texture = TextureResources.from2dImage(id::toString, image);
+        boolean registered = false;
+        try {
+            minecraft.getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
+            registered = true;
+            icons.put(key, new PackIcon(id, texture));
+        } catch (RuntimeException e) {
+            try { if (registered) minecraft.getTextureManager().release(id); }
+            finally { texture.close(); }
+            throw e;
+        }
     }
 
     private void loadIcons() {
@@ -249,19 +268,12 @@ public final class MusicPacksScreen extends Screen {
         try (var metadata = vanillaPack == null ? null : vanillaPack.openMetadata()) {
             var supplier = metadata == null ? null : metadata.getRootResource("pack.png");
             if (supplier != null) try (var in = supplier.get()) {
-                NativeImage image = NativeImage.read(in);
-                DynamicTexture texture = null;
-                try {
+                try (NativeImage image = NativeImage.read(in)) {
                     vanillaIconWidth = image.getWidth();
                     vanillaIconHeight = image.getHeight();
                     var id = Identifier.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID,
                             "vanilla_pack_icon/" + ICON_SEQUENCE.incrementAndGet());
-                    texture = new DynamicTexture(() -> id.toString(), image);
-                    minecraft.getTextureManager().register(id, texture);
-                    icons.put(LocalTrackLibrary.MINECRAFT, id);
-                } catch (RuntimeException e) {
-                    if (texture != null) texture.close(); else image.close();
-                    throw e;
+                    registerIcon(LocalTrackLibrary.MINECRAFT, id, image);
                 }
             }
         } catch (java.io.IOException | RuntimeException e) {
@@ -275,18 +287,11 @@ public final class MusicPacksScreen extends Screen {
                 int[] pixels = PackIconImage.decode(pack.icon().readIcon());
                 var id = Identifier.fromNamespaceAndPath(MusicToastEnhanced.MOD_ID,
                         "local_pack_icon/" + ICON_SEQUENCE.incrementAndGet());
-                NativeImage image = new NativeImage(PackIconImage.SIDE, PackIconImage.SIDE, false);
-                DynamicTexture texture = null;
-                try {
+                try (NativeImage image = new NativeImage(PackIconImage.SIDE, PackIconImage.SIDE, false)) {
                     for (int y = 0; y < PackIconImage.SIDE; y++) for (int x = 0; x < PackIconImage.SIDE; x++)
                         image.setPixel(x, y, pixels[y * PackIconImage.SIDE + x]);
-                    texture = new DynamicTexture(() -> id.toString(), image);
-                    minecraft.getTextureManager().register(id, texture);
-                    icons.put(pack.id(), id);
+                    registerIcon(pack.id(), id, image);
                     loaded++;
-                } catch (RuntimeException e) {
-                    if (texture != null) texture.close(); else image.close();
-                    throw e;
                 }
             } catch (java.io.IOException | RuntimeException e) {
                 MusicToastEnhanced.LOGGER.warn("Could not load music pack icon: {}", pack.id(), e);
@@ -342,7 +347,7 @@ public final class MusicPacksScreen extends Screen {
         if (minecraft != null) minecraft.gui.setScreen(parent);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
         boolean busy = io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy();
         if (importWasBusy && !busy) {
             scan(); loadIcons(); refreshLists();
@@ -354,7 +359,7 @@ public final class MusicPacksScreen extends Screen {
         else if (getFocused() == selected && selected.getSelected() != null)
             deleteTarget = selected.getSelected().id;
         updateDelete();
-        super.extractRenderState(g, mouseX, mouseY, delta);
+        super.extractRenderState(g);
         g.centeredText(font, title, width / 2, 8, 0xFFFFFFFF);
         g.centeredText(font, Component.translatable("pack.available.title"),
                 available.getX() + available.getWidth() / 2, 23, 0xFFFFFFFF);
@@ -442,16 +447,18 @@ public final class MusicPacksScreen extends Screen {
             return name().copy().append(" — ").append(description());
         }
 
-        @Override public void extractContent(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean hovered, float delta) {
+        @Override public void extractContent(GuiGraphicsExtractor g, boolean hovered) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY();
             int x = getContentX(), y = getContentY(), rowWidth = getContentWidth();
             iconX = x;
             iconY = y;
-            Identifier icon = icons.get(id);
+            PackIcon packIcon = icons.get(id);
+            Identifier icon = packIcon == null ? null : packIcon.id();
             if (icon != null) {
                 if (builtin()) {
-                    g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32,
+                    g.blit(GuiPipeline.TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32,
                             vanillaIconWidth, vanillaIconHeight, vanillaIconWidth, vanillaIconHeight);
-                } else g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
+                } else g.blit(GuiPipeline.TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
             } else {
             g.pose().pushMatrix();
             try {
@@ -465,14 +472,14 @@ public final class MusicPacksScreen extends Screen {
             if (iconHover || isFocused()) {
                 g.fill(x, y, x + 32, y + 32, 0xA0000000);
                 boolean transferHover = iconHover && (!enabled || mouseX < x + 16);
-                g.blitSprite(RenderPipelines.GUI_TEXTURED,
+                g.blitSprite(GuiPipeline.TEXTURED,
                         enabled ? (transferHover ? UNSELECT_HIGHLIGHTED : UNSELECT)
                                 : (transferHover ? SELECT_HIGHLIGHTED : SELECT), x, y, 32, 32);
                 if (enabled) {
                     boolean right = iconHover && mouseX >= x + 16;
-                    g.blitSprite(RenderPipelines.GUI_TEXTURED, right && mouseY < y + 16 && canMove(id, -1)
+                    g.blitSprite(GuiPipeline.TEXTURED, right && mouseY < y + 16 && canMove(id, -1)
                             ? MOVE_UP_HIGHLIGHTED : MOVE_UP, x, y, 32, 32);
-                    g.blitSprite(RenderPipelines.GUI_TEXTURED, right && mouseY >= y + 16 && canMove(id, 1)
+                    g.blitSprite(GuiPipeline.TEXTURED, right && mouseY >= y + 16 && canMove(id, 1)
                             ? MOVE_DOWN_HIGHLIGHTED : MOVE_DOWN, x, y, 32, 32);
                 }
             }

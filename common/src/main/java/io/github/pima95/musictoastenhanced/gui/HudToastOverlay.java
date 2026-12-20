@@ -107,8 +107,8 @@ public final class HudToastOverlay {
         }
         return owned;
     }
-    public static void render(Minecraft client, GuiGraphicsExtractor g) { render(client, g, -1, -1, 0); }
-    public static void render(Minecraft client, GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    public static void render(Minecraft client, GuiGraphicsExtractor g) { render(client, g, -1, -1); }
+    public static void render(Minecraft client, GuiGraphicsExtractor g, int mouseX, int mouseY) {
         Object next = context(client);
         if (next != context) reset(next);
         visible = null;
@@ -151,7 +151,7 @@ public final class HudToastOverlay {
         // Fold hitboxes use actual visible geometry.
         titleInteractive = title;
         if (!titleInteractive) controls.cancelCapture();
-        controls.beginFrame(titleInteractive ? mouseX : -1, titleInteractive ? mouseY : -1, delta);
+        controls.beginFrame(titleInteractive ? mouseX : -1, titleInteractive ? mouseY : -1);
         NowPlayingToast.tickMusicNotes();
         drawing = true;
         // The shared renderer already scopes its own identity matrix. Avoid an

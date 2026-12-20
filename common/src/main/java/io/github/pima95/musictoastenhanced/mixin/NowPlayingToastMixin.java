@@ -7,7 +7,6 @@ import io.github.pima95.musictoastenhanced.gui.ToastPreferences;
 import io.github.pima95.musictoastenhanced.gui.InventoryToastOverlay;
 import io.github.pima95.musictoastenhanced.gui.HudToastOverlay;
 import io.github.pima95.musictoastenhanced.music.TrackTitle;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.locale.Language;
 import org.spongepowered.asm.mixin.Unique;
 import net.minecraft.client.Minecraft;
@@ -15,7 +14,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.NowPlayingToast;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
@@ -127,7 +126,7 @@ public abstract class NowPlayingToastMixin {
                 boolean clipped = fold != null && !fold.expanded();
                 if (clipped) graphics.enableScissor(clip.x(), clip.y(), clip.x() + clip.width(), clip.y() + clip.height());
                 try {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, x, panel.y(), width, height);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, x, panel.y(), width, height);
                     if (inHud) {
                         if (clip == null) HudToastOverlay.drawn(x, panel.y(), width, height);
                         else HudToastOverlay.drawn(clip.x(), clip.y(), clip.width(), clip.height());
@@ -138,7 +137,7 @@ public abstract class NowPlayingToastMixin {
                         int noteX = x + header.noteX() + inset, noteY = panel.y() + header.noteY();
                         if (!clipped || (noteX < clip.x() + clip.width() && noteX + 16 > clip.x()
                                 && noteY < clip.y() + clip.height() && noteY + 16 > clip.y()))
-                            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MUSIC_NOTES_SPRITE,
+                            graphics.blitSprite(GuiPipeline.TEXTURED, MUSIC_NOTES_SPRITE,
                                     noteX, noteY, 16, 16, idle && interactive ? 0xFF909090 : musicNoteColor);
                         controls.drawTitle(graphics, font, title, x + header.titleX() + inset, panel.y() + header.titleY(),
                                 header.titleWidth() - inset - reserve, TEXT_COLOR);
@@ -166,9 +165,7 @@ public abstract class NowPlayingToastMixin {
     @Unique
     private static Component musictoastenhanced$resolvedTitle(Minecraft client) {
         var instance = ((MusicManagerAccessor) client.getMusicManager()).musictoastenhanced$getCurrentMusic();
-        if (instance == null || instance.getSound() == null
-                || instance.getSound() == SoundManager.EMPTY_SOUND
-                || instance.getSound() == SoundManager.INTENTIONALLY_EMPTY_SOUND) {
+        if (instance == null || instance.getSound() == null) {
             return null;
         }
         var local = io.github.pima95.musictoastenhanced.music.LocalPlayback.track(instance);
