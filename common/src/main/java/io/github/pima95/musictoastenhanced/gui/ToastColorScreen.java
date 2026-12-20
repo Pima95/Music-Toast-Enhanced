@@ -211,7 +211,7 @@ public final class ToastColorScreen extends Screen {
 
     @Override public void onClose() {
         if (parent instanceof MusicToastOptionsScreen options) options.refreshColorLabel();
-        if (minecraft != null) minecraft.setScreen(parent);
+        if (minecraft != null) minecraft.gui.setScreen(parent);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         g.centeredText(font, title, width / 2, 8, 0xFFFFFFFF);

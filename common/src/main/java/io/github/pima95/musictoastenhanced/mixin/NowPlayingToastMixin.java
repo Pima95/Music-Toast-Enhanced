@@ -84,11 +84,11 @@ public abstract class NowPlayingToastMixin {
             return;
         }
         if (io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST) return;
-        MusicToastControls inventory = InventoryToastOverlay.active(client.screen);
+        MusicToastControls inventory = InventoryToastOverlay.active(client.gui.screen());
         boolean inInventory = inventory != null;
         MusicToastControls hud = HudToastOverlay.active();
         boolean inHud = hud != null;
-        PauseScreen screen = client.screen instanceof PauseScreen pause ? pause : null;
+        PauseScreen screen = client.gui.screen() instanceof PauseScreen pause ? pause : null;
         MusicToastControls controls;
         if (inHud) controls = hud;
         else if (inInventory) controls = inventory;

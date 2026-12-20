@@ -1,17 +1,12 @@
 plugins {
     id 'base'
 }
-// Exact Minecraft target selected at configuration time.
-def targets = [
-    '26.1':   [api: '0.145.1+26.1', neoForge: '26.1.0.19-beta', neoForgeUpper: '26.1.1'],
-    '26.1.1': [api: '0.145.4+26.1.1', neoForge: '26.1.1.15-beta', neoForgeUpper: '26.1.2'],
-    '26.1.2': [api: '0.155.5+26.1.2', neoForge: '26.1.2.130', neoForgeUpper: '26.1.3']
-]
-def target = targets[rootProject.minecraft_version.toString()]
-if (target == null) throw new GradleException('Supported Minecraft targets: 26.1, 26.1.1, 26.1.2')
-ext.fabric_api_version = target.api
-ext.neoforge_version = target.neoForge
-ext.neoforge_version_range = "[${target.neoForge},${target.neoForgeUpper})"
+// This branch intentionally targets only Minecraft 26.2.
+if (rootProject.minecraft_version.toString() != '26.2')
+    throw new GradleException('Supported Minecraft target: 26.2')
+ext.fabric_api_version = '0.161.2+26.2'
+ext.neoforge_version = '26.2.0.95'
+ext.neoforge_version_range = '[26.2.0.95,26.2.1)'
 
 // Keep native smoke tests serial without disabling parallel compilation.
 abstract class DecoderSmokeLease implements org.gradle.api.services.BuildService<org.gradle.api.services.BuildServiceParameters.None> {}

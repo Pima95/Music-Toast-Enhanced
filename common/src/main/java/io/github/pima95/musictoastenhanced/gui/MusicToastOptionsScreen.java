@@ -50,11 +50,11 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
         colorButton = Button.builder(Component.translatable("options.musictoastenhanced.color",
                 AccentPalette.hex(prefs.accent())), button -> {
             options.save();
-            minecraft.setScreen(new ToastColorScreen(this, directory));
+            minecraft.gui.setScreen(new ToastColorScreen(this, directory));
         }).width(150).build();
         Button packs = Button.builder(Component.translatable("options.musictoastenhanced.packs"), button -> {
             options.save();
-            minecraft.setScreen(new MusicPacksScreen(this, directory));
+            minecraft.gui.setScreen(new MusicPacksScreen(this, directory));
         }).width(150).build();
         Button shuffle = Button.builder(shuffleLabel(prefs.shuffle()), button -> {
             var current = ToastPreferences.get(directory);

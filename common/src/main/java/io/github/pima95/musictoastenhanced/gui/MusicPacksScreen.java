@@ -140,7 +140,7 @@ public final class MusicPacksScreen extends Screen {
                 || io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy()) return;
         var client = minecraft;
         Component item = Component.literal(catalog.get(id).title());
-        client.setScreen(new ConfirmScreen(confirmed -> {
+        client.gui.setScreen(new ConfirmScreen(confirmed -> {
             if (confirmed) {
                 try {
                     if (io.github.pima95.musictoastenhanced.music.DirectMediaImport.busy())
@@ -163,7 +163,7 @@ public final class MusicPacksScreen extends Screen {
                 scan();
             }
             deleteTarget = null;
-            client.setScreen(this);
+            client.gui.setScreen(this);
         }, Component.translatable(KEY + ".delete_import.confirm_title"),
                 Component.translatable(KEY + ".delete_import.confirm_body", item)));
     }
@@ -193,7 +193,7 @@ public final class MusicPacksScreen extends Screen {
                     if (importFailed) MusicToastEnhanced.LOGGER.warn("Music URL import failed: category={}, HTTP={}, decoder={}",
                             result.failure(), result.httpStatus(), result.decoderDiagnostic());
                     else MusicToastEnhanced.LOGGER.info("Music URL import completed");
-                    if (client.screen == this) {
+                    if (client.gui.screen() == this) {
                         if (getFocused() == addUrlButton) setFocused(null);
                         if (result.ok()) { urlField.setValue(""); scan(); loadIcons(); refreshLists(); }
                         importWasBusy = false;
@@ -338,7 +338,7 @@ public final class MusicPacksScreen extends Screen {
     }
 
     @Override public void onClose() {
-        if (minecraft != null) minecraft.setScreen(parent);
+        if (minecraft != null) minecraft.gui.setScreen(parent);
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {

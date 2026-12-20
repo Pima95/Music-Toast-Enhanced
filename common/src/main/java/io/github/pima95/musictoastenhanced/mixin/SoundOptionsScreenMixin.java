@@ -45,7 +45,7 @@ public abstract class SoundOptionsScreenMixin extends OptionsSubScreen {
                     target.applyUnsavedChanges();
                     options.save();
                     if (minecraft != null) {
-                        minecraft.setScreen(new MusicToastOptionsScreen(this, options));
+                        minecraft.gui.setScreen(new MusicToastOptionsScreen(this, options));
                     }
                 }).width(150).build());
             } else {

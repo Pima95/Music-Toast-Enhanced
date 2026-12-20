@@ -31,23 +31,23 @@ public final class InventoryToastOverlay {
     /** Hide only the ordinary music notification when the persistent panel is actually visible.
      * Recheck the screen and item gesture so hidden/blocked overlays keep vanilla fallback. */
     public static boolean replacesTransientToast(Minecraft client) {
-        Screen screen = client.screen;
+        Screen screen = client.gui.screen();
         if (screen != owner || controls == null || !controls.hasLayout() || !enabled(client, screen)) return false;
         return !itemGesture(client, (AbstractContainerScreen<?>) screen);
     }
 
     private static boolean enabled(Minecraft client, Screen screen) {
         return !io.github.pima95.musictoastenhanced.MusicToastEnhanced.DISABLE_CUSTOM_TOAST
-                && client.screen == screen && client.player != null && screen instanceof AbstractContainerScreen<?>
+                && client.gui.screen() == screen && client.player != null && screen instanceof AbstractContainerScreen<?>
                 && client.options.musicToast().get().renderInPauseScreen() && client.options.getFinalSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) > 0
                 && ToastPreferences.get(client.gameDirectory.toPath()).inventory()
                 && (!(screen instanceof InventoryToastExclusions extra) || !extra.musictoastenhanced$hideToast());
     }
     private static boolean itemGesture(Minecraft client, AbstractContainerScreen<?> screen) {
         var access = (ContainerBoundsAccessor)screen;
-        return !screen.getMenu().getCarried().isEmpty() || !access.musictoastenhanced$draggingItem().isEmpty()
-                || access.musictoastenhanced$quickCrafting()
-                || (client.options.touchscreen().get() && access.musictoastenhanced$clickedSlot() != null);
+        // 26.2 removed the touchscreen drag fields and option. Normal carried
+        // stacks and quick-crafting still own inventory input.
+        return !screen.getMenu().getCarried().isEmpty() || access.musictoastenhanced$quickCrafting();
     }
     private static void forget() {
         if (controls != null) controls.cancelCapture();

@@ -34,10 +34,10 @@ public final class HudToastOverlay {
         if (MusicToastEnhanced.DISABLE_CUSTOM_TOAST || !client.options.musicToast().get().renderInPauseScreen()
                 || client.options.getFinalSoundSourceVolume(SoundSource.MUSIC) <= 0) return null;
         var prefs = ToastPreferences.get(client.gameDirectory.toPath());
-        if (client.screen instanceof TitleScreen title && prefs.titleToast()
+        if (client.gui.screen() instanceof TitleScreen title && prefs.titleToast()
                 && !MusicToastEnhanced.DISABLE_TITLE_TOAST) return title;
-        if (prefs.gameplayToast() && client.player != null && client.level != null && client.screen == null
-                && !client.options.hideGui && !client.gui.getDebugOverlay().showDebugScreen()) return client.level;
+        if (prefs.gameplayToast() && client.player != null && client.level != null && client.gui.screen() == null
+                && !client.gui.hud.isHidden() && !client.getDebugOverlay().showDebugScreen()) return client.level;
         return null;
     }
     private static boolean playing(Minecraft client) {
@@ -73,7 +73,7 @@ public final class HudToastOverlay {
     /** Shift the native stack by actual visible panel height, without a gap. */
     public static float nativeToastY(Minecraft client, float original, int width, int slotHeight) {
         Object current = context(client);
-        if (current == null || current != context || visible == null || client.screen != null) return original;
+        if (current == null || current != context || visible == null || client.gui.screen() != null) return original;
         return original + MusicToastLayout.compactStackOffset(visible, frameWidth, Math.max(160, width), stacked);
     }
     private static boolean acceptsInput(Screen screen) {
@@ -113,7 +113,7 @@ public final class HudToastOverlay {
         titleInteractive = false;
         if (next == null) return;
         boolean playing = playing(client);
-        boolean title = client.screen instanceof TitleScreen;
+        boolean title = client.gui.screen() instanceof TitleScreen;
         portion = title ? 1.0 : ANIMATION.update(playing, System.nanoTime() / 1_000_000L);
         if (portion <= 0) {
             if (!playing) lastTitle = null;
