@@ -32,18 +32,6 @@ subprojects {
         options.release = 25
     }
     repositories {
-        // Minecraft 26.2 ships a Mojang-specific FreeType build, not a
-        // Maven Central artifact. Route only the exact game dependency.
-        exclusiveContent {
-            forRepository {
-                maven {
-                    name = 'MinecraftFreeType'
-                    url = 'https://libraries.minecraft.net/'
-                    metadataSources { mavenPom(); artifact() }
-                }
-            }
-            filter { includeVersion('org.lwjgl', 'lwjgl-freetype', '3.4.1-mojang-2.15.0.3') }
-        }
         mavenCentral()
         maven { url = 'https://maven.fabricmc.net/' }
     }
@@ -149,13 +137,67 @@ subprojects {
     }
     sourceSets.main.java.srcDir(rootProject.file('common/src/main/java'))
     sourceSets.main.resources.srcDir(rootProject.file('common/src/main/resources'))
+    // Minecraft 26.2 does not ship its patched FreeType native for Linux ARM64.
+    // On that CI runner exercise the exact dependency-free production sources
+    // and loader-processed, hash-verified resources without resolving game natives.
+    // Ordinary builds still compile and package the full mod on both loaders.
+    def nativeChecksOnly = providers.gradleProperty('nativeChecksOnly').getOrElse('false') == 'true'
+    if (nativeChecksOnly) {
+        sourceSets.create('nativeCheckCore') {
+            java.srcDir(rootProject.file('common/src/main/java'))
+            java.include(
+                'io/github/pima95/musictoastenhanced/MusicToastEnhanced.java',
+                'io/github/pima95/musictoastenhanced/audio/AudioSession.java',
+                'io/github/pima95/musictoastenhanced/audio/BundledFfmpeg.java',
+                'io/github/pima95/musictoastenhanced/audio/DecoderDiagnostics.java',
+                'io/github/pima95/musictoastenhanced/audio/DecoderIsolation.java',
+                'io/github/pima95/musictoastenhanced/audio/FfmpegDecoder.java',
+                'io/github/pima95/musictoastenhanced/audio/MusicDuckChannel.java',
+                'io/github/pima95/musictoastenhanced/audio/NativeAudioFormat.java',
+                'io/github/pima95/musictoastenhanced/audio/OggVorbisDuration.java',
+                'io/github/pima95/musictoastenhanced/gui/AccentPalette.java',
+                'io/github/pima95/musictoastenhanced/gui/CompactToastAnimation.java',
+                'io/github/pima95/musictoastenhanced/gui/InventoryToastExclusions.java',
+                'io/github/pima95/musictoastenhanced/gui/MusicToastFold.java',
+                'io/github/pima95/musictoastenhanced/gui/MusicToastLayout.java',
+                'io/github/pima95/musictoastenhanced/gui/PackIconImage.java',
+                'io/github/pima95/musictoastenhanced/gui/ScrollingTitle.java',
+                'io/github/pima95/musictoastenhanced/gui/SeekMath.java',
+                'io/github/pima95/musictoastenhanced/gui/ToastPreferences.java',
+                'io/github/pima95/musictoastenhanced/music/DirectMediaImport.java',
+                'io/github/pima95/musictoastenhanced/music/ImportStage.java',
+                'io/github/pima95/musictoastenhanced/music/ImportedMedia.java',
+                'io/github/pima95/musictoastenhanced/music/LocalStartPolicy.java',
+                'io/github/pima95/musictoastenhanced/music/LocalTrackLibrary.java',
+                'io/github/pima95/musictoastenhanced/music/MusicController.java',
+                'io/github/pima95/musictoastenhanced/music/MusicDuckState.java',
+                'io/github/pima95/musictoastenhanced/music/MusicHistory.java',
+                'io/github/pima95/musictoastenhanced/music/MusicNavigation.java',
+                'io/github/pima95/musictoastenhanced/music/MusicTrack.java',
+                'io/github/pima95/musictoastenhanced/music/PlaybackSequence.java',
+                'io/github/pima95/musictoastenhanced/music/PlaybackState.java',
+                'io/github/pima95/musictoastenhanced/music/RecentTrackSelector.java',
+                'io/github/pima95/musictoastenhanced/music/SafeMediaUrl.java',
+                'io/github/pima95/musictoastenhanced/music/ShuffleCycle.java',
+                'io/github/pima95/musictoastenhanced/music/TrackMetadata.java',
+                'io/github/pima95/musictoastenhanced/music/TrackTitle.java'
+            )
+        }
+        dependencies { add('nativeCheckCoreImplementation', 'org.slf4j:slf4j-api:2.0.17') }
+    }
     // Dependency-free regression checks, isolated from the default JUnit test discovery.
     sourceSets {
         musicChecks {
             java.srcDir(rootProject.file('common/src/test/java'))
             java.srcDir(rootProject.file('tools'))
-            compileClasspath += sourceSets.main.output
-            runtimeClasspath += sourceSets.main.output
+            if (nativeChecksOnly) {
+                compileClasspath += sourceSets.nativeCheckCore.output + sourceSets.nativeCheckCore.compileClasspath
+                runtimeClasspath += sourceSets.nativeCheckCore.runtimeClasspath
+                runtimeClasspath += files(sourceSets.main.output.resourcesDir).builtBy(tasks.named('processResources'))
+            } else {
+                compileClasspath += sourceSets.main.output
+                runtimeClasspath += sourceSets.main.output
+            }
         }
     }
     tasks.register('musicHistoryTest', JavaExec) {

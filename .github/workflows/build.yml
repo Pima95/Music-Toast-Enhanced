@@ -242,9 +242,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bubblewrap libpulse0 libasound2t64 libva2 libva-drm2 libva-x11-2 libvdpau1 libdrm2 libgl1 libx11-6 libxext6 libxfixes3
       - name: Check packaged architecture and codec conversions on both loaders
+        if: runner.os == 'macOS'
         env:
           EXPECTED_PLATFORM: ${{ matrix.platform }}
         run: ./gradlew :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest :fabric:decoderCapabilities :fabric:decoderPolicyTest "-PexpectedCodecPlatform=$EXPECTED_PLATFORM" --no-daemon
+      - name: Check ARM64 codec conversions using production core and verified loader resources
+        if: runner.os == 'Linux'
+        run: ./gradlew :fabric:musicHistoryTest :neoforge:musicHistoryTest :fabric:bundledCodecTest :neoforge:bundledCodecTest :fabric:decoderCapabilities :fabric:decoderPolicyTest -PnativeChecksOnly=true -PexpectedCodecPlatform=linux-arm64 --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: decoder-capabilities-${{ matrix.platform }}
@@ -269,7 +273,7 @@ jobs:
           fi
       - name: Require Linux ARM64 namespace isolation and actual packaged conversion on both loaders
         if: runner.os == 'Linux'
-        run: ./gradlew :fabric:decoderIsolationTest :fabric:bundledCodecTest :neoforge:bundledCodecTest -PdecoderIsolation=linux-bwrap -PexpectedCodecPlatform=linux-arm64 --no-daemon
+        run: ./gradlew :fabric:decoderIsolationTest :fabric:bundledCodecTest :neoforge:bundledCodecTest -PnativeChecksOnly=true -PdecoderIsolation=linux-bwrap -PexpectedCodecPlatform=linux-arm64 --no-daemon
       - name: Check macOS App Sandbox synthetic feasibility (not FFmpeg)
         if: runner.os == 'macOS'
         run: python3 tools/macos-isolation/test-app-sandbox.py
