@@ -5,8 +5,8 @@ dependencies {
     include(implementation("javazoom:jlayer:1.0.1"))
     include(implementation("org.jflac:jflac-codec:1.5.2"))
     minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
-    modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+    implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
 }
 processResources {
     inputs.property 'version', project.version
