@@ -15,6 +15,12 @@ neoForge {
         }
     }
 }
+dependencies {
+    jarJar(implementation("javazoom:jlayer:1.0.1")) { version { strictly "1.0.1" } }
+    jarJar(implementation("org.jflac:jflac-codec:1.5.2")) { version { strictly "1.5.2" } }
+    additionalRuntimeClasspath "javazoom:jlayer:1.0.1"
+    additionalRuntimeClasspath "org.jflac:jflac-codec:1.5.2"
+}
 processResources {
     inputs.property 'version', project.version
     inputs.property 'license', rootProject.mod_license

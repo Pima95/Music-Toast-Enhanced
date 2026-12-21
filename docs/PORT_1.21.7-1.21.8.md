@@ -1,25 +1,25 @@
-# Minecraft 1.21.7 / 1.21.8 port
+# Minecraft 1.21.7 / 1.21.8 — Java audio port
 
-Base: `32568a141d6c8ca4d2ee67c5951a400d39146daa`, mod version 1.0.0, Minecraft 1.21.6 on main. No additional branch or release. Java 21 and Gradle 8.14.3 retained.
+Both versions use the shared Java audio implementation from the tested Minecraft 1.21.6 main branch (MP3 via JLayer, FLAC via jFLAC, PCM WAV/AIFF via Java Sound, native OGG Vorbis). The old FFmpeg runtime, bundled platform archives, executable sandbox/broker and native integration are absent from this tree. Unsupported MP4/MOV/AAC/M4A/Opus/WMA/WebM are not advertised or accepted.
 
-| Minecraft | Fabric Loader | Fabric API | NeoForge |
+| Minecraft | Fabric API | NeoForge | Java |
 |---|---|---|---|
-| 1.21.7 (default) | 0.16.14 | 0.129.0+1.21.7 | 21.7.25-beta |
-| 1.21.8 | 0.16.14 | 0.129.0+1.21.8 | 21.8.9 |
+| 1.21.7 (default) | 0.129.0+1.21.7 | 21.7.25-beta | 21 |
+| 1.21.8 | 0.129.0+1.21.8 | 21.8.9 | 21 |
 
-Both versions share the same source and assets. The selected Minecraft version is written into loader metadata and artifact names; each JAR is restricted to its own game version. Four build jobs check the four combinations. Do not claim a universal JAR until binary compatibility is demonstrated.
+Fabric Loader 0.16.14; Fabric Loom 1.10.5; ModDevGradle 2.0.148. Both Minecraft versions are compiled and tested separately on both loaders with the exact selected metadata. The vanilla GUI/mixin implementation is shared with the verified previous port; no graphics changes introduced by the decoder migration.
 
-Reviewed the official Mojang client mappings for 1.21.6, 1.21.7 and 1.21.8: no removed or changed named members matching the source references in directly imported Minecraft classes were detected. This is a static screen, not proof of mixin injection points or runtime behavior. See the [Fabric migration notes](https://fabricmc.net/2025/06/15/1216.html), [NeoForge 1.21.7 primer](https://docs.neoforged.net/primer/docs/1.21.7/) and [1.21.8 primer](https://docs.neoforged.net/primer/docs/1.21.8/).
+## Build and verification
 
-FFmpeg archives, archive hash baseline, decoder code, import limits, GUI assets and isolation tests are unchanged. Existing platform checks continue with the default 1.21.7; the 1.21.8 loader builds also run their normal check tasks.
+- `./gradlew clean build` — defaults to Minecraft 1.21.7.
+- `./gradlew clean build -Pminecraft_version=1.21.8` — Minecraft 1.21.8.
+- The CI matrix checks both loaders on Linux, Windows and macOS, runs Java audio regressions, and rejects executable payloads recursively inside release JARs.
+- The decoder is in-process; green builds do not complete security or gameplay acceptance tests.
 
-## Acceptance checklist (each Minecraft version and loader)
+## Maintainer acceptance
 
-- [ ] Successful build and regression checks in CI.
-- [ ] Client startup, no mixin failures in latest.log.
-- [ ] Vanilla music, Next/Previous, pause/resume, seeking and natural transition.
-- [ ] Toast in title/pause/inventory/gameplay, all sizes and positions; options persist.
-- [ ] Existing local music packs, local WAV/OGG and conversion of MP3/MP4; HTTPS import with authorized media.
-- [ ] Resource reload, world transitions and clean exit; check Windows event log if conversion fails.
-
-Use disposable test worlds and game profiles. Existing Windows AppContainer test procedure and explicitly trusted broker hash remain applicable. See BUILDING.md for commands. No public release authorized.
+- [ ] Start both loaders on 1.21.7 and 1.21.8 with matching Fabric API or NeoForge.
+- [ ] Native music, OGG/WAV, converted MP3/FLAC/AIFF, local folder and ZIP playlists, HTTPS import.
+- [ ] Toast controls: fold/unfold, pause/resume, previous/next, seek, track change.
+- [ ] Check crash logs, menu overlays, resource reload and shutdown.
+- [ ] Complete in-process Java decoder review and publishing/licensing gates.

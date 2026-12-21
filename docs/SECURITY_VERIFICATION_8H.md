@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8H — import staging ownership and bounded history (2026-12-15)
 
 Baseline 6e7a57dd194ceebec77450c7b20999b7a6b18f69; CI [49502571101](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49502571101) completed successfully for Fabric, NeoForge and Windows codecs. Maintainer reports no recurrence of visual freeze in latest test. Root cause not established; keep diagnostic switches. No new gameplay or UI behavior beyond requested history limit.
