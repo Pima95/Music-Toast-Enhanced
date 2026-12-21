@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8E — transport and decoder resource checks (2026-12-14)
 
 Baseline d8fcf54a7c43879fb1219a860f3adb570fede4af. Previous CI 49332128758 succeeded for Fabric, NeoForge and Windows codecs; maintainer screenshots confirm compact toast/advancement drawing, with layout defects corrected in baseline. Prior security CI 49327123557 succeeded. Keep complete FFmpeg 8.1.2-1.5.14, 0.6.0-dev, client-only, private repository and release hold.

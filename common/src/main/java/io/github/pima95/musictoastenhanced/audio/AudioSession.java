@@ -36,7 +36,7 @@ final class AudioSession {
         long remaining = maxBytes - bytes;
         int scanned = 0;
         for (var paths = owned.iterator(); paths.hasNext();) {
-            if (++scanned % 16 == 0) FfmpegDecoder.checkRequest(deadline, cancelled);
+            if (++scanned % 16 == 0) JavaAudioDecoder.checkRequest(deadline, cancelled);
             Path path = paths.next();
             try {
                 var attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);

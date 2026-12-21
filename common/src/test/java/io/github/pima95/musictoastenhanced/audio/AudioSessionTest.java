@@ -51,13 +51,13 @@ public final class AudioSessionTest {
             // Pre-cancel and expired deadline reject before opening any media or launching a decoder.
             var missing = new io.github.pima95.musictoastenhanced.music.LocalTrackLibrary.Source(root.resolve("missing.ogg"), null);
             try {
-                FfmpegDecoder.convert(missing, root, () -> true);
+                JavaAudioDecoder.convert(missing, root, () -> true);
                 throw new AssertionError("Cancelled conversion accepted");
             } catch (InterruptedIOException expected) {}
             try {
-                FfmpegDecoder.convert(missing, root, System.nanoTime() - 1);
+                JavaAudioDecoder.convert(missing, root, System.nanoTime() - 1);
                 throw new AssertionError("Expired conversion accepted");
-            } catch (FfmpegDecoder.ConversionTimeoutException expected) {}
+            } catch (JavaAudioDecoder.ConversionTimeoutException expected) {}
             System.out.println("Audio session ownership, bounded registry and conversion cancellation checks passed");
         } catch (IOException e) { throw new AssertionError(e); }
         finally {
@@ -79,7 +79,7 @@ public final class AudioSessionTest {
         try {
             session.reserve(24, System.nanoTime() - 1, () -> false);
             throw new AssertionError("Expired admission scan accepted");
-        } catch (FfmpegDecoder.ConversionTimeoutException expected) {}
+        } catch (JavaAudioDecoder.ConversionTimeoutException expected) {}
         // Simulate a consumer removing a later entry while accounting is underway.
         session.reserve(32, null, () -> {
             try { Files.deleteIfExists(last); }

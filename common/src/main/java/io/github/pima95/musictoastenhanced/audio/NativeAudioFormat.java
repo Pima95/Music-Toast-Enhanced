@@ -51,9 +51,12 @@ public final class NativeAudioFormat {
         try (var in = new BufferedInputStream(Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS))) {
             decodedWave(in, length, deadline, cancelled);
         }
-        FfmpegDecoder.checkRequest(deadline, cancelled);
+        JavaAudioDecoder.checkRequest(deadline, cancelled);
     }
 
+    public static Snapshot inspect(Path path, String ext, Long deadline, BooleanSupplier cancelled) throws IOException {
+        return inspect(path, ext, deadline, cancelled, false);
+    }
     private static Snapshot inspect(Path path, String ext, Long deadline, BooleanSupplier cancelled,
                                     boolean normalized) throws IOException {
         require(supports(ext));
@@ -70,7 +73,7 @@ public final class NativeAudioFormat {
                 }
             } else duration = vorbis(in, length, deadline, cancelled, normalized);
             require(Double.isFinite(duration) && duration > 0 && duration <= 7200);
-            FfmpegDecoder.checkRequest(deadline, cancelled);
+            JavaAudioDecoder.checkRequest(deadline, cancelled);
             return new Snapshot(path, !ext.equals("wav"), duration);
         }
     }
@@ -84,7 +87,7 @@ public final class NativeAudioFormat {
         long consumed = 0, serial = -1, sequence = 0, rate = 0, lastGranule = 0;
         int packet = 0, packetBytes = 0;
         while (consumed < length) {
-            FfmpegDecoder.checkRequest(deadline, cancelled);
+            JavaAudioDecoder.checkRequest(deadline, cancelled);
             read(in, h, 27);
             require(ascii(h, 0, "OggS") && h[4] == 0);
             int flags = h[5] & 255, count = h[26] & 255;
@@ -137,7 +140,7 @@ public final class NativeAudioFormat {
         }
         throw new IOException("Missing Vorbis end of stream");
     }
-    // FFmpeg normally includes a short LIST/INFO metadata chunk in its WAV.
+    // Legacy releases may include a short LIST/INFO metadata chunk in its WAV.
     // Validate the container directly before handing it to the JVM audio parser.
     // The converter specifies stereo, 44.1 kHz, signed 16-bit little-endian PCM.
     // Allow bounded ancillary chunks ahead of data, not a second fmt/data chunk,
@@ -151,7 +154,7 @@ public final class NativeAudioFormat {
         boolean format = false;
         int chunks = 0;
         while (position < length) {
-            FfmpegDecoder.checkRequest(deadline, cancelled);
+            JavaAudioDecoder.checkRequest(deadline, cancelled);
             require(++chunks <= 64 && length - position >= 8);
             read(in, chunk, 8);
             position += 8;
@@ -172,7 +175,7 @@ public final class NativeAudioFormat {
                 byte[] buffer = new byte[65536];
                 long remaining = size;
                 while (remaining > 0) {
-                    FfmpegDecoder.checkRequest(deadline, cancelled);
+                    JavaAudioDecoder.checkRequest(deadline, cancelled);
                     int n = (int)Math.min(buffer.length, remaining);
                     read(in, buffer, n);
                     remaining -= n;

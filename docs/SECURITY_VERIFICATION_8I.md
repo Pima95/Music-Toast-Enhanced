@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8I — transport framing and shared import deadline (2026-12-15)
 
 Baseline d0e6f21302a0875da64b342b129f90dca36e95fb. CI [49506426630](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49506426630) completed successfully for Fabric, NeoForge and Windows codecs. Latest supplied logs confirm history capacity 16 and ordinary shutdown; intermittent visual freeze/crash is not conclusively diagnosed. Keep renderer, all features, private repository, 0.6.0-dev, client-only and complete FFmpeg 8.1.2-1.5.14 unchanged.
