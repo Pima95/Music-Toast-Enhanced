@@ -13,9 +13,6 @@ ext.fabric_api_version = target.fabricApi
 ext.neoforge_version = target.neoForge
 ext.neoforge_version_range = "[${target.neoForge},${target.neoForgeUpper})"
 
-// Both loader smoke tests extract and launch the same native decoder. Keep
-// ordinary compilation parallel, but avoid competing native smoke tests in a
-// single Gradle invocation (especially during cold Windows executable scans).
 subprojects {
     apply plugin: 'java'
     group = rootProject.maven_group
