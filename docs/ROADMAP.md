@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Music Toast Enhanced — official development roadmap
 
 Approved on 2026-12-12. Initial target: Minecraft 1.21.6, Java 21, Fabric and NeoForge. Both loaders share common sources and assets; no Architectury. The square icon and extended logo are approved.

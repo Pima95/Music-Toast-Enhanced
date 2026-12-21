@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
-import net.minecraft.client.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.List;
 import io.github.pima95.musictoastenhanced.mixin.ContainerBoundsAccessor;
@@ -118,33 +117,33 @@ public final class InventoryToastOverlay {
         finally { graphics.pose().popMatrix(); drawing = false; }
     }
 
-    public static boolean click(Screen screen, MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0) return false;
+    public static boolean click(Screen screen, double x, double y, int button) {
+        if (button != 0) return false;
         ownsPress = false;
         Minecraft client = Minecraft.getInstance();
         if (screen != owner || controls == null || !enabled(client, screen)
                 || itemGesture(client, (AbstractContainerScreen<?>)screen) || !controls.hasLayout()) return false;
         // Recompute bounds in case a recipe book or modded panel moved since the last frame.
         if (!occupied.equals(bounds(client, (AbstractContainerScreen<?>)screen))) return false;
-        ownsPress = controls.click(event, doubleClick);
+        ownsPress = controls.click(x, y, button);
         return ownsPress;
     }
-    public static boolean drag(Screen screen, MouseButtonEvent event, double dx, double dy) {
-        if (!ownsPress || event.button() != 0) return false;
+    public static boolean drag(Screen screen, double x, double y, int button, double dx, double dy) {
+        if (!ownsPress || button != 0) return false;
         if (screen == owner && controls != null && enabled(Minecraft.getInstance(), screen)
                 && !itemGesture(Minecraft.getInstance(), (AbstractContainerScreen<?>)screen)) {
-            controls.drag(event, dx, dy);
+            controls.drag(x, y, button, dx, dy);
         }
         return true;
     }
-    public static boolean release(Screen screen, MouseButtonEvent event) {
-        if (!ownsPress || event.button() != 0) return false;
+    public static boolean release(Screen screen, double x, double y, int button) {
+        if (!ownsPress || button != 0) return false;
         ownsPress = false;
         if (screen == owner && controls != null) {
             if (enabled(Minecraft.getInstance(), screen)
                     && !itemGesture(Minecraft.getInstance(), (AbstractContainerScreen<?>)screen)
                     && occupied.equals(bounds(Minecraft.getInstance(), (AbstractContainerScreen<?>)screen)))
-                controls.release(event);
+                controls.release(x, y, button);
             else controls.cancelCapture();
         }
         return true;

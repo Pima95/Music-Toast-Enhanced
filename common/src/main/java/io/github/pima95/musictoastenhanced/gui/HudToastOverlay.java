@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
-import net.minecraft.client.input.MouseButtonEvent;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
 import io.github.pima95.musictoastenhanced.mixin.MusicManagerAccessor;
 import net.minecraft.client.Minecraft;
@@ -82,25 +81,25 @@ public final class HudToastOverlay {
                 && titleInteractive && controls != null && controls.hasLayout()
                 && visible != null && screen.width == frameWidth && screen.height == frameHeight;
     }
-    public static boolean click(Screen screen, MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0) return false;
+    public static boolean click(Screen screen, double x, double y, int button) {
+        if (button != 0) return false;
         pressOwner = null;
         if (!acceptsInput(screen)) return false;
-        if (!controls.click(event, doubleClick)) return false;
+        if (!controls.click(x, y, button)) return false;
         pressOwner = screen;
         return true;
     }
-    public static boolean drag(Screen screen, MouseButtonEvent event, double dx, double dy) {
-        if (event.button() != 0 || pressOwner != screen) return false;
-        if (acceptsInput(screen)) controls.drag(event, dx, dy);
+    public static boolean drag(Screen screen, double x, double y, int button, double dx, double dy) {
+        if (button != 0 || pressOwner != screen) return false;
+        if (acceptsInput(screen)) controls.drag(x, y, button, dx, dy);
         return true;
     }
-    public static boolean release(Screen screen, MouseButtonEvent event) {
-        if (event.button() != 0 || pressOwner == null) return false;
+    public static boolean release(Screen screen, double x, double y, int button) {
+        if (button != 0 || pressOwner == null) return false;
         boolean owned = pressOwner == screen;
         pressOwner = null;
         if (controls != null) {
-            if (owned && acceptsInput(screen)) controls.release(event);
+            if (owned && acceptsInput(screen)) controls.release(x, y, button);
             else controls.cancelCapture();
         }
         return owned;

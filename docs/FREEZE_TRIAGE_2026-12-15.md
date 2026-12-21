@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Visual freeze triage — 2026-12-15
 
 Baseline 98b043644e4a03799b4b4c01de158b8234fee93f. Maintainer reports game froze during phase 8G validation. Two supplied compressed logs describe the same Fabric 1.21.6 session, Java 21.0.13.1+2-LTS Adoptium. At 09:24:47 vanilla menu music started, and five Next selections completed between 09:25:25 and 09:25:34. Stopping logged at 09:25:44. No fatal Java exception, repeated Dynamic Transforms UBO growth, local preparation or FFmpeg conversion observed in these logs; no GPU/driver identification or thread dump. Time of visual freeze unknown. Unlike the prior incident, this log shows no world entry. Not proof that FFmpeg, controls or GPU caused the freeze. Security report and prior CI passed independently of gameplay.

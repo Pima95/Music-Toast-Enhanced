@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
-import net.minecraft.client.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.function.Consumer;
 import io.github.pima95.musictoastenhanced.MusicToastEnhanced;
@@ -40,26 +39,24 @@ public final class MusicToastControls {
     public boolean hasLayout() { return layout != null; }
     public boolean captureActive() { return captured != null; }
 
-    public boolean click(MouseButtonEvent event, boolean doubleClick) {
-        double x = event.x(), y = event.y();
-        int button = event.button();
+    public boolean click(double x, double y, int button) {
         if (clickFold(x, y, button)) return true;
         if (layout == null || button != 0 || !layout.contains(x, y)
                 || (foldFrame != null && !foldFrame.expanded())) return false;
         if (captured != null) cancelCapture();
-        if (seekBar.mouseClicked(event, doubleClick)) captured = seekBar;
-        else for (var control : buttons) if (control.mouseClicked(event, doubleClick)) { captured = control; break; }
+        if (seekBar.mouseClicked(x, y, button)) captured = seekBar;
+        else for (var control : buttons) if (control.mouseClicked(x, y, button)) { captured = control; break; }
         if (captured != null) { captured.setFocused(true); return true; }
         return false;
     }
-    public boolean drag(MouseButtonEvent event, double dx, double dy) {
-        if (captured == null || event.button() != 0) return false;
-        if (captured.visible && captured.active) captured.mouseDragged(event, dx, dy);
+    public boolean drag(double x, double y, int button, double dx, double dy) {
+        if (captured == null || button != 0) return false;
+        if (captured.visible && captured.active) captured.mouseDragged(x, y, button, dx, dy);
         return true;
     }
-    public boolean release(MouseButtonEvent event) {
-        if (captured == null || event.button() != 0) return false;
-        if (captured.visible && captured.active) captured.mouseReleased(event);
+    public boolean release(double x, double y, int button) {
+        if (captured == null || button != 0) return false;
+        if (captured.visible && captured.active) captured.mouseReleased(x, y, button);
         cancelCapture();
         return true;
     }

@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8C — continued security verification (2026-12-14)
 
 Baseline: `677d17be25b2cbed67c14b7c705bd356764995af`. Development 0.6.0-dev, Minecraft 1.21.6, Java 21. Repository remains private; no publication or release tag. Corrective work only.

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
-import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -53,7 +52,7 @@ final class MusicControlButton extends AbstractButton {
         setTooltip(Tooltip.create(label));
     }
 
-    @Override public void onPress(InputWithModifiers input) {
+    @Override public void onPress() {
         if (visible && active) action.run();
     }
 

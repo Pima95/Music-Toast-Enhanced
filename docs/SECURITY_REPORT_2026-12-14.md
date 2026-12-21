@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8B — security review and remediation status
 
 Date: 2026-12-14. Baseline: `05f8dde4211e01f2d41660c6e1f0096a4c4855f4` (main, private), Minecraft 1.21.6, Java 21, Fabric and NeoForge, 0.6.0-dev. Feature freeze and all release gates remain in force. This is a targeted defensive source review and public advisory triage, not a penetration test or security certification.

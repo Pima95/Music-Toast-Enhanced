@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8J — actual TLS handshake verification
 
 Baseline c8f0fe8a3d48bc769f30c0dff1e3fceb8d454173; CI [49507577525](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49507577525) passed Fabric, NeoForge and Windows. Maintainer reports almost all local checks performed; individual outcomes not asserted.

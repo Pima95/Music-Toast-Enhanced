@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8L — initial Linux OS isolation (2026-12-15)
 
 Baseline e889bab10dedcdf8ace8ed01ba8012cf98c134b3. CI [49510186424](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49510186424) passed all three jobs. Maintainer reports phase 8K works.
