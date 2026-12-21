@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8 security audit — initial register
 
 Scope: private Music Toast Enhanced code and disposable local fixtures only. Baseline 9a4ba48938c497d4e026ef168e1247e5beae4227. No testing of external systems, production machines or personal data. Severity is a preliminary engineering priority, not a CVSS assessment.

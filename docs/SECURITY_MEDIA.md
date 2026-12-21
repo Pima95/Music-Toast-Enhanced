@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Media import security and limits
 
 Development implementation, not a security certification. Only user-initiated Add requests, HTTPS port 443, DNS hostname, checked public IPv4, pinned TCP peer, normal TLS hostname/certificate validation, no proxy/redirects/cookies/authentication, bounded HTTP response and deadline. No automatic refresh or URL storage. The remote host sees the user's IP address and request. Static M3U/M3U8 only: up to 16 absolute direct media URLs, no HLS, relative or nested playlists. Every member independently validated. 128 MiB per transfer, 256 MiB per import, 1 GiB generated-import storage cap, 60-second response deadline, one import worker. DNS and TLS handshake may exceed the nominal response deadline in pathological conditions. Files are staged in a hidden generated directory, converted, checked and moved into tracks only when complete; no arbitrary remote filenames or executables, no overwrite of existing music.

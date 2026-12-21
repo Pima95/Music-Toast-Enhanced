@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.music;
 
-import io.github.pima95.musictoastenhanced.audio.FfmpegDecoder;
+import io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -31,10 +31,10 @@ public final class OfflineImportTest {
         };
         DirectMediaImport.importUrl(base + "legacy.ogg", game, valid);
         try (var files = Files.list(root)) {
-            Path wav = files.filter(p -> p.getFileName().toString().endsWith(".wav")).findFirst().orElseThrow();
+            Path wav = files.filter(p -> p.getFileName().toString().endsWith(".ogg")).findFirst().orElseThrow();
             String id = "file:" + wav.getFileName();
             if (!ImportedMedia.registered(game, id)) throw new AssertionError("New WAV import not registered");
-            nativeWav(wav);
+            nativeFile(wav);
             ImportedMedia.delete(game, id);
             if (Files.exists(wav)) throw new AssertionError("New WAV import not deleted");
         }
@@ -44,7 +44,7 @@ public final class OfflineImportTest {
             try (var members = Files.list(album)) {
                 List<Path> paths = members.toList();
                 if (paths.size() != 2) throw new AssertionError("Missing playlist output");
-                for (Path path : paths) nativeWav(path);
+                for (Path path : paths) nativeFile(path);
             }
             String id = "folder:" + album.getFileName();
             if (!ImportedMedia.registered(game, id)) throw new AssertionError("New playlist not registered");
@@ -64,12 +64,12 @@ public final class OfflineImportTest {
         try (var records = Files.list(root.resolve(".mte-import-registry"))) {
             if (records.findAny().isPresent()) throw new AssertionError("Stale import registry record");
         }
-        System.out.println("Offline HTTPS-import path: WAV single/playlist, legacy OGG normalization, native reuse, registered deletion and failed-playlist cleanup passed");
+        System.out.println("Offline HTTPS-import path: OGG single and mixed OGG/PCM playlist, native reuse, registered deletion and failed-playlist cleanup passed");
     }
-    private static void nativeWav(Path path) throws Exception {
-        if (!path.getFileName().toString().endsWith(".wav")) throw new AssertionError("Expected WAV import");
-        var snapshot = FfmpegDecoder.snapshotNative(new LocalTrackLibrary.Source(path, null), () -> false);
-        if (snapshot == null || snapshot.vorbis() || Files.mismatch(path, snapshot.file()) != -1)
+    private static void nativeFile(Path path) throws Exception {
+        boolean ogg = path.getFileName().toString().endsWith(".ogg");
+        var snapshot = JavaAudioDecoder.snapshotNative(new LocalTrackLibrary.Source(path, null), () -> false);
+        if (snapshot == null || snapshot.vorbis() != ogg || Files.mismatch(path, snapshot.file()) != -1)
             throw new AssertionError("New import requires another conversion");
         Files.delete(snapshot.file());
     }
