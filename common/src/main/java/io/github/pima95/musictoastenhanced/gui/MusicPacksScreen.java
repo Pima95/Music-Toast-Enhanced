@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.ArrayList;
@@ -206,10 +208,10 @@ public final class MusicPacksScreen extends Screen {
         }
     }
 
-    @Override public boolean mouseClicked(double x, double y, int button) {
-        boolean result = super.mouseClicked(x, y, button);
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        boolean result = super.mouseClicked(event, doubleClick);
         // Screen assigns focus after the click callback, so clear it here, not in onPress.
-        if (button == 0 && (getFocused() == openFolder || getFocused() == refreshButton || getFocused() == addUrlButton || getFocused() == deleteButton)) {
+        if (event.button() == 0 && (getFocused() == openFolder || getFocused() == refreshButton || getFocused() == addUrlButton || getFocused() == deleteButton)) {
             setFocused(null);
         }
         return result;
@@ -439,8 +441,8 @@ public final class MusicPacksScreen extends Screen {
             return name().copy().append(" — ").append(description());
         }
 
-        @Override public void render(GuiGraphics g, int index, int y, int x, int rowWidth, int rowHeight,
-                int mouseX, int mouseY, boolean hovered, float delta) {
+        @Override public void renderContent(GuiGraphics g, int mouseX, int mouseY, boolean hovered, float delta) {
+            int x = getContentX(), y = getContentY(), rowWidth = getContentWidth();
             iconX = x;
             iconY = y;
             ResourceLocation icon = icons.get(id);
@@ -490,8 +492,9 @@ public final class MusicPacksScreen extends Screen {
             }
         }
 
-        @Override public boolean mouseClicked(double x, double y, int button) {
-            if (button != 0) return false;
+        @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            double x = event.x(), y = event.y();
+            if (event.button() != 0) return false;
             boolean overIcon = x >= iconX && x < iconX + 32 && y >= iconY && y < iconY + 32;
             if (!overIcon) {
                 deleteTarget = id;
@@ -505,7 +508,8 @@ public final class MusicPacksScreen extends Screen {
             return true;
         }
 
-        @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
+        @Override public boolean keyPressed(KeyEvent event) {
+            int key = event.key();
             if (key == GLFW.GLFW_KEY_DELETE && registeredImports.contains(id)) {
                 confirmDelete(id);
                 return true;

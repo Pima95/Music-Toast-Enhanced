@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.gui;
 
+import net.minecraft.client.input.MouseButtonEvent;
 import io.github.pima95.musictoastenhanced.music.MusicProgressTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -52,21 +53,21 @@ final class MusicSeekBar extends AbstractWidget {
         return progress.elapsed();
     }
 
-    @Override public void onClick(double x, double y) {
+    @Override public void onClick(MouseButtonEvent event, boolean doubleClick) {
         if (!visible || !active) return;
         dragTrack = progress;
-        dragFraction = SeekMath.fraction(x, start, end);
+        dragFraction = SeekMath.fraction(event.x(), start, end);
     }
 
-    @Override protected void onDrag(double x, double y, double dx, double dy) {
-        if (dragTrack != null) dragFraction = SeekMath.fraction(x, start, end);
+    @Override protected void onDrag(MouseButtonEvent event, double dx, double dy) {
+        if (dragTrack != null) dragFraction = SeekMath.fraction(event.x(), start, end);
     }
 
-    @Override public void onRelease(double x, double y) {
+    @Override public void onRelease(MouseButtonEvent event) {
         var track = dragTrack;
         dragTrack = null;
         if (track != null && visible && active && track.sameTrack(progress)) {
-            MusicProgressTracker.seek(client, track, SeekMath.fraction(x, start, end));
+            MusicProgressTracker.seek(client, track, SeekMath.fraction(event.x(), start, end));
         }
     }
 
