@@ -28,8 +28,8 @@ subprojects {
         transitive = false
     }
     dependencies {
-        codecAudit 'javazoom:jlayer:1.0.1'
-        codecAudit 'org.jflac:jflac-codec:1.5.2'
+        add('codecAudit', 'javazoom:jlayer:1.0.1')
+        add('codecAudit', 'org.jflac:jflac-codec:1.5.2')
     }
     def verifyCodecs = tasks.register('verifyJavaCodecLibraries') {
         inputs.files(codecAudit)
