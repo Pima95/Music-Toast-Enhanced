@@ -1,6 +1,12 @@
 plugins {
     id 'net.neoforged.moddev'
 }
+dependencies {
+    jarJar(implementation("javazoom:jlayer:1.0.1")) { version { strictly "1.0.1" } }
+    jarJar(implementation("org.jflac:jflac-codec:1.5.2")) { version { strictly "1.5.2" } }
+    additionalRuntimeClasspath "javazoom:jlayer:1.0.1"
+    additionalRuntimeClasspath "org.jflac:jflac-codec:1.5.2"
+}
 neoForge {
     version = rootProject.neoforge_version
     runs {

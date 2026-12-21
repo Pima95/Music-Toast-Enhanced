@@ -219,11 +219,7 @@ public final class LocalPlayback {
         MusicToastEnhanced.LOGGER.info("Local music prepared: format={}, method={}",
                 source.extension(), audio.converted().getFileName().toString().startsWith("mte-native-")
                         ? (audio.vorbis() ? "native Vorbis" : "native PCM")
-                        : switch (System.getProperty("musictoastenhanced.decoderIsolation", "compatibility")) {
-                            case "windows-appcontainer" -> "FFmpeg (Windows AppContainer requested), PCM";
-                            case "linux-bwrap" -> "FFmpeg (Linux Bubblewrap requested), PCM";
-                            default -> "FFmpeg, PCM";
-                        });
+                        : "Java decoder, PCM");
         return track;
     }
 

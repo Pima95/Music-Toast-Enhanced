@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Maintainer-approved client changes — 2026-12-14
 
 Explicit exceptions to the feature freeze. No networking, server mod, changes to world data, recipes or blocks. Music ducking observes locally active RECORDS-channel sounds within 32 blocks for vanilla note-block event IDs and 64 blocks for other RECORDS sounds (including jukeboxes). This is a conservative proximity approximation, not exact acoustic attenuation or an inventory check. Nearby other players/redstone can trigger it; muted records do not trigger it. Envelope: 20% of existing gain after approximately four client ticks, note hold 30 ticks, recovery approximately 16 ticks; pause/menu/world reset releases gain. Only the managed MUSIC channel is modified on its sound executor, maintaining base volume and manual pause. No saved options modified. No polling blocks or packets.

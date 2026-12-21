@@ -10,7 +10,7 @@ A lightweight client-side Minecraft mod that adds previous, play/pause and next 
 
 Initial target: Minecraft 1.21.6, Fabric and NeoForge, Java 21. Both loaders are first-class targets. Later Minecraft releases will be ported in order; older releases are deferred.
 
-**Status:** `0.6.0-dev` — the maintainer validated position and size options. The maintainer validated the previous palette and pack UI. Idle toast, frameless palette and native-style music pack lists are implemented. Inventory notification deduplication and built-in pack playback gating are implemented for testing; local multi-format catalog discovery, ZIP packs with custom icons, and pack selection are implemented for testing. Local playback has been validated using external FFmpeg. Development builds now package a portable decoder for supported desktop platforms, with no separate FFmpeg installation intended (Linux requires compatible OS shared libraries). Packaged decoder tests and [distribution review](docs/DECODER_LICENSES.md) are pending. Configurable keybindings remain planned. See [settings roadmap](docs/TOAST_SETTINGS.md).
+**Status:** 1.0.0 — Java-only audio preparation in development. Vanilla and compatible OGG Vorbis/WAV playback are preserved; MP3, FLAC (16/24-bit mono/stereo) and PCM AIFF/WAV are supported by Java decoders. Other codecs and video containers are not supported. No executable installation or download.
 
 Standard resource packs and mods using Minecraft's MusicManager are supported by design; see [custom music compatibility](docs/CUSTOM_MUSIC.md) for scope and pending integration tests. Independent music players are not automatically controlled.
 
@@ -22,7 +22,7 @@ The public name, mod ID (`musictoastenhanced`), Java packages, resource namespac
 
 ## License
 
-Music Toast Enhanced is licensed under the Apache License, Version 2.0 (Apache-2.0). See [LICENSE](LICENSE). Third-party components retain their respective licenses. Development builds include FFmpeg from JavaCPP Presets as a separate executable; see [third-party notices](THIRD_PARTY_NOTICES.md) and [decoder distribution requirements](docs/DECODER_LICENSES.md).
+Music Toast Enhanced is licensed under the Apache License, Version 2.0 (Apache-2.0). See [LICENSE](LICENSE). Third-party components retain their respective licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Release hold
 

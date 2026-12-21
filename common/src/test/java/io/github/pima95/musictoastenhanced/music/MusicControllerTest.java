@@ -493,8 +493,8 @@ public final class MusicControllerTest {
                     throw new AssertionError("accepted unsafe playlist"); }
                 catch (java.io.IOException expected) {}
             }
-            check(io.github.pima95.musictoastenhanced.audio.FfmpegDecoder.format("mov").equals("mov"), "fixed MOV demuxer");
-            try { io.github.pima95.musictoastenhanced.audio.FfmpegDecoder.format("m3u"); throw new AssertionError("manifest decoder allowed"); }
+            check(io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format("mp3").equals("mp3"), "MP3 decoder supported");
+            try { io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format("m3u"); throw new AssertionError("manifest decoder allowed"); }
             catch (java.io.IOException expected) {}
         } catch (java.io.IOException e) { throw new AssertionError(e); }
     }
@@ -580,7 +580,6 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
-        io.github.pima95.musictoastenhanced.audio.DecoderArchiveTest.run();
         testTransportDeadline();
         testTransportFramingLimits();
         TlsTransportTest.run();
@@ -763,7 +762,7 @@ public final class MusicControllerTest {
             check(!prefs.withMusicPacks(List.of(ids.getFirst())).minecraftPackEnabled(), "vanilla gating preserved");
             check(LocalTrackLibrary.normalizeSelection(List.of("folder:../bad", "file:a/b", ids.getFirst(), ids.getFirst()))
                     .equals(List.of(ids.getFirst())), "unsafe IDs and duplicates excluded");
-            for (String ext : List.of("wav", "mp3", "mp4", "mov", "m4a", "flac", "aac", "opus"))
+            for (String ext : List.of("wav", "mp3", "flac", "aiff", "aif", "ogg", "oga"))
                 java.nio.file.Files.writeString(root.resolve("demo." + ext), "catalog");
             var img = new java.awt.image.BufferedImage(16, 8, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             img.setRGB(0, 0, 0xFFFF0000);
@@ -778,13 +777,13 @@ public final class MusicControllerTest {
             }
             java.nio.file.Files.writeString(root.resolve("broken.zip"), "not a zip");
             var expanded = LocalTrackLibrary.scan(game);
-            check(expanded.size() == 11, "multiple formats and one ZIP pack");
+            check(expanded.size() == 10, "multiple formats and one ZIP pack");
             var album = expanded.stream().filter(LocalTrackLibrary.Pack::archive).findFirst().orElseThrow();
             check(album.tracks().size() == 2, "ZIP audio only; unsafe member ignored");
-            var single = expanded.stream().filter(p -> p.id().equals("file:demo.mov")).findFirst().orElseThrow();
+            var single = expanded.stream().filter(p -> p.id().equals("file:demo.flac")).findFirst().orElseThrow();
             var ordered = LocalTrackLibrary.selectedPacks(expanded, List.of(single.id(), album.id(), "file:missing.wav", packs.getFirst().id()));
             check(ordered.equals(List.of(single, album, packs.getFirst())), "selected singles and packs share one ordered queue");
-            check(single.tracks().size() == 1 && single.tracks().getFirst().entry() == null, "standalone MOV source");
+            check(single.tracks().size() == 1 && single.tracks().getFirst().entry() == null, "standalone FLAC source");
             try (var in = single.tracks().getFirst().open()) {
                 check(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).equals("catalog"), "standalone source can open");
             }

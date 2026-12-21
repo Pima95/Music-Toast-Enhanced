@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8D — resource handling and evidence (2026-12-14)
 
 Baseline 2bb795268bf864bcb2a3004414d1563eb1329d18. CI [49276128610](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49276128610): Fabric, NeoForge, Windows codecs successful. Maintainer reports all requested 8C tests completed. No new raw decoder-runtime-check.txt supplied; actual local library build flags not independently verified here.
