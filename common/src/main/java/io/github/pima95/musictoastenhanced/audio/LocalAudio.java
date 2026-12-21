@@ -9,7 +9,7 @@ import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.JOrbisAudioStream;
 import io.github.pima95.musictoastenhanced.music.LocalTrackLibrary;
 
-/** Native Vorbis or Java Sound PCM, with optional local FFmpeg for other codecs. */
+/** Native Vorbis or Java Sound PCM, with Java-only conversion for other codecs. */
 public final class LocalAudio {
     private LocalAudio() {}
 
@@ -38,33 +38,32 @@ public final class LocalAudio {
     public static Prepared prepare(LocalTrackLibrary.Source source, Path gameDirectory,
                                    java.util.function.BooleanSupplier cancelled) throws IOException {
         // Native fast path for compatible local (including previously saved) audio.
-        // HTTPS import itself still normalizes with the separate decoder.
-        if (!Boolean.getBoolean("musictoastenhanced.forceTranscodeLocal")) {
+        // HTTPS imports use the same validated native snapshots and Java decoder.
+        {
             NativeAudioFormat.Snapshot nativeAudio = null;
             boolean accepted = false;
             try {
-                nativeAudio = FfmpegDecoder.snapshotNative(source, cancelled);
+                nativeAudio = JavaAudioDecoder.snapshotNative(source, cancelled);
                 if (nativeAudio != null) {
                     var result = new Prepared(source, nativeAudio.file(), nativeAudio.vorbis(), nativeAudio.duration());
                     validate(result);
-                    FfmpegDecoder.checkRequest(null, cancelled);
+                    JavaAudioDecoder.checkRequest(null, cancelled);
                     accepted = true;
                     return result;
                 }
             } catch (InterruptedIOException e) { throw e; }
             catch (IOException | RuntimeException incompatible) {
-                FfmpegDecoder.checkRequest(null, cancelled);
+                JavaAudioDecoder.checkRequest(null, cancelled);
             } finally {
                 if (!accepted && nativeAudio != null) Files.deleteIfExists(nativeAudio.file());
             }
         }
-        // A single conversion through the stable PCM encoder. Native Vorbis
-        // remains readable, but even a failed native probe never re-encodes it.
+        // A single conversion to bounded PCM; malformed native Vorbis is rejected.
         Path wave = null;
         try {
-            wave = FfmpegDecoder.convert(source, gameDirectory, cancelled);
+            wave = JavaAudioDecoder.convert(source, gameDirectory, cancelled);
             var result = pcm(source, wave);
-            FfmpegDecoder.checkRequest(null, cancelled);
+            JavaAudioDecoder.checkRequest(null, cancelled);
             return result;
         } catch (IOException | RuntimeException e) {
             if (wave != null) Files.deleteIfExists(wave);

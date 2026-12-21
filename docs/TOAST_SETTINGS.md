@@ -39,33 +39,8 @@ Done commits the built-in pack selection; Cancel/Escape does not. When no pack i
 
 Music Packs reads `tracks` on opening and Refresh. Single .ogg files and ordinary folders containing direct .ogg files appear in Available until selected. Selected entries can be reordered; Done saves the exact order, Cancel discards. File contents are not changed. Missing selected items remain visible until explicitly removed. Local playback and decoding are not active yet; the existing Minecraft selection continues to govern managed vanilla music. No ZIP extraction or recursive traversal.
 
-## Phase 6B — media formats and ZIP icons
-
-The catalog accepts .ogg, .oga, .opus, .wav, .mp3, .mp4, .mov, .m4a, .aac, .flac, .aiff, .aif, .wma, .webm and .mka; extension recognition is not codec validation. ZIP archives are selectable packs, including audio in nested directories. A case-insensitive `item` substring in the image basename (PNG/JPG/JPEG/BMP/GIF) identifies an optional icon in a folder/ZIP. Root images take priority, then shortest path depth and lexical order. Icons are shown at 32×32, preserving aspect ratio, with fallback on invalid/oversized images. ZIPs are never extracted. Playback, conversion and video-audio demuxing remain pending.
-
-## Phase 6C — playback
-
-Done commits pack selection and starts asynchronous preparation. Local files play through the Minecraft MUSIC channel; when only local packs are selected they are not biome-restricted. Mixed selection alternates vanilla/local, with personal songs traversed in pack order. Existing music is not interrupted by selection changes. Unsupported or corrupt media is logged and skipped. OGG Vorbis and compatible PCM WAV/AIFF work without external software; other codecs use Java Sound where available or FFmpeg installed on PATH (override executable with -Dmusictoastenhanced.ffmpeg=...). MP4/MOV audio only. Converted WAV files are temporary, limited to 256 MiB per conversion, and marked for deletion on exit. GUI focus for mouse-clicked folder and refresh actions is cleared without disabling keyboard focus.
-
-## Phase 6D — display metadata and diagnostics
-
-Pack root tracks.properties can provide title.<exact relative media path> values. Embedded artist/album tags are not parsed by the mod in this increment. Both toast styles share title resolution. FFmpeg conversion uses CPU only with one decoder/encoder thread and reports the decoder error in latest.log. A JVM switch disables custom pack icons for comparison: -Dmusictoastenhanced.disablePackIcons=true. Custom icon allocation is capped at 128 per screen; others use the default icon.
-
-## Phase 6E — complete playlists
-
-Root-level files, folders and archives share one ordered selection queue. Changes are prepared off-thread and the full result is published together. Selected entries show preparation or playable/total count when failures occur. For non-native codecs FFmpeg converts to OGG Vorbis (requires libvorbis), not WAV; original sources remain unchanged. A portable FFmpeg may be installed in the active game directory's tools folder. It is not bundled or auto-downloaded.
-
-## Phase 6F — diagnostics
-
-Hover the failure description of a selected pack to see its first decoder error; Open logs opens the actual game's logs directory. Use the repository Windows setup script to install FFmpeg explicitly and place it in the chosen instance's tools directory. No executable is downloaded by the game. `-Dmusictoastenhanced.disableLocalAudio=true` disables local track preparation for isolation testing. It is not a permanent graphics driver fix.
-
-## Phase 6G — required decoder setup
-
-For development on Windows, run :fabric:setupFfmpeg or :neoforge:setupFfmpeg once. This explicit action places a tested ffmpeg.exe in the actual loader run/tools directory. MP3, MP4 and MOV remain dependent on an available decoder. The mod never installs executables automatically.
-
-## Phase 6H — user-facing polish
-
-Both transient and interactive music toast renderers suppress drawing at effective music volume zero, without altering saved preferences. Music Packs exposes Open tracks folder and Refresh only; normal logs and failure tooltip remain. Supported desktop development builds use their embedded FFmpeg platform archive before system installations; explicit path override is retained. Link import is planned separately after bundled playback validation.
+## Local audio preparation (current)
+The catalog accepts .ogg/.oga (Vorbis), .wav, .mp3, .flac (16/24-bit mono/stereo), .aif and .aiff (PCM). ZIP/folder packs remain available and originals are never modified. MP3 and FLAC use Java libraries; PCM uses Java Sound. Unsupported containers and encodings are rejected, and import supports authorized direct HTTPS files and static playlists. Prepared outputs are bounded to 256 MiB per conversion. No separate program needs to be installed. Existing geometry, selection, metadata, ordering and diagnostic UI remain unchanged.
 
 ## Phase 6I
 

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.pima95.musictoastenhanced.music;
 
-import io.github.pima95.musictoastenhanced.audio.FfmpegDecoder;
+import io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder;
 import java.io.*;
 import java.net.URI;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Explicit offline import. Never pass a URL to FFmpeg; publish only validated
+/** Explicit offline import. Never pass a URL to a decoder; publish only validated
  * converted audio, under new generated paths. No remote refresh or auto-play. */
 public final class DirectMediaImport {
     private static final AtomicBoolean BUSY = new AtomicBoolean();
@@ -127,6 +127,7 @@ public final class DirectMediaImport {
             Path stage = staging.directory;
             Path result = staging.result;
             int index = 0;
+            String singleExtension = ".wav";
             for (URI track : tracks) {
                 if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
                 Path input = stage.resolve("input." + SafeMediaUrl.extension(track));
@@ -136,15 +137,28 @@ public final class DirectMediaImport {
                         downloaded += transport.transfer(track, out, Math.min(SafeMediaUrl.FILE_LIMIT, TOTAL - downloaded), deadline);
                     }
                     if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
-                    try { converted = FfmpegDecoder.convert(new LocalTrackLibrary.Source(input, null), gameDirectory, deadline); }
-                    catch (FfmpegDecoder.ConversionTimeoutException e) { throw new ImportFailure(Failure.TIMEOUT, 0); }
-                    catch (IOException | RuntimeException e) { throw new ImportFailure(Failure.DECODE, 0, FfmpegDecoder.exitDiagnostic(e)); }
+                    String extension = ".wav";
+                    try {
+                        var source = new LocalTrackLibrary.Source(input, null);
+                        io.github.pima95.musictoastenhanced.audio.NativeAudioFormat.Snapshot snapshot;
+                        try { snapshot = JavaAudioDecoder.snapshotNative(source, deadline, () -> false); }
+                        catch (IOException incompatible) {
+                            if (!source.extension().equals("wav") || incompatible instanceof InterruptedIOException || incompatible instanceof JavaAudioDecoder.ConversionTimeoutException) throw incompatible;
+                            snapshot = null;
+                        }
+                        if (snapshot != null) {
+                            converted = snapshot.file();
+                            if (snapshot.vorbis()) extension = ".ogg";
+                        } else converted = JavaAudioDecoder.convert(source, gameDirectory, deadline);
+                    }
+                    catch (JavaAudioDecoder.ConversionTimeoutException e) { throw new ImportFailure(Failure.TIMEOUT, 0); }
+                    catch (IOException | RuntimeException e) { throw new ImportFailure(Failure.DECODE, 0, JavaAudioDecoder.exitDiagnostic(e)); }
                     if (System.nanoTime() - deadline >= 0) throw new ImportFailure(Failure.TIMEOUT, 0);
-                    // FfmpegDecoder validates the complete normalized PCM
-                    // container before returning. Do not retry the experimental encoder.
+                    // Native snapshots and decoded PCM are validated before publication.
                     convertedBytes = addWithinLimit(convertedBytes, Files.size(converted), TOTAL);
                     addWithinLimit(used, convertedBytes, STORAGE);
-                    String fileName = group ? String.format(Locale.ROOT, "%02d - %s.wav", ++index, title(track)) : name + ".wav";
+                    singleExtension = extension;
+                    String fileName = group ? String.format(Locale.ROOT, "%02d - %s%s", ++index, title(track), extension) : name + extension;
                     try (var in = new LocalTrackLibrary.Source(converted, null).open();
                          var out = staging.create(result.resolve(fileName))) {
                         in.transferTo(out); // bounded source, CREATE_NEW, no replacement
@@ -158,8 +172,8 @@ public final class DirectMediaImport {
             if (!LocalTrackLibrary.directory(gameDirectory).toRealPath().equals(root)) throw new IOException("Tracks directory changed");
             // Recheck immediately before publication; other applications may have added imports.
             addWithinLimit(existingStorage(root), convertedBytes, STORAGE);
-            Path staged = group ? result : result.resolve(name + ".wav");
-            Path destination = root.resolve(group ? name : name + ".wav");
+            Path staged = group ? result : result.resolve(name + singleExtension);
+            Path destination = root.resolve(group ? name : name + singleExtension);
             String id = (group ? "folder:" : "file:") + destination.getFileName();
             if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Import already exists");
             Path record = ImportedMedia.register(root, id, staged);

@@ -493,9 +493,14 @@ public final class MusicControllerTest {
                     throw new AssertionError("accepted unsafe playlist"); }
                 catch (java.io.IOException expected) {}
             }
-            check(io.github.pima95.musictoastenhanced.audio.FfmpegDecoder.format("mov").equals("mov"), "fixed MOV demuxer");
-            try { io.github.pima95.musictoastenhanced.audio.FfmpegDecoder.format("m3u"); throw new AssertionError("manifest decoder allowed"); }
-            catch (java.io.IOException expected) {}
+            check(io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format("mp3").equals("mp3"), "Java MP3 decoder allowed");
+            check(io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format("flac").equals("flac"), "Java FLAC decoder allowed");
+            check(io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format("aif").equals("aiff"), "Java AIFF format normalized");
+            for (String unsupported : List.of("mov", "mp4", "m4a", "aac", "opus", "m3u")) {
+                try { io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format(unsupported);
+                    throw new AssertionError("unsupported format allowed: " + unsupported); }
+                catch (java.io.IOException expected) {}
+            }
         } catch (java.io.IOException e) { throw new AssertionError(e); }
     }
 
@@ -580,7 +585,6 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
-        io.github.pima95.musictoastenhanced.audio.DecoderArchiveTest.run();
         testTransportDeadline();
         testTransportFramingLimits();
         TlsTransportTest.run();
@@ -763,8 +767,11 @@ public final class MusicControllerTest {
             check(!prefs.withMusicPacks(List.of(ids.getFirst())).minecraftPackEnabled(), "vanilla gating preserved");
             check(LocalTrackLibrary.normalizeSelection(List.of("folder:../bad", "file:a/b", ids.getFirst(), ids.getFirst()))
                     .equals(List.of(ids.getFirst())), "unsafe IDs and duplicates excluded");
-            for (String ext : List.of("wav", "mp3", "mp4", "mov", "m4a", "flac", "aac", "opus"))
+            // The local catalog must advertise only extensions supported by the Java decoder.
+            for (String ext : List.of("wav", "mp3", "flac", "aiff", "aif", "oga"))
                 java.nio.file.Files.writeString(root.resolve("demo." + ext), "catalog");
+            for (String ext : List.of("mp4", "mov", "m4a", "aac", "opus"))
+                java.nio.file.Files.writeString(root.resolve("unsupported." + ext), "not music");
             var img = new java.awt.image.BufferedImage(16, 8, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             img.setRGB(0, 0, 0xFFFF0000);
             var png = new java.io.ByteArrayOutputStream();
@@ -778,13 +785,16 @@ public final class MusicControllerTest {
             }
             java.nio.file.Files.writeString(root.resolve("broken.zip"), "not a zip");
             var expanded = LocalTrackLibrary.scan(game);
-            check(expanded.size() == 11, "multiple formats and one ZIP pack");
+            check(expanded.size() == 9, "six Java-supported single formats, one ZIP and two existing packs");
+            for (String ext : List.of("mp4", "mov", "m4a", "aac", "opus"))
+                check(expanded.stream().noneMatch(p -> p.id().equals("file:unsupported." + ext)),
+                        "unsupported media must not enter the catalog: " + ext);
             var album = expanded.stream().filter(LocalTrackLibrary.Pack::archive).findFirst().orElseThrow();
             check(album.tracks().size() == 2, "ZIP audio only; unsafe member ignored");
-            var single = expanded.stream().filter(p -> p.id().equals("file:demo.mov")).findFirst().orElseThrow();
+            var single = expanded.stream().filter(p -> p.id().equals("file:demo.flac")).findFirst().orElseThrow();
             var ordered = LocalTrackLibrary.selectedPacks(expanded, List.of(single.id(), album.id(), "file:missing.wav", packs.getFirst().id()));
             check(ordered.equals(List.of(single, album, packs.getFirst())), "selected singles and packs share one ordered queue");
-            check(single.tracks().size() == 1 && single.tracks().getFirst().entry() == null, "standalone MOV source");
+            check(single.tracks().size() == 1 && single.tracks().getFirst().entry() == null, "standalone FLAC source");
             try (var in = single.tracks().getFirst().open()) {
                 check(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).equals("catalog"), "standalone source can open");
             }

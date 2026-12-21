@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8K — cancellation and current-session cleanup
 
 Baseline 101b56ee278939e5be56bec27ce679b62792d633. CI [49509180380](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49509180380) passed Fabric, NeoForge and Windows. Maintainer reports no errors during 8J verification. Keep FFmpeg full package, 16-track history, UI, private repository and 0.6.0-dev unchanged.

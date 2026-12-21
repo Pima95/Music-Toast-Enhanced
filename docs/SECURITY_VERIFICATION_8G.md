@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8G — decoder launch and session lifecycle (2026-12-15)
 
 Baseline e7447fd7754ee4c8752edce2568a1dccba13afae. CI [49496261420](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49496261420) succeeded: Fabric, NeoForge and Windows codecs. New CI pending. No new GUI features. Keep private repository, 0.6.0-dev, client-only, and complete unchanged FFmpeg 8.1.2-1.5.14. Maven Central review 2026-12-15 still lists that preset; no compatible newer preset established.

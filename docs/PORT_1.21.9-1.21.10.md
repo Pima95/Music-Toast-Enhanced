@@ -1,32 +1,26 @@
-# Minecraft 1.21.9 / 1.21.10 port
+# Minecraft 1.21.9 / 1.21.10 — Java audio port
 
-Base: `3fc54e48539f00e476662a21dd5c706856ee6b59`. Maintainer confirmed 1.21.7 and 1.21.8 in game. Mod version 1.0.0, Java 21, existing branch only.
+Source: Java-only decoder migration from validated 1.21.7 / 1.21.8 branch. The existing game-version-specific mixins, GUI input handling and NeoForge 1.21.9 mod-list compatibility fix are retained. The NeoForge 1.21.9 mixin is packaged only in its game variant and verified during check. This port does not modify the gameplay UI implementation.
 
-| Minecraft | Fabric Loader | Fabric API | NeoForge |
-|---|---|---|---|
-| 1.21.9 (default) | 0.17.2 | 0.134.1+1.21.9 | 21.9.16-beta |
-| 1.21.10 | 0.17.2 | 0.134.1+1.21.10 | 21.10.64 |
+| Minecraft | Fabric Loader | Fabric API | NeoForge | Java |
+|---|---|---|---|---|
+| 1.21.9 (default) | 0.17.2 | 0.134.1+1.21.9 | 21.9.16-beta | 21 |
+| 1.21.10 | 0.17.2 | 0.134.1+1.21.10 | 21.10.64 | 21 |
 
-Fabric Loom 1.11.8; shared sources with exact-version JAR variants. [Fabric migration notes](https://fabricmc.net/2025/09/23/1219.html), [NeoForge 1.21.9 primer](https://docs.neoforged.net/primer/docs/1.21.9/), [1.21.10 primer](https://docs.neoforged.net/primer/docs/1.21.10/).
+Fabric Loom 1.11.8; ModDevGradle 2.0.148. Both loaders target exactly one game patch per build.
 
-Adapted native mouse/key event signatures and forwarding (including double-click state and modifiers), button press callbacks, seek capture, color picker, selection-list content rendering and screen deferred-element hook. Verified the three mouse redirect invocation descriptors and the screen deferred-element call in vanilla 1.21.9 bytecode. The 1.21.9 to 1.21.10 named-member comparison found no removed members matching the directly imported classes and source references. This is not a runtime test. Audio logic, decoder archives, isolation, media quotas, assets and layout rules remain unchanged.
+- `./gradlew clean build` — Minecraft 1.21.9.
+- `./gradlew clean build -Pminecraft_version=1.21.10` — Minecraft 1.21.10.
 
-Run `./gradlew :fabric:runClient` or `./gradlew :neoforge:runClient` for 1.21.9. For 1.21.10 append `"-Pminecraft_version=1.21.10"` (quote the whole property in PowerShell). Use disposable test profiles and worlds.
+Audio: native OGG Vorbis, Java Sound PCM WAV/AIFF, Java MP3 (JLayer) and 16/24-bit FLAC (jFLAC). No FFmpeg, external programs, bundled executable, automatic download or process isolation. Unsupported AAC/M4A/MP4/MOV/Opus/WMA/WebM are not accepted as music.
 
-## Acceptance checklist
+CI checks 2 Minecraft versions x 2 loaders x 3 operating systems, runs codec regressions and scans packaged JARs recursively for executables and scripts. Publishing still requires security, licensing and in-game acceptance.
 
-- [ ] Four build/test jobs and metadata checks.
-- [ ] Launch each version/loader, confirm no mixin failures.
-- [ ] All toast sizes/corners, folds, title/pause/inventory HUD, native advancement and potion positions.
-- [ ] Click/drag/release seek, previous/next/play, keyboard navigation, selection and reorder of music packs, icon hitboxes, color picker and sliders.
-- [ ] Local WAV/OGG, MP3 conversion, HTTPS authorized import, resource reload, clean exit.
+## In-game tests
 
-No release authorized.
+- [ ] Both loaders and both game versions start without mixin errors; verify Mods list, search and sorting in NeoForge 1.21.9.
+- [ ] Vanilla music, HUD, title/pause/inventory overlay and every toast configuration.
+- [ ] MP3/FLAC/WAV/AIFF and OGG, direct file and folder/ZIP playlist, HTTPS import.
+- [ ] Previous, next, pause/resume, seeking, resource reload and shutdown.
 
-Initial CI detected the renamed `Window.handle()` accessor and a binary-patch checksum mismatch in NeoForge 21.10.63. Corrected the accessor and pinned 21.10.64, whose upstream changelog fixes the joined-patch base. No checksum checks disabled.
-
-## Runtime follow-up — 2026-12-20
-
-Maintainer's NeoForge 1.21.9 log shows `UnsupportedOperationException` in `ModListScreen.tick` (line 316), when the native Mods screen sorts the list returned by `Stream.toList()` in `reloadMods`. Verified the official 21.9.16-beta sources and that 21.10.64 already creates a mutable list upstream. The 1.21.9 NeoForge variant alone registers a client compatibility mixin that copies the filtered list at `reloadMods` return; it does not alter filtering, sorting, or the global mod list. The Gradle check verifies class, configuration and TOML registration are present only in the affected variant. Re-test opening Mods, changing sort order, searching and clearing search.
-
-Fabric 1.21.10 supplied log shows 17 playable local tracks, successful Next transitions and normal shutdown; no fatal exception was recorded. Both logs contain Realms/authentication 401 warnings from the development session, not the cause of the reported crash. No Fabric runtime change is indicated by these logs. If a separate Fabric crash persists, capture its actual crash report or complete console output.
+No public release authorized by this port.
