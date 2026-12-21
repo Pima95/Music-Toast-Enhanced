@@ -493,9 +493,14 @@ public final class MusicControllerTest {
                     throw new AssertionError("accepted unsafe playlist"); }
                 catch (java.io.IOException expected) {}
             }
-            check(io.github.pima95.musictoastenhanced.audio.FfmpegDecoder.format("mov").equals("mov"), "fixed MOV demuxer");
-            try { io.github.pima95.musictoastenhanced.audio.FfmpegDecoder.format("m3u"); throw new AssertionError("manifest decoder allowed"); }
-            catch (java.io.IOException expected) {}
+            check(io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format("mp3").equals("mp3"), "Java MP3 decoder allowed");
+            check(io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format("flac").equals("flac"), "Java FLAC decoder allowed");
+            check(io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format("aif").equals("aiff"), "Java AIFF format normalized");
+            for (String unsupported : List.of("mov", "mp4", "m4a", "aac", "opus", "m3u")) {
+                try { io.github.pima95.musictoastenhanced.audio.JavaAudioDecoder.format(unsupported);
+                    throw new AssertionError("unsupported format allowed: " + unsupported); }
+                catch (java.io.IOException expected) {}
+            }
         } catch (java.io.IOException e) { throw new AssertionError(e); }
     }
 
@@ -580,7 +585,6 @@ public final class MusicControllerTest {
     }
 
     public static void main(String[] args) {
-        io.github.pima95.musictoastenhanced.audio.DecoderArchiveTest.run();
         testTransportDeadline();
         testTransportFramingLimits();
         TlsTransportTest.run();
