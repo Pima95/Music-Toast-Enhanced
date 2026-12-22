@@ -46,7 +46,9 @@ public final class MusicPacksScreen extends Screen {
     private static Identifier sprite(String name) {
         return Identifier.withDefaultNamespace("transferable_list/" + name);
     }
-    private static final ItemStack ICON = new ItemStack(Items.MUSIC_DISC_CAT);
+    // ItemStack must not be constructed during class initialization: registry components
+    // are not bound yet when this screen class is first resolved on Minecraft 26.x.
+    private static ItemStack fallbackIcon() { return new ItemStack(Items.MUSIC_DISC_CAT); }
     private final Screen parent;
     private final Path directory;
     private final List<String> order;
@@ -460,7 +462,7 @@ public final class MusicPacksScreen extends Screen {
                 g.pose().translate(x, y);
                 g.pose().scale(2, 2);
                 g.item(!builtin() && pack() != null && pack().folder()
-                        ? new ItemStack(Items.JUKEBOX) : ICON, 0, 0);
+                        ? new ItemStack(Items.JUKEBOX) : fallbackIcon(), 0, 0);
             } finally { g.pose().popMatrix(); }
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
