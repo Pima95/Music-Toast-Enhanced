@@ -19,6 +19,6 @@ side="CLIENT"
 [[dependencies.musictoastenhanced]]
 modId="minecraft"
 type="required"
-versionRange="[${minecraft_version}]"
+versionRange="${supported_minecraft_range}"
 ordering="NONE"
 side="CLIENT"

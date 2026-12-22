@@ -13,8 +13,9 @@ processResources {
     inputs.property 'version', project.version
     inputs.property 'license', rootProject.mod_license
     inputs.property 'minecraft_version', rootProject.minecraft_version
+    inputs.property 'supported_minecraft_range', rootProject.supported_minecraft_fabric
     filesMatching('fabric.mod.json') {
-        expand version: project.version, license: rootProject.mod_license, minecraft_version: rootProject.minecraft_version
+        expand version: project.version, license: rootProject.mod_license, minecraft_version: rootProject.minecraft_version, supported_minecraft_range: rootProject.supported_minecraft_fabric
     }
 }
 
