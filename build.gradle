@@ -11,7 +11,10 @@ def target = targets[rootProject.minecraft_version]
 if (target == null) throw new GradleException('Supported Minecraft targets: 1.21.7, 1.21.8')
 ext.fabric_api_version = target.fabricApi
 ext.neoforge_version = target.neoForge
-ext.neoforge_version_range = "[${target.neoForge},${target.neoForgeUpper})"
+ext.supported_minecraft_fabric = '>=1.21.7 <1.21.9'
+ext.supported_minecraft_neoforge = '[1.21.7,1.21.9)'
+ext.supported_minecraft_label = '1.21.7-1.21.8'
+ext.neoforge_version_range = '[21.7.25-beta,21.9)'
 
 subprojects {
     apply plugin: 'java'
@@ -108,7 +111,7 @@ subprojects {
     tasks.withType(Jar).configureEach {
         from(rootProject.file('LICENSE'))
     }
-    base.archivesName = "music-toast-enhanced-${project.name}-${rootProject.minecraft_version}"
+    base.archivesName = "music-toast-enhanced-${project.name}-${rootProject.supported_minecraft_label}"
 }
 tasks.named('build') {
     dependsOn ':fabric:build', ':neoforge:build'
