@@ -52,7 +52,11 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
             options.save();
             minecraft.setScreen(new ToastColorScreen(this, directory));
         }).width(150).build();
+        // 26.x: keep the music pack action in its own options-list row. The
+        // paired (right-column) widget was not being activated on either loader.
+        // Do not change the working colour picker or the music-pack screen.
         Button packs = Button.builder(Component.translatable("options.musictoastenhanced.packs"), button -> {
+            io.github.pima95.musictoastenhanced.MusicToastEnhanced.LOGGER.info("Opening music pack settings (26.1 series)");
             options.save();
             minecraft.setScreen(new MusicPacksScreen(this, directory));
         }).width(150).build();
@@ -76,7 +80,8 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
         list.addSmall(List.<AbstractWidget>of(titleToast, gameplayToast));
         list.addSmall(List.<AbstractWidget>of(inventory, shuffle));
         list.addSmall(List.<AbstractWidget>of(position, size));
-        list.addSmall(List.<AbstractWidget>of(colorButton, packs));
+        list.addSmall(List.<AbstractWidget>of(colorButton));
+        list.addBig(packs);
     }
 
     private static Component toggleLabel(String key, boolean enabled) {
