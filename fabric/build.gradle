@@ -2,6 +2,8 @@ plugins {
     id 'net.fabricmc.fabric-loom'
 }
 dependencies {
+    include(implementation("javazoom:jlayer:1.0.1"))
+    include(implementation("org.jflac:jflac-codec:1.5.2"))
     minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
@@ -12,32 +14,6 @@ processResources {
     inputs.property 'minecraft_version', rootProject.minecraft_version
     filesMatching('fabric.mod.json') {
         expand version: project.version, license: rootProject.mod_license, minecraft_version: rootProject.minecraft_version
-    }
-}
-
-// Explicit maintainer-only gameplay test; the ordinary runClient configuration
-// and packaged mod remain unchanged. No global JVM environment changes.
-def isolatedGameHash = providers.gradleProperty('windowsGameIsolationSha256')
-tasks.withType(JavaExec).configureEach {
-    if (name == 'runClient' && isolatedGameHash.isPresent()) {
-        doFirst {
-            def expected = isolatedGameHash.get()
-            def helper = rootProject.file('build/windows-isolation/MteDecoderBroker.exe').canonicalFile
-            def os = System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT)
-            def arch = System.getProperty('os.arch').toLowerCase(java.util.Locale.ROOT)
-            if (!os.contains('win') || !(arch in ['amd64', 'x86_64']))
-                throw new GradleException('Windows isolation gameplay test requires Windows x64')
-            if (!(expected ==~ /[0-9a-f]{64}/) || !helper.isFile()
-                    || helper.length() <= 0 || helper.length() > 16L * 1024 * 1024)
-                throw new GradleException('Expected SHA-256 and verified local broker required')
-            def actual = java.security.MessageDigest.getInstance('SHA-256').digest(helper.bytes).encodeHex().toString()
-            if (actual != expected) throw new GradleException('Windows game broker SHA-256 mismatch')
-            systemProperty 'musictoastenhanced.decoderIsolation', 'windows-appcontainer'
-            systemProperty 'musictoastenhanced.requireBundled', 'true'
-            systemProperty 'musictoastenhanced.windowsHelper', helper.absolutePath
-            systemProperty 'musictoastenhanced.windowsHelperSha256', expected
-            logger.lifecycle('Starting development client with explicit Windows AppContainer decoder mode')
-        }
     }
 }
 

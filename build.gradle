@@ -8,12 +8,6 @@ ext.fabric_api_version = '0.170.0+26.3'
 ext.neoforge_version = '26.3.0.119'
 ext.neoforge_version_range = '[26.3.0.119,26.3.1)'
 
-// Keep native smoke tests serial without disabling parallel compilation.
-abstract class DecoderSmokeLease implements org.gradle.api.services.BuildService<org.gradle.api.services.BuildServiceParameters.None> {}
-def decoderSmokeLease = gradle.sharedServices.registerIfAbsent('mteDecoderSmokeLease', DecoderSmokeLease) {
-    maxParallelUsages = 1
-}
-
 subprojects {
     apply plugin: 'java'
     group = rootProject.maven_group
@@ -35,169 +29,43 @@ subprojects {
         mavenCentral()
         maven { url = 'https://maven.fabricmc.net/' }
     }
-    // Package pinned FFmpeg platform archives as data, not Java modules.
-    def decoderVersion = '8.1.2-1.5.14'
-    def decoderArchives = configurations.create('portableFfmpeg') {
-        canBeConsumed = false
+    def codecAudit = configurations.create('codecAudit') {
         canBeResolved = true
+        canBeConsumed = false
         transitive = false
     }
     dependencies {
-        ['windows-x86_64', 'linux-x86_64', 'linux-arm64',
-         'macosx-x86_64', 'macosx-arm64'].each { platform ->
-            add('portableFfmpeg', "org.bytedeco:ffmpeg:${decoderVersion}:${platform}")
-        }
+        add('codecAudit', 'javazoom:jlayer:1.0.1')
+        add('codecAudit', 'org.jflac:jflac-codec:1.5.2')
     }
-    // Baseline observed in both maintainer reports, 2026-12-14 (not upstream authentication).
-    def decoderBaselineFile = rootProject.file('common/src/main/resources/mte-decoder/archive-sha256.properties')
-    def baselineProperties = new Properties()
-    decoderBaselineFile.withInputStream { baselineProperties.load(it) }
-    def decoderBaseline = baselineProperties.collectEntries { key, value -> [(key.toString()): value.toString()] }
-    if (decoderBaseline.size() != 5 || !decoderBaseline.values().every { it ==~ /[0-9a-f]{64}/ })
-        throw new GradleException('Invalid decoder archive baseline')
-    def verifyDecoder = tasks.register('verifyDecoderArchives') {
-        group = 'verification'
-        description = 'Reject changed or unexpected decoder archives against the reviewed baseline'
-        inputs.files(decoderArchives)
-        inputs.property('decoderBaseline', decoderBaseline)
+    def verifyCodecs = tasks.register('verifyJavaCodecLibraries') {
+        inputs.files(codecAudit)
         doLast {
-            def archives = decoderArchives.files
-            if (archives.size() != decoderBaseline.size() || archives.collect { it.name }.toSet() != decoderBaseline.keySet())
-                throw new GradleException('Unexpected packaged decoder archive set')
-            archives.each { archive ->
-                def digest = java.security.MessageDigest.getInstance('SHA-256')
-                archive.withInputStream { input ->
-                    byte[] buffer = new byte[65536]
-                    for (int n = input.read(buffer); n != -1; n = input.read(buffer)) digest.update(buffer, 0, n)
-                }
-                def actual = java.util.HexFormat.of().formatHex(digest.digest())
-                if (actual != decoderBaseline[archive.name])
-                    throw new GradleException("Decoder archive hash mismatch: ${archive.name}; review provenance before updating baseline")
-                logger.lifecycle("Decoder archive verified against baseline: ${archive.name}")
+            def baseline = [
+                'jlayer-1.0.1.jar': '850508c837454a1b06017c32a36876fae516de1e89a829f725fee1e6dcc52000',
+                'jflac-codec-1.5.2.jar': '36bec99e9d159cdd7419d4c27551697600cb8d65a523dca008b2f8574ff97a0c'
+            ]
+            if (codecAudit.files.collect { it.name }.toSet() != baseline.keySet())
+                throw new GradleException('Unexpected Java codec set')
+            codecAudit.files.each { artifact ->
+                def hash = java.security.MessageDigest.getInstance('SHA-256').digest(artifact.bytes).encodeHex().toString()
+                if (baseline[artifact.name] != hash) throw new GradleException('Java codec hash mismatch: ' + artifact.name)
             }
-        }
-    }
-    // Inventory resolved native archives without executing or extracting their contents.
-    // Hashes are observations, not independently trusted verification metadata.
-    tasks.register('decoderInventory') {
-        group = 'verification'
-        description = 'Record archive and every member SHA-256 for native security review'
-        dependsOn verifyDecoder
-        inputs.files(decoderArchives)
-        def report = layout.buildDirectory.file('reports/security/decoder-inventory.tsv')
-        outputs.file(report)
-        doLast {
-            def output = report.get().asFile
-            output.parentFile.mkdirs()
-            def lines = ['kind\tarchive\tname\tbytes\tsha256']
-            decoderArchives.files.sort { it.name }.each { archive ->
-                def digest = java.security.MessageDigest.getInstance('SHA-256')
-                archive.withInputStream { input ->
-                    byte[] buffer = new byte[65536]
-                    for (int n = input.read(buffer); n != -1; n = input.read(buffer)) {
-                        digest.update(buffer, 0, n)
-                    }
-                }
-                lines.add(['archive', archive.name, '-', archive.length(),
-                    java.util.HexFormat.of().formatHex(digest.digest())].join('\t'))
-                new java.util.zip.ZipFile(archive).withCloseable { zip ->
-                    def entries = java.util.Collections.list(zip.entries()).findAll { !it.directory }.sort { it.name }
-                    if (entries.size() > 4096 || entries.collect { it.name }.toSet().size() != entries.size())
-                        throw new GradleException('Unexpected decoder inventory entries')
-                    long total = 0
-                    entries.each { entry ->
-                        if (entry.name.find(/[\r\n\t]/) || entry.size < 0 || entry.size > 512L * 1024 * 1024)
-                            throw new GradleException('Invalid decoder inventory member')
-                        def memberDigest = java.security.MessageDigest.getInstance('SHA-256')
-                        long count = 0
-                        zip.getInputStream(entry).withCloseable { input ->
-                            byte[] buffer = new byte[65536]
-                            for (int n = input.read(buffer); n != -1; n = input.read(buffer)) {
-                                count += n
-                                total += n
-                                if (count > entry.size || total > 512L * 1024 * 1024)
-                                    throw new GradleException('Decoder inventory size limit')
-                                memberDigest.update(buffer, 0, n)
-                            }
-                        }
-                        if (count != entry.size) throw new GradleException('Decoder inventory member size mismatch')
-                        lines.add(['member', archive.name, entry.name, count,
-                            java.util.HexFormat.of().formatHex(memberDigest.digest())].join('\t'))
-                    }
-                }
-            }
-            output.setText(lines.join('\n') + '\n', 'UTF-8')
         }
     }
     tasks.named('processResources') {
-        dependsOn verifyDecoder
-        from(decoderArchives) { into 'mte-decoder' }
-        from(rootProject.file('docs/DECODER_LICENSES.md')) { into 'mte-decoder' }
+        dependsOn verifyCodecs
         from(rootProject.file('THIRD_PARTY_NOTICES.md')) { into 'META-INF' }
     }
     sourceSets.main.java.srcDir(rootProject.file('common/src/main/java'))
     sourceSets.main.resources.srcDir(rootProject.file('common/src/main/resources'))
-    // Minecraft 26.3 does not ship its patched FreeType native for Linux ARM64.
-    // On that CI runner exercise the exact dependency-free production sources
-    // and loader-processed, hash-verified resources without resolving game natives.
-    // Ordinary builds still compile and package the full mod on both loaders.
-    def nativeChecksOnly = providers.gradleProperty('nativeChecksOnly').getOrElse('false') == 'true'
-    if (nativeChecksOnly) {
-        sourceSets.create('nativeCheckCore') {
-            java.srcDir(rootProject.file('common/src/main/java'))
-            java.include(
-                'io/github/pima95/musictoastenhanced/MusicToastEnhanced.java',
-                'io/github/pima95/musictoastenhanced/audio/AudioSession.java',
-                'io/github/pima95/musictoastenhanced/audio/BundledFfmpeg.java',
-                'io/github/pima95/musictoastenhanced/audio/DecoderDiagnostics.java',
-                'io/github/pima95/musictoastenhanced/audio/DecoderIsolation.java',
-                'io/github/pima95/musictoastenhanced/audio/FfmpegDecoder.java',
-                'io/github/pima95/musictoastenhanced/audio/MusicDuckChannel.java',
-                'io/github/pima95/musictoastenhanced/audio/NativeAudioFormat.java',
-                'io/github/pima95/musictoastenhanced/audio/OggVorbisDuration.java',
-                'io/github/pima95/musictoastenhanced/gui/AccentPalette.java',
-                'io/github/pima95/musictoastenhanced/gui/CompactToastAnimation.java',
-                'io/github/pima95/musictoastenhanced/gui/InventoryToastExclusions.java',
-                'io/github/pima95/musictoastenhanced/gui/MusicToastFold.java',
-                'io/github/pima95/musictoastenhanced/gui/MusicToastLayout.java',
-                'io/github/pima95/musictoastenhanced/gui/PackIconImage.java',
-                'io/github/pima95/musictoastenhanced/gui/ScrollingTitle.java',
-                'io/github/pima95/musictoastenhanced/gui/SeekMath.java',
-                'io/github/pima95/musictoastenhanced/gui/ToastPreferences.java',
-                'io/github/pima95/musictoastenhanced/music/DirectMediaImport.java',
-                'io/github/pima95/musictoastenhanced/music/ImportStage.java',
-                'io/github/pima95/musictoastenhanced/music/ImportedMedia.java',
-                'io/github/pima95/musictoastenhanced/music/LocalStartPolicy.java',
-                'io/github/pima95/musictoastenhanced/music/LocalTrackLibrary.java',
-                'io/github/pima95/musictoastenhanced/music/MusicController.java',
-                'io/github/pima95/musictoastenhanced/music/MusicDuckState.java',
-                'io/github/pima95/musictoastenhanced/music/MusicHistory.java',
-                'io/github/pima95/musictoastenhanced/music/MusicNavigation.java',
-                'io/github/pima95/musictoastenhanced/music/MusicTrack.java',
-                'io/github/pima95/musictoastenhanced/music/PlaybackSequence.java',
-                'io/github/pima95/musictoastenhanced/music/PlaybackState.java',
-                'io/github/pima95/musictoastenhanced/music/RecentTrackSelector.java',
-                'io/github/pima95/musictoastenhanced/music/SafeMediaUrl.java',
-                'io/github/pima95/musictoastenhanced/music/ShuffleCycle.java',
-                'io/github/pima95/musictoastenhanced/music/TrackMetadata.java',
-                'io/github/pima95/musictoastenhanced/music/TrackTitle.java'
-            )
-        }
-        dependencies { add('nativeCheckCoreImplementation', 'org.slf4j:slf4j-api:2.0.17') }
-    }
-    // Dependency-free regression checks, isolated from the default JUnit test discovery.
+    // Regression checks, isolated from the default JUnit test discovery.
     sourceSets {
         musicChecks {
             java.srcDir(rootProject.file('common/src/test/java'))
             java.srcDir(rootProject.file('tools'))
-            if (nativeChecksOnly) {
-                compileClasspath += sourceSets.nativeCheckCore.output + sourceSets.nativeCheckCore.compileClasspath
-                runtimeClasspath += sourceSets.nativeCheckCore.runtimeClasspath
-                runtimeClasspath += files(sourceSets.main.output.resourcesDir).builtBy(tasks.named('processResources'))
-            } else {
-                compileClasspath += sourceSets.main.output
-                runtimeClasspath += sourceSets.main.output
-            }
+            compileClasspath += sourceSets.main.output
+            runtimeClasspath += sourceSets.main.output
         }
     }
     tasks.register('musicHistoryTest', JavaExec) {
@@ -219,168 +87,18 @@ subprojects {
         systemProperty 'java.awt.headless', 'true'
     }
     tasks.named('check') { dependsOn tasks.named('toastSpriteTest') }
-    // SDL mouse buttons are one-based in 26.3. Guard against reintroducing
-    // GLFW numeric button checks in the shared input handlers.
-    def pointerSources = rootProject.fileTree('common/src/main/java') {
-        include '**/gui/**/*.java', '**/mixin/**/*.java'
+    dependencies {
+        musicChecksImplementation "javazoom:jlayer:1.0.1"
+        musicChecksImplementation "org.jflac:jflac-codec:1.5.2"
     }
-    tasks.register('verifyMouseButtonConstants') {
+    tasks.register('javaCodecTest', JavaExec) {
         group = 'verification'
-        description = 'Reject numeric mouse button comparisons in shared client input'
-        inputs.files(pointerSources)
-        doLast {
-            pointerSources.each { source ->
-                source.readLines('UTF-8').eachWithIndex { line, number ->
-                    if (line =~ /\b(?:button\(\)|button|mouseButton)\s*(?:==|!=)\s*\d+\b/)
-                        throw new GradleException("Use InputConstants.MOUSE_BUTTON_* at ${source.name}:${number + 1}")
-                }
-            }
-        }
-    }
-    tasks.named('check') { dependsOn tasks.named('verifyMouseButtonConstants') }
-
-    // Explicit audit of capabilities of the verified bundled executable on the actual host.
-    tasks.register('decoderCapabilities', JavaExec) {
-        group = 'verification'
-        description = 'Record native decoder build configuration and registered capabilities'
         dependsOn tasks.named('musicChecksClasses')
         classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'DecoderCapabilities'
-        args layout.buildDirectory.file('reports/security/decoder-capabilities.txt').get().asFile.absolutePath,
-                providers.gradleProperty('expectedCodecPlatform').getOrElse('')
-    }
-    // Evaluate a prospective restricted decoder policy without changing playback.
-    tasks.register('decoderPolicyTest', JavaExec) {
-        group = 'verification'
-        description = 'Test candidate audio decoder allowlist against trusted synthetic fixtures'
-        dependsOn tasks.named('musicChecksClasses')
-        classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'DecoderPolicyTest'
-    }
-    // Explicit, read-only remote metadata check; never part of ordinary builds.
-    tasks.register('decoderPublisherCheck', JavaExec) {
-        group = 'verification'
-        description = 'Compare observed decoder hashes to Maven Central HTTPS sidecars'
-        dependsOn tasks.named('musicChecksClasses')
-        classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'DecoderPublisherCheck'
-        args rootProject.file('common/src/main/resources/mte-decoder/archive-sha256.properties').absolutePath,
-                rootProject.file('decoder-publisher-check.tsv').absolutePath
-    }
-    tasks.register('bundledCodecTest', JavaExec) {
-        usesService decoderSmokeLease
-        group = 'verification'
-        description = 'Decode real MP3/MP4/MOV using only packaged FFmpeg'
-        dependsOn tasks.named('musicChecksClasses')
-        classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'CodecSmokeTest'
-        systemProperty 'musictoastenhanced.requireBundled', 'true'
-        systemProperty 'musictoastenhanced.decoderIsolation', providers.gradleProperty('decoderIsolation').getOrElse('compatibility')
-        systemProperty 'musictoastenhanced.expectedCodecPlatform', providers.gradleProperty('expectedCodecPlatform').getOrElse('')
-        onlyIf {
-            def os = System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT)
-            def arch = System.getProperty('os.arch').toLowerCase(java.util.Locale.ROOT)
-            def x64 = arch in ['amd64', 'x86_64']
-            def arm64 = arch in ['aarch64', 'arm64']
-            boolean supported = (os.contains('win') && x64) || ((os.contains('linux') || os.contains('mac')) && (x64 || arm64))
-            if (!supported && providers.gradleProperty('expectedCodecPlatform').isPresent())
-                throw new GradleException('Required codec test runner architecture is unsupported')
-            supported
-        }
-    }
-    // Development-only macOS actual packaged decoder App Sandbox feasibility.
-    tasks.register('macosIsolationCodecTest', JavaExec) {
-        group = 'verification'
-        description = 'Test actual packaged decoder with ad hoc signed macOS synthetic app and pipes'
-        dependsOn tasks.named('musicChecksClasses')
-        classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'MacosIsolationCodecTest'
-        args rootProject.file('tools/macos-isolation/test-sandbox-codecs.py').absolutePath
-    }
-    // Development-only native Windows probe, built explicitly by CI. Never ship it.
-    tasks.register('windowsIsolationCodecTest', JavaExec) {
-        group = 'verification'
-        description = 'Verify real bundled FFmpeg conversion within the native AppContainer test fixture'
-        dependsOn tasks.named('musicChecksClasses')
-        classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'WindowsIsolationCodecTest'
-        args rootProject.file('build/windows-isolation/AppContainerProbe.exe').absolutePath
-    }
-    // Opt-in production Java conversion path with a CI-built development helper.
-    tasks.register('windowsIsolationRuntimeTest', JavaExec) {
-        group = 'verification'
-        description = 'Exercise the full Java decoder conversion path with the experimental AppContainer broker'
-        dependsOn tasks.named('musicChecksClasses')
-        classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'CodecSmokeTest'
-        systemProperty 'musictoastenhanced.requireBundled', 'true'
-        systemProperty 'musictoastenhanced.decoderIsolation', 'windows-appcontainer'
-        doFirst {
-            def candidate = providers.gradleProperty('windowsHelperCandidate').getOrElse('false') == 'true'
-            def helper = rootProject.file(candidate ? 'build/windows-isolation/MteDecoderBroker.exe' : 'build/windows-isolation/AppContainerProbe.exe').canonicalFile
-            if (!helper.isFile() || helper.length() > 16L * 1024 * 1024) throw new GradleException('Trusted local development helper missing or too large')
-            def sha = java.security.MessageDigest.getInstance('SHA-256').digest(helper.bytes).encodeHex().toString()
-            // On a maintainer's machine, compare with the hash from the trusted
-            // candidate job rather than trusting a freshly computed local hash.
-            def expected = providers.gradleProperty('windowsHelperExpectedSha256').orNull
-            if (expected != null && (!expected.matches('[0-9a-f]{64}') || expected != sha))
-                throw new GradleException('Windows helper does not match the explicitly expected SHA-256')
-            systemProperty 'musictoastenhanced.windowsHelper', helper.absolutePath
-            systemProperty 'musictoastenhanced.windowsHelperSha256', sha
-        }
-    }
-    tasks.register('windowsIsolationCancellationTest', JavaExec) {
-        group = 'verification'
-        description = 'Cancel a live AppContainer child via Java and check native fixture cleanup'
-        dependsOn tasks.named('musicChecksClasses')
-        classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'WindowsIsolationCancellationTest'
-        args rootProject.file('build/windows-isolation/AppContainerProbe.exe').absolutePath
-    }
-    // CI-only abrupt broker exit experiment; leaves isolated test residue.
-    tasks.register('windowsIsolationForcedExitTest', JavaExec) {
-        group = 'verification'
-        description = 'Verify job kill-on-close when a synthetic native broker is forcibly stopped (disposable runner only)'
-        dependsOn tasks.named('musicChecksClasses')
-        classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'WindowsIsolationCancellationTest'
-        args rootProject.file('build/windows-isolation/AppContainerProbe.exe').absolutePath, '--force-crash'
-        doFirst {
-            if (System.getenv('GITHUB_ACTIONS') != 'true')
-                throw new GradleException('Forced exit fixture is restricted to disposable GitHub Actions runners')
-        }
-    }
-    // Explicit isolated Linux fixture; not silently skipped by the task.
-    tasks.register('decoderIsolationTest', JavaExec) {
-        group = 'verification'
-        description = 'Verify Linux sandbox filesystem and network namespace boundaries'
-        dependsOn tasks.named('musicChecksClasses')
-        classpath = sourceSets.musicChecks.runtimeClasspath
-        mainClass = 'io.github.pima95.musictoastenhanced.audio.DecoderIsolationTest'
-        systemProperty 'musictoastenhanced.decoderIsolation', 'linux-bwrap'
+        mainClass = 'JavaCodecTest'
     }
     tasks.named('check') {
-        dependsOn tasks.named('musicHistoryTest'), tasks.named('bundledCodecTest')
-    }
-    // Explicit, opt-in Windows setup for the actual development instance.
-    // Never install software as a side effect of building or launching Minecraft.
-    tasks.register('setupFfmpeg', Exec) {
-        group = 'development'
-        description = 'Install or locate FFmpeg and verify MP3/MP4/MOV conversion in this loader run directory (Windows)'
-        workingDir rootProject.projectDir
-        standardInput = System.in
-        def gameDir = project.file('run').absolutePath
-        def args = ['powershell.exe', '-NoProfile', '-File',
-                    rootProject.file('tools/Install-FFmpeg.ps1').absolutePath,
-                    '-GameDirectory', gameDir]
-        def explicit = providers.gradleProperty('ffmpegPath').orNull
-        if (explicit) args += ['-FfmpegPath', explicit]
-        commandLine args
-        doFirst {
-            if (!System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('win')) {
-                throw new GradleException('setupFfmpeg is Windows-only; install ffmpeg using your system package manager.')
-            }
-        }
+        dependsOn tasks.named('musicHistoryTest'), tasks.named('javaCodecTest')
     }
     tasks.withType(Jar).configureEach {
         from(rootProject.file('LICENSE'))

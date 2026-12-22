@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8F — installed decoder integrity (2026-12-15)
 
 Baseline ececbf704798e5297ae88e09487d59e0116c48ee. Previous phase 8E CI [49386152533](https://github.com/Pima95/Music-Toast-Enhanced/actions/runs/49386152533) succeeded in Fabric, NeoForge and Windows codecs. Maintainer approved previous changes and requested title panel interaction, implemented separately in baseline. Version 0.6.0-dev, private, client only, complete FFmpeg 8.1.2-1.5.14 retained.

@@ -1,8 +1,6 @@
-# Minecraft 26.1 series port
+# Minecraft 26.1, 26.1.1 and 26.1.2 — Java-only audio port
 
-Base: maintainer-validated 1.21.11 commit `d8a98bffcf46c265045a6168e5196e1973eb6fe0`.
-Mod 1.0.0, Java 25, Gradle 9.2.1, Loom 1.15.5 (non-remapping), Fabric Loader 0.19.5, NeoForge ModDev 2.0.148.
-Existing `mc26.1` branch only; no release.
+Preserves Minecraft 26.1-series GUI, sound, mixin and input adaptations from the original `mc26.1` branch, while replacing FFmpeg with the vetted Java-only audio implementation from the 1.21.11 port (JLayer, jFLAC, Java Sound and native Vorbis). Java 25; Gradle 9.2.1; Fabric Loom 1.15.5 (non-remapping); Fabric Loader 0.19.5; ModDevGradle 2.0.148.
 
 | Minecraft | Fabric API | NeoForge |
 | --- | --- | --- |
@@ -10,9 +8,15 @@ Existing `mc26.1` branch only; no release.
 | 26.1.1 | 0.145.4+26.1.1 | 26.1.1.15-beta |
 | 26.1.2 | 0.155.5+26.1.2 | 26.1.2.130 |
 
-NeoForge upstream metadata provides only beta builds for 26.1 and 26.1.1.
-Each target builds its own loader-specific JAR with exact Minecraft metadata.
-Migration: unobfuscated Minecraft, extraction-based GUI rendering, renamed vanilla toast and widget hooks; bounded hex draft still requires a valid color before applying.
-Carry forward the serialized bundled codec tests and bounded subprocess diagnostics from the 1.21.9–1.21.10 branch; decoder runtime and archive hashes remain unchanged.
+Supported audio: OGG Vorbis, PCM WAV/AIFF, Java MP3 and 16/24-bit FLAC. Unsupported AAC/M4A/MP4/MOV/Opus/WMA/WebM are rejected; automatic downloads, external FFmpeg processes and bundled native code are removed. Java decoder validation remains in-process, so legacy FFmpeg process-isolation assumptions are not inherited.
 
-Local checks: common sources and both loader entrypoints compile against the official client and loader APIs with JDK 25 for every target. Static bytecode checks found all 46 injection/redirect/accessor/invoker method and instruction targets per version. Shared history, policy, toast sprite and system FFmpeg 7.1.6 codec smoke regressions passed locally. This is not a packaged native decoder test. Full Gradle builds, loader startup and gameplay still require validation. CI matrix covers each loader and version; test menu, pause, HUD, inventory, settings, custom imports and native music before publication.
+CI matrix includes all three game versions, both loaders and Linux/Windows/macOS, running controller regression tests, codec fixtures, packaging checks and recursive executable scans.
+
+## In-game acceptance
+- [ ] Start both loaders for 26.1, 26.1.1 and 26.1.2 with matching dependencies, and check startup logs for mixin targets.
+- [ ] Native music events, environmental volume, overlay geometry (title/pause/inventory/HUD), seeking, fold/peek behavior and keybindings.
+- [ ] MP3, FLAC, WAV, AIFF, native OGG; single files, folders, ZIP playlists and authorized HTTPS imports.
+- [ ] Pause/resume, previous/next, track switches, reloads and shutdown; check for decoder failure diagnostics and memory pressure.
+- [ ] Review third-party license notices, in-JVM decoder attack surface and publish gates before distributing.
+
+Build success alone is not a release approval.

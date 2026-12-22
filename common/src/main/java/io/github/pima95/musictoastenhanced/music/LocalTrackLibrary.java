@@ -26,8 +26,7 @@ public final class LocalTrackLibrary {
             .comparing((Path p) -> p.getFileName().toString(), String.CASE_INSENSITIVE_ORDER)
             .thenComparing(p -> p.getFileName().toString());
 
-    private static final Set<String> AUDIO = Set.of("ogg", "oga", "opus", "wav", "mp3", "mp4", "mov",
-            "m4a", "aac", "flac", "aiff", "aif", "wma", "webm", "mka");
+    private static final Set<String> AUDIO = Set.of("ogg", "oga", "wav", "mp3", "flac", "aiff", "aif");
     private static final Set<String> IMAGES = Set.of("png", "jpg", "jpeg", "bmp", "gif");
     public static final long MAX_MEDIA_BYTES = 256L * 1024 * 1024;
     private static final int MAX_ARCHIVE_ENTRIES = 4096;
