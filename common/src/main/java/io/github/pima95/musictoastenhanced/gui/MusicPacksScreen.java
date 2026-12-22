@@ -26,8 +26,6 @@ import io.github.pima95.musictoastenhanced.music.ImportedMedia;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 /** Resource-pack-style native lists backed exclusively by music preferences.
@@ -46,11 +44,7 @@ public final class MusicPacksScreen extends Screen {
     private static Identifier sprite(String name) {
         return Identifier.withDefaultNamespace("transferable_list/" + name);
     }
-    // ItemStack must not be created by static initialization before item components are bound.
-    // These are only constructed when the pack list is actually rendered.
-    private static ItemStack fallbackIcon(boolean folder) {
-        return new ItemStack(folder ? Items.JUKEBOX : Items.MUSIC_DISC_CAT);
-    }
+    // Icons are rendered in the 26.x GUI extraction pipeline without creating ItemStacks.
     private final Screen parent;
     private final Path directory;
     private final List<String> order;
@@ -459,12 +453,11 @@ public final class MusicPacksScreen extends Screen {
                             vanillaIconWidth, vanillaIconHeight, vanillaIconWidth, vanillaIconHeight);
                 } else g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
             } else {
-            g.pose().pushMatrix();
-            try {
-                g.pose().translate(x, y);
-                g.pose().scale(2, 2);
-                g.item(fallbackIcon(!builtin() && pack() != null && pack().folder()), 0, 0);
-            } finally { g.pose().popMatrix(); }
+                // Draw a safe fallback directly through the 26.x GUI renderer.
+                g.fill(x, y, x + 32, y + 32, 0xFF353535);
+                g.outline(x, y, 32, 32, 0xFF999999);
+                g.centeredText(font, builtin() ? "M" : (pack() != null && pack().folder() ? "D" : "N"),
+                        x + 16, y + 12, 0xFFFFFFFF);
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
