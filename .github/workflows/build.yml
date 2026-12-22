@@ -24,6 +24,9 @@ jobs:
       - name: Build and verify Java audio
         shell: bash
         run: ./gradlew :${{ matrix.loader }}:build -Pminecraft_version=${{ matrix.minecraft }} --no-daemon
+      - name: Verify multi-version loader metadata
+        shell: bash
+        run: python tools/verify_multiversion_metadata.py ${{ matrix.loader }}/build/libs ${{ matrix.loader }} '26.1.x' '>=26.1 <26.1.3' '[26.1,26.1.3)' '[26.1.0.19-beta,26.1.3)'
       - name: Verify release archive recursively
         shell: bash
         run: python tools/verify_release.py ${{ matrix.loader }}/build/libs

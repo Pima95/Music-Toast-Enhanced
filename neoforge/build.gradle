@@ -24,6 +24,7 @@ def metadata = [
     version: project.version.toString(),
     license: rootProject.mod_license,
     minecraft_version: rootProject.minecraft_version,
+    supported_minecraft_range: rootProject.supported_minecraft_neoforge,
     neoforge_version_range: rootProject.neoforge_version_range
 ]
 processResources {
