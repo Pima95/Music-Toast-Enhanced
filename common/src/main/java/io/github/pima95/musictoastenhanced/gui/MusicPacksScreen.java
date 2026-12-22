@@ -44,11 +44,8 @@ public final class MusicPacksScreen extends Screen {
     private static Identifier sprite(String name) {
         return Identifier.withDefaultNamespace("transferable_list/" + name);
     }
-    // Icons are rendered in the 26.x GUI extraction pipeline without creating ItemStacks.
-    // Never initialize ItemStacks as static fields: item components are bound later.
-    // Create the vanilla fallback icons when this screen is opened in-game.
-    private net.minecraft.world.item.ItemStack musicDiscIcon;
-    private net.minecraft.world.item.ItemStack jukeboxIcon;
+    // Fallback icons are loaded as native textures, not ItemStacks. Using
+    // ItemStack in GUI extraction caused a runtime crash on Minecraft 26.1.
     private final Screen parent;
     private final Path directory;
     private final List<String> order;
@@ -78,9 +75,6 @@ public final class MusicPacksScreen extends Screen {
 
     @Override protected void init() {
         MusicToastEnhanced.LOGGER.info("Music pack screen init() entered");
-        // Construct vanilla item icons only after the Minecraft registry bootstrap.
-        musicDiscIcon = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.MUSIC_DISC_CAT);
-        jukeboxIcon = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.JUKEBOX);
         int columnWidth = Math.min(200, (width - 20) / 2);
         int left = (width - columnWidth * 2 - 8) / 2;
         int footer = height - 28;
@@ -461,17 +455,12 @@ public final class MusicPacksScreen extends Screen {
                             vanillaIconWidth, vanillaIconHeight, vanillaIconWidth, vanillaIconHeight);
                 } else g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
             } else {
-                // Preserve the original vanilla record/jukebox model icons. These
-                // ItemStacks are initialized in init(), never at class load time.
-                g.pose().pushMatrix();
-                try {
-                    g.pose().translate(x, y);
-                    g.pose().scale(2, 2);
-                    g.item(!builtin() && pack() != null && pack().folder()
-                            ? jukeboxIcon : musicDiscIcon, 0, 0);
-                } finally {
-                    g.pose().popMatrix();
-                }
+                // Safe fallback when the optional image is unavailable.
+                // Never construct/render ItemStacks during the 26.x GUI pass.
+                g.fill(x, y, x + 32, y + 32, 0xFF353535);
+                g.outline(x, y, 32, 32, 0xFF999999);
+                g.centeredText(font, builtin() ? "M" : (pack() != null && pack().folder() ? "D" : "N"),
+                        x + 16, y + 12, 0xFFFFFFFF);
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
