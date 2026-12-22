@@ -37,8 +37,8 @@ public final class MusicPacksScreen extends Screen {
     // No PNGs are shipped in this mod; Minecraft supplies these files.
     private static final Identifier VANILLA_DISC = Identifier.withDefaultNamespace(
             "textures/item/music_disc_cat.png");
-    private static final Identifier VANILLA_JUKEBOX_TOP = Identifier.withDefaultNamespace(
-            "textures/block/jukebox_top.png");
+    private static final Identifier VANILLA_JUKEBOX_SIDE = Identifier.withDefaultNamespace(
+            "textures/block/jukebox_side.png");
     private static final Identifier SELECT = sprite("select");
     private static final Identifier SELECT_HIGHLIGHTED = sprite("select_highlighted");
     private static final Identifier UNSELECT = sprite("unselect");
@@ -466,9 +466,11 @@ public final class MusicPacksScreen extends Screen {
                 // ("Components not bound yet"). Use Minecraft's own item/block
                 // textures: same vanilla artwork, no custom assets or item models.
                 boolean folder = !builtin() && pack() != null && pack().folder();
-                Identifier vanillaTexture = folder ? VANILLA_JUKEBOX_TOP : VANILLA_DISC;
+                // The original files are 16x16; the blit source region must
+                // also be 16x16, otherwise a 32x32 region repeats each icon 2x2.
+                Identifier vanillaTexture = folder ? VANILLA_JUKEBOX_SIDE : VANILLA_DISC;
                 g.blit(RenderPipelines.GUI_TEXTURED, vanillaTexture,
-                        x, y, 0.0F, 0.0F, 32, 32, 16, 16);
+                        x, y, 0.0F, 0.0F, 32, 32, 16, 16, 16, 16);
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
