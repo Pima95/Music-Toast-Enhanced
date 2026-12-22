@@ -32,13 +32,8 @@ import org.lwjgl.glfw.GLFW;
  * Reads local files without copying or registering audio resources. */
 public final class MusicPacksScreen extends Screen {
     private static final String KEY = "options.musictoastenhanced.packs";
-    // Vanilla item icons (music disc and jukebox) are created lazily after
-    // Minecraft has finished binding item components. No custom PNG assets.
-    private static net.minecraft.world.item.ItemStack vanillaIcon(boolean folder) {
-        return new net.minecraft.world.item.ItemStack(
-                folder ? net.minecraft.world.item.Items.JUKEBOX
-                        : net.minecraft.world.item.Items.MUSIC_DISC_CAT);
-    }
+    // Avoid ItemStacks in the 26.1 render-state extraction path until the
+    // item-model renderer can be restored without crashing the client.
     private static final Identifier SELECT = sprite("select");
     private static final Identifier SELECT_HIGHLIGHTED = sprite("select_highlighted");
     private static final Identifier UNSELECT = sprite("unselect");
@@ -462,16 +457,13 @@ public final class MusicPacksScreen extends Screen {
                             vanillaIconWidth, vanillaIconHeight, vanillaIconWidth, vanillaIconHeight);
                 } else g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
             } else {
-                // Match the working 1.21.x UI: draw the actual vanilla item models,
-                // using 26.1's GuiGraphicsExtractor.item() API.
-                g.pose().pushMatrix();
-                try {
-                    g.pose().translate(x, y);
-                    g.pose().scale(2, 2);
-                    g.item(vanillaIcon(!builtin() && pack() != null && pack().folder()), 0, 0);
-                } finally {
-                    g.pose().popMatrix();
-                }
+                // Safe temporary fallback; no item-model extraction (which
+                // crashes this screen on Minecraft 26.1) or custom PNG files.
+                g.fill(x, y, x + 32, y + 32, 0xFF353535);
+                g.outline(x, y, 32, 32, 0xFF999999);
+                g.centeredText(font, builtin() ? "M"
+                        : (pack() != null && pack().folder() ? "D" : "N"),
+                        x + 16, y + 12, 0xFFFFFFFF);
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
