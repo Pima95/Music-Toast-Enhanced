@@ -26,14 +26,18 @@ import io.github.pima95.musictoastenhanced.music.ImportedMedia;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 /** Resource-pack-style native lists backed exclusively by music preferences.
  * Reads local files without copying or registering audio resources. */
 public final class MusicPacksScreen extends Screen {
     private static final String KEY = "options.musictoastenhanced.packs";
+    // Use vanilla source textures without creating ItemStacks before a world is loaded.
+    // 26.x does not bind item components at title-screen time.
+    private static final Identifier VANILLA_DISC = Identifier.withDefaultNamespace(
+            "textures/item/music_disc_cat.png");
+    private static final Identifier VANILLA_JUKEBOX_SIDE = Identifier.withDefaultNamespace(
+            "textures/block/jukebox_side.png");
     private static final Identifier SELECT = sprite("select");
     private static final Identifier SELECT_HIGHLIGHTED = sprite("select_highlighted");
     private static final Identifier UNSELECT = sprite("unselect");
@@ -46,7 +50,6 @@ public final class MusicPacksScreen extends Screen {
     private static Identifier sprite(String name) {
         return Identifier.withDefaultNamespace("transferable_list/" + name);
     }
-    private static final ItemStack ICON = new ItemStack(Items.MUSIC_DISC_CAT);
     private final Screen parent;
     private final Path directory;
     private final List<String> order;
@@ -452,13 +455,12 @@ public final class MusicPacksScreen extends Screen {
                             vanillaIconWidth, vanillaIconHeight, vanillaIconWidth, vanillaIconHeight);
                 } else g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
             } else {
-            g.pose().pushMatrix();
-            try {
-                g.pose().translate(x, y);
-                g.pose().scale(2, 2);
-                g.item(!builtin() && pack() != null && pack().folder()
-                        ? new ItemStack(Items.JUKEBOX) : ICON, 0, 0);
-            } finally { g.pose().popMatrix(); }
+                // Scale exactly one 16x16 native texture to the 32x32 icon slot.
+                // No static/dynamic ItemStack: it can crash on the title screen.
+                boolean folder = !builtin() && pack() != null && pack().folder();
+                Identifier vanillaTexture = folder ? VANILLA_JUKEBOX_SIDE : VANILLA_DISC;
+                g.blit(RenderPipelines.GUI_TEXTURED, vanillaTexture,
+                        x, y, 0.0F, 0.0F, 32, 32, 16, 16, 16, 16);
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
