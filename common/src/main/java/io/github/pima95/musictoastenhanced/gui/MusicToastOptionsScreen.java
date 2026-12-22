@@ -80,8 +80,8 @@ public final class MusicToastOptionsScreen extends OptionsSubScreen {
         list.addSmall(List.<AbstractWidget>of(titleToast, gameplayToast));
         list.addSmall(List.<AbstractWidget>of(inventory, shuffle));
         list.addSmall(List.<AbstractWidget>of(position, size));
-        list.addSmall(List.<AbstractWidget>of(colorButton));
-        list.addBig(packs);
+        list.addSmall(colorButton, null);
+        list.addSmall(packs, null);
     }
 
     private static Component toggleLabel(String key, boolean enabled) {
