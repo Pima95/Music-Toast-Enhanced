@@ -127,8 +127,8 @@ public final class MusicPacksScreen extends Screen {
         }).bounds(left, footer, columnWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.cancel"), b -> onClose())
                 .bounds(left + columnWidth + 8, footer, columnWidth, 20).build());
-        MusicToastEnhanced.LOGGER.info("Music pack screen initialized: {} available, {} selected",
-                available.getItemCount(), selected.getItemCount());
+        MusicToastEnhanced.LOGGER.info("Music pack screen initialized: {} local packs, {} selected",
+                catalog.size(), order.size());
     }
 
     private void updateDelete() {
