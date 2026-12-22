@@ -71,6 +71,7 @@ public final class MusicPacksScreen extends Screen {
         this.directory = directory;
         order = new ArrayList<>(ToastPreferences.get(directory).musicPackOrder());
         scan();
+        MusicToastEnhanced.LOGGER.info("Music pack screen constructed: {} local packs", catalog.size());
     }
 
     @Override protected void init() {
@@ -126,6 +127,8 @@ public final class MusicPacksScreen extends Screen {
         }).bounds(left, footer, columnWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("options.musictoastenhanced.color.cancel"), b -> onClose())
                 .bounds(left + columnWidth + 8, footer, columnWidth, 20).build());
+        MusicToastEnhanced.LOGGER.info("Music pack screen initialized: {} available, {} selected",
+                available.getItemCount(), selected.getItemCount());
     }
 
     private void updateDelete() {
