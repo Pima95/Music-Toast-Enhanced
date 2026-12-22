@@ -32,6 +32,11 @@ import org.lwjgl.glfw.GLFW;
  * Reads local files without copying or registering audio resources. */
 public final class MusicPacksScreen extends Screen {
     private static final String KEY = "options.musictoastenhanced.packs";
+    // Dedicated image sprites avoid constructing ItemStacks during 26.x GUI extraction.
+    private static final Identifier DISC_ICON = Identifier.fromNamespaceAndPath(
+            MusicToastEnhanced.MOD_ID, "textures/gui/music_disc.png");
+    private static final Identifier JUKEBOX_ICON = Identifier.fromNamespaceAndPath(
+            MusicToastEnhanced.MOD_ID, "textures/gui/jukebox.png");
     private static final Identifier SELECT = sprite("select");
     private static final Identifier SELECT_HIGHLIGHTED = sprite("select_highlighted");
     private static final Identifier UNSELECT = sprite("unselect");
@@ -455,12 +460,12 @@ public final class MusicPacksScreen extends Screen {
                             vanillaIconWidth, vanillaIconHeight, vanillaIconWidth, vanillaIconHeight);
                 } else g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
             } else {
-                // Safe fallback when the optional image is unavailable.
-                // Never construct/render ItemStacks during the 26.x GUI pass.
-                g.fill(x, y, x + 32, y + 32, 0xFF353535);
-                g.outline(x, y, 32, 32, 0xFF999999);
-                g.centeredText(font, builtin() ? "M" : (pack() != null && pack().folder() ? "D" : "N"),
-                        x + 16, y + 12, 0xFFFFFFFF);
+                // Display dedicated pixel-art textures for single tracks and folders.
+                // No ItemStack is instantiated on the menu's render path.
+                Identifier fallback = !builtin() && pack() != null && pack().folder()
+                        ? JUKEBOX_ICON : DISC_ICON;
+                g.blit(RenderPipelines.GUI_TEXTURED, fallback, x, y, 0.0F, 0.0F,
+                        32, 32, 32, 32, 32, 32);
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
