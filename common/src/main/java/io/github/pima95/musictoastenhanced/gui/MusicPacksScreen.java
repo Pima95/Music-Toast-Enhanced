@@ -73,6 +73,7 @@ public final class MusicPacksScreen extends Screen {
     }
 
     @Override protected void init() {
+        MusicToastEnhanced.LOGGER.info("Music pack screen init() entered");
         int columnWidth = Math.min(200, (width - 20) / 2);
         int left = (width - columnWidth * 2 - 8) / 2;
         int footer = height - 28;
