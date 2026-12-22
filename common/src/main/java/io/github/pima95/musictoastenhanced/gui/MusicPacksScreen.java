@@ -32,8 +32,13 @@ import org.lwjgl.glfw.GLFW;
  * Reads local files without copying or registering audio resources. */
 public final class MusicPacksScreen extends Screen {
     private static final String KEY = "options.musictoastenhanced.packs";
-    // Avoid ItemStacks in the 26.1 render-state extraction path until the
-    // item-model renderer can be restored without crashing the client.
+    // 26.1 does not bind item components until a world is loaded. On the title
+    // screen, draw the *vanilla* source textures instead of constructing ItemStacks.
+    // No PNGs are shipped in this mod; Minecraft supplies these files.
+    private static final Identifier VANILLA_DISC = Identifier.withDefaultNamespace(
+            "textures/item/music_disc_cat.png");
+    private static final Identifier VANILLA_JUKEBOX_TOP = Identifier.withDefaultNamespace(
+            "textures/block/jukebox_top.png");
     private static final Identifier SELECT = sprite("select");
     private static final Identifier SELECT_HIGHLIGHTED = sprite("select_highlighted");
     private static final Identifier UNSELECT = sprite("unselect");
@@ -457,13 +462,13 @@ public final class MusicPacksScreen extends Screen {
                             vanillaIconWidth, vanillaIconHeight, vanillaIconWidth, vanillaIconHeight);
                 } else g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
             } else {
-                // Safe temporary fallback; no item-model extraction (which
-                // crashes this screen on Minecraft 26.1) or custom PNG files.
-                g.fill(x, y, x + 32, y + 32, 0xFF353535);
-                g.outline(x, y, 32, 32, 0xFF999999);
-                g.centeredText(font, builtin() ? "M"
-                        : (pack() != null && pack().folder() ? "D" : "N"),
-                        x + 16, y + 12, 0xFFFFFFFF);
+                // ItemStack is unsafe in menus before a world is loaded on 26.x
+                // ("Components not bound yet"). Use Minecraft's own item/block
+                // textures: same vanilla artwork, no custom assets or item models.
+                boolean folder = !builtin() && pack() != null && pack().folder();
+                Identifier vanillaTexture = folder ? VANILLA_JUKEBOX_TOP : VANILLA_DISC;
+                g.blit(RenderPipelines.GUI_TEXTURED, vanillaTexture,
+                        x, y, 0.0F, 0.0F, 32, 32, 32, 32, 32, 32);
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
