@@ -468,7 +468,7 @@ public final class MusicPacksScreen extends Screen {
                 boolean folder = !builtin() && pack() != null && pack().folder();
                 Identifier vanillaTexture = folder ? VANILLA_JUKEBOX_TOP : VANILLA_DISC;
                 g.blit(RenderPipelines.GUI_TEXTURED, vanillaTexture,
-                        x, y, 0.0F, 0.0F, 32, 32, 32, 32, 32, 32);
+                        x, y, 0.0F, 0.0F, 32, 32, 16, 16);
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
