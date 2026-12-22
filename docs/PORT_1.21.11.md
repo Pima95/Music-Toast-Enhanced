@@ -1,29 +1,31 @@
-# Minecraft 1.21.11 port
+# Minecraft 1.21.11 — Java audio port
 
-Based on the maintainer-tested 1.21.9–1.21.10 port (9618ec4c7deff324d4113c9dd17c09997dc57306).
-Mod 1.0.0, Java 21, existing mc1.21.11 branch only.
+Source: proven Java-only audio decoder code from the Minecraft 1.21.9/1.21.10 port, combined with the original 1.21.11 Minecraft-specific GUI, input, MusicManager and mixin changes. The port retains the 1.21.11 native music toast behavior and environmental gain routing; it does not revert to 1.21.9 APIs.
 
-| Dependency | Pinned version |
+| Item | Version |
 |---|---|
 | Minecraft | 1.21.11 |
-| Gradle | 9.2.1 (SHA-256 pinned) |
-| Fabric Loom | 1.14.10 |
+| Java | 21 |
 | Fabric Loader | 0.18.6 |
+| Fabric Loom | 1.14.10 |
 | Fabric API | 0.141.7+1.21.11 |
 | NeoForge | 21.11.48 |
+| Gradle wrapper | 9.2.1 |
 
-References: [Fabric 1.21.11 migration](https://fabricmc.net/2025/12/05/12111.html), [NeoForge release notes](https://neoforged.net/news/21.11release/). Versions checked against upstream Maven metadata. Official 1.21.11 client mappings and bytecode were inspected for the music tick/start methods, native toast default, pause render call and sound settings row. The former 1.21.9-only NeoForge workaround is omitted: 21.11.48 upstream uses a mutable filtered mod list.
+Java audio: OGG Vorbis, PCM WAV/AIFF, MP3 via JLayer and 16/24-bit FLAC via jFLAC. Old FFmpeg archives, executable installation, native sandbox and process-based decoders are excluded. Unsupported MP4/MOV/M4A/AAC/Opus/WMA/WebM are not advertised. The 1.21.9-only NeoForge Mods screen workaround is not brought into 1.21.11.
 
-Adapted renamed Identifier and Util classes, MusicInfo removal (Music and separately queried environment gain), and the native three-state music toast option/default. Native NEVER disables the enhanced panels, PAUSE preserves custom persistent overlays without the vanilla transient notification, PAUSE_AND_TOAST enables both. The local scheduler maintains its stable music context and environmental gain override for selected local music; vanilla gain is otherwise preserved. Audio decoder configuration, archive verification, import security and packaged resources are unchanged.
+## Build and verification
+
+- `./gradlew clean build` — Java 21, both loaders.
+- GitHub Actions: Fabric and NeoForge builds on Linux, Windows and macOS; Java codec regressions; recursive scan of JARs for native executables and scripts.
 
 ## Maintainer acceptance
 
-- Launch both loaders, confirm no mixin failures.
-- Check settings, all three native toast states, saved preferences, menu, pause, inventory and gameplay overlays, all corners/sizes, color and controls.
-- Native-only/selected local WAV/OGG/MP3, shuffle, Previous/Next, seek, mute, pause, silent biome, world change, resource reload, HTTPS import and clean shutdown. Check vanilla environment gain and local playback in a silent biome.
-- Open NeoForge Mods screen, search and sort.
-- Review both full CI builds and platform isolation/codec checks.
+- [ ] Start both loaders without mixin errors; verify Mods list, search and sorting.
+- [ ] Native music settings NEVER/PAUSE/PAUSE_AND_TOAST, mute/environmental gain and native/non-native transitions.
+- [ ] All HUD/toast positions/sizes, title/pause/inventory overlays, color and controls.
+- [ ] Local files and ZIP playlists: OGG/WAV/MP3/FLAC/AIFF, authorized HTTPS import.
+- [ ] Pause/resume, previous/next, seek, game world changes, resource reload and shutdown.
+- [ ] Complete Java in-process decoder security, dependency-license and publishing review.
 
-Run `./gradlew :fabric:runClient` or `./gradlew :neoforge:runClient` (Windows: `.\\gradlew.bat`). Keep separate backed-up profiles. Automated checks are not a gameplay test. No public release authorized.
-
-CI compile follow-up: migrated custom AbstractButton subclasses to renderContents, GuiGraphics outline drawing to renderOutline, and SoundInstance event access to getIdentifier (Sound retains getLocation).
+Green CI builds are not a substitute for in-game tests or permission to publish.

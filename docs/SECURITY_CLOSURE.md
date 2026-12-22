@@ -1,3 +1,5 @@
+> Historical development record; earlier decoder behavior and isolation results do not apply to the Java-only implementation. See [current decoder design](DECODER_DEPENDENCIES.md).
+
 # Phase 8 closure checklist — 2026-12-18
 
 Development only, no publication authorized. This is the finite remaining work list, not a certification or a change to RELEASE_GATES.md.

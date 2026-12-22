@@ -1,35 +1,24 @@
-# Minecraft 26.4 / 26.4.1 port
+# Minecraft 26.4 and 26.4.1 — Java-only audio port
 
-Base: corrected 26.3 commit `3325f05693bf94805cbd928d9e09c402e38303a8`.
-Mod 1.0.0, Java 25, Gradle 9.8.1 (official distribution checksum),
-Fabric Loom 1.19.7, Fabric Loader 0.20.1, ModDevGradle 2.0.151.
+Preserves Minecraft 26.4-series GUI/HUD, SDL input, recipe book, TextureResources/ExternalTextureProvider, sound-instance resolution and mixin changes from the original `mc26.4` branch, while replacing FFmpeg with the Java-only audio implementation tested on 1.21.11 and ported through 26.3 (JLayer, jFLAC, Java Sound and native Vorbis). Java 25; Gradle Wrapper 9.8.1; Fabric Loom 1.19.7 (non-remapping); Fabric Loader 0.20.1; ModDevGradle 2.0.151.
 
-| Game | Fabric API | NeoForge |
+| Minecraft | Fabric API | NeoForge |
 | --- | --- | --- |
 | 26.4 | 0.169.4+26.4 | 26.4.0.34-beta |
 | 26.4.1 (default) | 0.170.0+26.4.1 | 26.4.1.4-beta |
 
-One shared branch `mc26.4`, two exact-target builds per loader. NeoForge
-is still beta on both targets. No release or version increase.
-Reference: [Fabric for Minecraft 26.4](https://fabricmc.net/2026/12/08/264.html).
+The 26.4 GUI uses GuiPipeline.TEXTURED and extractor-owned mouse coordinates. Recipe book uses container widget bounds and child rectangles; external texture and NativeImage resources need explicit cleanup. The 26.3 SDL input fixes remain and weighted empty sound events may return null. Do not copy previous branch GUI/mixins over 26.4.
 
-- Use GuiPipeline.TEXTURED and the new extractor-owned mouse coordinates.
-  Migrate screen/widget extraction signatures and injection descriptors.
-- Recipe book is a native container widget; use its current bounds and active
-  child rectangles (including an open recipe overlay), not removed origin invokers.
-- Use vanilla TextureResources / ExternalTextureProvider with explicit release
-  of both manager entry and GPU resource. Close NativeImage after upload.
-- Sound resolution now returns success/failure, and weighted empty events
-  return null. Apply the history/next override only after successful native
-  resolution. Keep decoder runtime, archive hashes and security policy unchanged.
-- Retain the 26.3 SDL primary-button and pause-control capture fixes.
-- Both official manifests still lack patched FreeType natives for Linux ARM64;
-  retain the native-only regression path for that platform.
+Supported audio: OGG Vorbis, PCM WAV/AIFF, Java MP3 and 16/24-bit FLAC. AAC/M4A/MP4/MOV/Opus/WMA/WebM are not accepted as music. FFmpeg subprocess isolation and old executable distribution are removed.
 
-CI builds all four loader/game combinations. The default target is 26.4.1;
-use `-Pminecraft_version=26.4` for the older patch. Local checks compile all
-shared sources and both loader entrypoints against each official client and
-loader API; check declared mixin methods, accessors and invocation targets
-against both client bytecodes. These checks do not replace a full Gradle build
-or an actual game launch. Verify both loaders in-game, especially hide/show,
-previous/next/play/pause, seeking, recipe book, pack icons and color screen.
+CI checks both Minecraft targets, both loaders and Linux/Windows/macOS with Java 25, codec and controller tests, and executable scans. Full CI is distinct from live gameplay testing.
+
+## In-game acceptance
+- [ ] Start both loaders for both Minecraft versions and check mixins / loader-specific issues.
+- [ ] SDL keyboard, hide/show, pause/play, seek/next/previous, GUI/HUD/menu/pause/inventory overlays and recipe book interactions.
+- [ ] Texture upload/release, pack icons, color palette rendering and resource reload.
+- [ ] MP3/FLAC/WAV/AIFF/native OGG, ZIP albums, local and authorized HTTPS imports.
+- [ ] Music events, resource reloads, silent biome, world changes, shutdown and memory usage.
+- [ ] Dependency-license and in-process Java decoder review before public distribution.
+
+Build success alone is not a release approval.

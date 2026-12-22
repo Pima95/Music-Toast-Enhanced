@@ -49,7 +49,7 @@ public final class DecodedOutputTest {
             try {
                 NativeAudioFormat.validateDecoded(input, pcm, System.nanoTime()-1, () -> false);
                 throw new AssertionError("Expired output validation accepted");
-            } catch (FfmpegDecoder.ConversionTimeoutException expected) {}
+            } catch (JavaAudioDecoder.ConversionTimeoutException expected) {}
         }
         // A pinned legacy broker may include the usual LIST/INFO metadata.
         // Add a small valid JUNK chunk ahead of data to the canonical fixture
@@ -82,15 +82,6 @@ public final class DecodedOutputTest {
                 throw new AssertionError("Unknown ancillary WAV chunk admitted natively");
             } catch (IOException expected) {}
         } finally { Files.delete(metadataWave); }
-        String privateData = "FFmpeg exit 1073741845: l != csub; https://example.invalid/private C:/secret/private.ogg";
-        byte[] diagnostics = privateData.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        String direct = DecoderDiagnostics.describe(0x40000015, false, new byte[0]);
-        String broker = DecoderDiagnostics.describe(1, true, diagnostics);
-        if (!direct.contains("0x40000015") || !direct.contains("fatal application exit")
-                || !broker.contains("0x40000015") || !broker.contains("Vorbis assertion")
-                || broker.contains("private") || broker.contains("https"))
-            throw new AssertionError("Unsafe or incomplete decoder diagnostics");
-        System.out.println("Bounded legacy WAV ancillary chunks and privacy-preserving native exit diagnostics passed");
         System.out.println("Decoded output validation: real OGG/PCM accepted; CRC, truncation, trailing payload, wrong encoding, cancellation and deadline rejected");
     }
     private static byte[] bounded(Path path) throws IOException {

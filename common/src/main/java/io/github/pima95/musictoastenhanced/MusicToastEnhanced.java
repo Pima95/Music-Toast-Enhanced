@@ -17,17 +17,12 @@ public final class MusicToastEnhanced {
     public static void initializeClient() {
         LOGGER.info("Music Toast Enhanced client initialized (Java {}, {})", Runtime.version(), System.getProperty("java.vendor"));
         LOGGER.info("Music history capacity: {}", io.github.pima95.musictoastenhanced.music.MusicController.historyCapacity());
-        String decoderMode = System.getProperty("musictoastenhanced.decoderIsolation", "compatibility");
-        // Log only known mode identifiers, not arbitrary supplied text or paths.
-        LOGGER.info("Requested decoder isolation mode: {}", switch (decoderMode) {
-            case "compatibility", "linux-bwrap", "windows-appcontainer" -> decoderMode;
-            default -> "invalid (conversion refused)";
-        });
+        LOGGER.info("Audio decoder: Java-only (native Vorbis/PCM, MP3 and FLAC)");
         if (DISABLE_CUSTOM_TOAST) LOGGER.info("Diagnostic mode: custom toast disabled; vanilla renderer retained");
         if (DISABLE_TITLE_TOAST) LOGGER.info("Diagnostic mode: title screen compact toast disabled; vanilla renderer retained");
         if (DISABLE_PAUSE_TOAST) LOGGER.info("Diagnostic mode: extended pause toast disabled; vanilla pause renderer retained");
         if (Runtime.version().feature() != 25) {
-            LOGGER.warn("Minecraft 26.3 development target is Java 25; unexpected Java version can cause native LWJGL incompatibilities");
+            LOGGER.warn("Minecraft 26.4/26.4.1 development target is Java 25; unexpected Java version can cause native LWJGL incompatibilities");
         }
     }
 }
