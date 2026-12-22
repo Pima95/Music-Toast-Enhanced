@@ -32,11 +32,13 @@ import org.lwjgl.glfw.GLFW;
  * Reads local files without copying or registering audio resources. */
 public final class MusicPacksScreen extends Screen {
     private static final String KEY = "options.musictoastenhanced.packs";
-    // Dedicated image sprites avoid constructing ItemStacks during 26.x GUI extraction.
-    private static final Identifier DISC_ICON = Identifier.fromNamespaceAndPath(
-            MusicToastEnhanced.MOD_ID, "textures/gui/music_disc.png");
-    private static final Identifier JUKEBOX_ICON = Identifier.fromNamespaceAndPath(
-            MusicToastEnhanced.MOD_ID, "textures/gui/jukebox.png");
+    // Vanilla item icons (music disc and jukebox) are created lazily after
+    // Minecraft has finished binding item components. No custom PNG assets.
+    private static net.minecraft.world.item.ItemStack vanillaIcon(boolean folder) {
+        return new net.minecraft.world.item.ItemStack(
+                folder ? net.minecraft.world.item.Items.JUKEBOX
+                        : net.minecraft.world.item.Items.MUSIC_DISC_CAT);
+    }
     private static final Identifier SELECT = sprite("select");
     private static final Identifier SELECT_HIGHLIGHTED = sprite("select_highlighted");
     private static final Identifier UNSELECT = sprite("unselect");
@@ -460,12 +462,16 @@ public final class MusicPacksScreen extends Screen {
                             vanillaIconWidth, vanillaIconHeight, vanillaIconWidth, vanillaIconHeight);
                 } else g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
             } else {
-                // Display dedicated pixel-art textures for single tracks and folders.
-                // No ItemStack is instantiated on the menu's render path.
-                Identifier fallback = !builtin() && pack() != null && pack().folder()
-                        ? JUKEBOX_ICON : DISC_ICON;
-                g.blit(RenderPipelines.GUI_TEXTURED, fallback, x, y, 0.0F, 0.0F,
-                        32, 32, 32, 32, 32, 32);
+                // Match the working 1.21.x UI: draw the actual vanilla item models,
+                // using 26.1's GuiGraphicsExtractor.item() API.
+                g.pose().pushMatrix();
+                try {
+                    g.pose().translate(x, y);
+                    g.pose().scale(2, 2);
+                    g.item(vanillaIcon(!builtin() && pack() != null && pack().folder()), 0, 0);
+                } finally {
+                    g.pose().popMatrix();
+                }
             }
             boolean iconHover = mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 32;
             if (iconHover || isFocused()) {
