@@ -10,7 +10,7 @@ A lightweight client-side Minecraft mod that adds previous, play/pause and next 
 
 This branch targets Minecraft 26.3, Fabric and NeoForge, Java 25. The main branch remains on Minecraft 1.21.6.
 
-**Status:** `1.0.0` Java-only audio port candidate, not a public release. Minecraft 26.3 is configured for Fabric and NeoForge with JDK 25. OGG Vorbis and compatible WAV remain native; MP3, FLAC 16/24-bit and PCM WAV/AIFF are handled by Java. No FFmpeg executables, platform archives, auto-downloads or external decoder are included. MP4/MOV/M4A/AAC/Opus/WMA/WebM are not supported. Security, packaging and in-game validation are still required.
+**Status:** `1.0.1` Java-only audio port candidate, not a public release. Minecraft 26.3 is configured for Fabric and NeoForge with JDK 25. OGG Vorbis and compatible WAV remain native; MP3, FLAC 16/24-bit and PCM WAV/AIFF are handled by Java. No FFmpeg executables, platform archives, auto-downloads or external decoder are included. MP4/MOV/M4A/AAC/Opus/WMA/WebM are not supported. Security, packaging and in-game validation are still required.
 
 Standard resource packs and mods using Minecraft's MusicManager are supported by design; see [custom music compatibility](docs/CUSTOM_MUSIC.md) for scope and pending integration tests. Independent music players are not automatically controlled.
 
